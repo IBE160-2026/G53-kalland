@@ -32,9 +32,18 @@ const REJECTION_STATUS: Record<UploadRejectionReason, number> = {
   duplicate: 409,
 };
 
+type Image = typeof images.$inferSelect;
+
+// The stored image a duplicate is identical to, for the Upload page's link and card (Story 3.2).
+export type ExistingImage = Pick<Image, "id" | "title" | "status" | "visibility" | "priceTier">;
+
 export class UploadRejected extends ModuleError {
   readonly status: number;
-  constructor(readonly reason: UploadRejectionReason) {
+  // Only for `duplicate`: the stored image with the same bytes; null if it could not be found.
+  constructor(
+    readonly reason: UploadRejectionReason,
+    readonly existing: ExistingImage | null = null,
+  ) {
     super(`upload.rejected.${reason}`);
     this.status = REJECTION_STATUS[reason];
   }
@@ -42,14 +51,14 @@ export class UploadRejected extends ModuleError {
 
 export const STALE_UPLOAD_MS = 60 * 60 * 1000;
 
-type Image = typeof images.$inferSelect;
-
 export type UploadRow = {
   id: string;
   filename: string;
   title: string | null;
   status: Image["status"];
   processingState: Image["processingState"];
+  // Why generation failed; null unless `processingState` is failed (Story 3.2).
+  failureReason: Image["failureReason"];
   // Whether the alt text has more than white space (the same test as the publish dialog's missing fields).
   hasAltText: boolean;
   thumbnailUrl: string | null;
@@ -121,18 +130,42 @@ async function deleteUpload(imageId: string, tmpKey?: string, fileVersionId?: st
   }
 }
 
+// The stored image whose file has this hash, or null (deleted meanwhile, or the lookup failed: the
+// rejection message stands without a link).
+async function findImageByHash(hash: string): Promise<ExistingImage | null> {
+  try {
+    const [existing] = await getDb()
+      .select({
+        id: images.id,
+        title: images.title,
+        status: images.status,
+        visibility: images.visibility,
+        priceTier: images.priceTier,
+      })
+      .from(fileVersions)
+      .innerJoin(images, eq(images.id, fileVersions.imageId))
+      .where(eq(fileVersions.hash, hash))
+      .limit(1);
+    return existing ?? null;
+  } catch (error) {
+    log.error({ err: error }, "Could not look up the image a duplicate upload matches.");
+    return null;
+  }
+}
+
 // Receives the file of an `uploading` image row and stores it as a draft (AD-11): the body streams to
 // tmp/ with its hash; the thumbnail and preview are made and checked; embedded metadata is read; then
 // one short transaction stores the file version, the fields and keywords, moves the files to their final
 // keys and sets `queued`. Any failure up to there deletes the row and the files. A rejected file throws
-// UploadRejected; a byte-identical file already stored is `duplicate`. After the commit, generation runs
-// inline (AD-12) and the image ends `ready` or `failed`; a failed generation never fails the upload.
+// UploadRejected; a byte-identical file already stored is `duplicate`, with the stored image it matches.
+// After the commit, generation runs inline (AD-12) and the image ends `ready` or `failed`; a failed
+// generation never fails the upload.
 export async function completeUpload(
   actor: Actor,
   imageId: string,
   body: AsyncIterable<Uint8Array>,
   contentLength: number | null,
-): Promise<{ processingState: UploadRow["processingState"]; title: string | null; thumbnailUrl: string }> {
+): Promise<Pick<UploadRow, "processingState" | "title" | "failureReason"> & { thumbnailUrl: string }> {
   assertStaff(actor);
   const db = getDb();
   const [row] = await db
@@ -145,11 +178,13 @@ export async function completeUpload(
 
   let tmpKey: string | undefined;
   let fileVersionId: string | undefined;
+  let hash: string | undefined;
   try {
     if (contentLength !== null && contentLength > MAX_UPLOAD_BYTES) throw new MediaRejected("tooLarge");
     const received = await receiveUpload(body);
     tmpKey = received.tmpKey;
     const staged = await stageDerivedFiles(received);
+    hash = staged.hash;
     const embedded = await readStagedMetadata(received);
 
     await db.transaction(async (tx) => {
@@ -193,13 +228,13 @@ export async function completeUpload(
   } catch (error) {
     await deleteUpload(imageId, tmpKey, fileVersionId);
     if (error instanceof MediaRejected) throw new UploadRejected(error.reason);
-    if (isUniqueViolation(error)) throw new UploadRejected("duplicate");
+    if (isUniqueViolation(error)) throw new UploadRejected("duplicate", hash ? await findImageByHash(hash) : null);
     throw error;
   }
 
   await generateMetadata(imageId);
   const [stored] = await db
-    .select({ processingState: images.processingState, title: images.title })
+    .select({ processingState: images.processingState, title: images.title, failureReason: images.failureReason })
     .from(images)
     .where(eq(images.id, imageId));
   if (!stored) throw new NotFound();
@@ -251,6 +286,7 @@ export async function listBatchUploads(
       title: images.title,
       status: images.status,
       processingState: images.processingState,
+      failureReason: images.failureReason,
       hasAltText,
     })
     .from(images)

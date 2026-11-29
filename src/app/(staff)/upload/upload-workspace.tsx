@@ -4,7 +4,8 @@ import { useEffect, useEffectEvent, useState, type ChangeEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Button, EXPERIMENTAL_FileUpload as FileUpload } from "@digdir/designsystemet-react";
 import type { LibraryImage } from "@/modules/images";
-import { COUNT_ORDER, countRows, kindOf } from "./batch-progress";
+import { COUNT_ORDER, countRows, kindOf, selectionOf } from "./batch-progress";
+import { DuplicateAlert } from "./duplicate-alert";
 import { FileRow } from "./file-row";
 import { UploadDetails } from "./upload-details";
 import { useBatchRows, useUploadQueue, type OpenBatch } from "./upload-queue";
@@ -12,17 +13,20 @@ import { useBatchRows, useUploadQueue, type OpenBatch } from "./upload-queue";
 const ACCEPT = "image/jpeg,image/png";
 
 // The batch view on Upload (UX-DR-26 to UX-DR-33): drop zone or drop bar (the owner only), progress legend
-// and meter, the file rows, and the Details panel of the selected file. Rows are derived on every render
+// and meter, the file rows, and the Details panel of the selected file: a stored image (`?image=`), or a
+// duplicate row of this browser (`?duplicate=<row key>`) with its context alert (Story 3.2). Rows are derived on every render
 // from the server rows and the upload queue, so a refresh after an upload or a publish shows at once.
 export function UploadWorkspace({
   batch,
   canAdd,
   selected,
+  duplicateKey,
   paidPrice,
 }: {
   batch: OpenBatch | null;
   canAdd: boolean;
   selected: LibraryImage | null;
+  duplicateKey: string | null;
   paidPrice: string | null;
 }) {
   const t = useTranslations("upload");
@@ -86,9 +90,12 @@ export function UploadWorkspace({
   const rowBatch = (key: string) => batchId ?? local.find((entry) => entry.key === key)?.batchId ?? null;
   const selectedRow = selected ? rows.find((row) => row.imageId === selected.id) : undefined;
   const selectedKind = selected ? (selectedRow?.kind ?? kindOf({ ...selected, hasAltText: !selected.missingFields.includes("altText") })) : null;
+  // A duplicate key means nothing after a reload or once the row is removed: then nothing is selected.
+  const duplicateRow = !selected && duplicateKey ? rows.find((row) => row.key === duplicateKey && row.existing) : undefined;
+  const isSelected = (row: (typeof rows)[number]) => (selected ? row.imageId === selected.id : row.key === duplicateRow?.key);
 
   return (
-    <div className="upload" data-panel={selected ? "open" : undefined}>
+    <div className="upload" data-panel={selected || duplicateRow ? "open" : undefined}>
       <div className="upload-main">
         {canAdd &&
           (hasRows ? (
@@ -144,16 +151,36 @@ export function UploadWorkspace({
         <ul className="file-list" aria-label={t("files")} aria-live="polite" hidden={!hasRows}>
           {rows.map((row) => {
             const base = rowBatch(row.key);
-            const isSelected = !!selected && row.imageId === selected.id;
+            const selection = selectionOf(row);
+            const rowSelected = isSelected(row);
             let href: string | null = null;
-            if (row.imageId && base) href = isSelected ? `/upload?batch=${base}` : `/upload?batch=${base}&image=${row.imageId}`;
-            return <FileRow key={row.key} row={row} href={href} selected={isSelected} />;
+            if (selection && base) {
+              const param = "image" in selection ? `image=${selection.image}` : `duplicate=${selection.duplicate}`;
+              href = rowSelected ? `/upload?batch=${base}` : `/upload?batch=${base}&${param}`;
+            }
+            return <FileRow key={row.key} row={row} href={href} selected={rowSelected} />;
           })}
         </ul>
       </div>
 
       {selected && selectedKind && (
-        <UploadDetails key={selected.id} image={selected} kind={selectedKind} paidPrice={paidPrice} />
+        <UploadDetails
+          key={selected.id}
+          image={selected}
+          kind={selectedKind}
+          failureReason={selectedRow?.failureReason ?? null}
+          paidPrice={paidPrice}
+        />
+      )}
+      {duplicateRow?.existing && (
+        <DuplicateAlert
+          key={duplicateRow.key}
+          rowKey={duplicateRow.key}
+          filename={duplicateRow.filename}
+          existing={duplicateRow.existing}
+          closeHref={batchId ? `/upload?batch=${batchId}` : "/upload"}
+          paidPrice={paidPrice}
+        />
       )}
     </div>
   );

@@ -2,9 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import type { UploadRow } from "@/modules/images";
+import type { ExistingImage, UploadRow } from "@/modules/images";
 import { startUpload, type StartUploadResult } from "./actions";
-import { mergeRows, type BatchRow, type LocalRow } from "./batch-progress";
+import { mergeRows, removeRow, type BatchRow, type LocalRow } from "./batch-progress";
 
 // The server refuses larger files too; checking here first spares sending them.
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
@@ -12,8 +12,8 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const GROUP_SIZE = 500;
 
 type UploadResponse =
-  | { status: "ready" | "failed"; title: string | null; thumbnailUrl: string }
-  | { status: "rejected"; reason: string }
+  | { status: "ready" | "failed"; title: string | null; thumbnailUrl: string; failureReason: UploadRow["failureReason"] }
+  | { status: "rejected"; reason: string; existing?: ExistingImage | null }
   | { error?: string };
 
 // A file sent from this browser. `run` is the batch id, or for a new batch the fresh run that creates it;
@@ -27,6 +27,8 @@ type UploadQueue = {
   addFiles: (batchId: string | null, files: File[]) => void;
   // Called when the fresh page closes: files added on the next fresh page start another batch.
   endFreshRun: () => void;
+  // "Remove from this list" (Story 3.2): drops a row that was not added.
+  remove: (key: string) => void;
 };
 
 const Context = createContext<UploadQueue | null>(null);
@@ -62,10 +64,10 @@ function sendFile(
         body = null;
       }
       if (body && "status" in body && (body.status === "ready" || body.status === "failed")) {
-        const { title, thumbnailUrl } = body;
-        resolve({ phase: "done", result: { processingState: body.status, title, thumbnailUrl } });
+        const { title, thumbnailUrl, failureReason } = body;
+        resolve({ phase: "done", result: { processingState: body.status, title, thumbnailUrl, failureReason: failureReason ?? null } });
       } else if (body && "status" in body && body.status === "rejected") {
-        resolve({ phase: "rejected", messageKey: `upload.rejected.${body.reason}` });
+        resolve({ phase: "rejected", messageKey: `upload.rejected.${body.reason}`, existing: body.existing ?? null });
       } else {
         resolve({ phase: "rejected", messageKey: (body && "error" in body && body.error) || "errors.unexpected" });
       }
@@ -91,8 +93,10 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
   const additions = useRef(new Map<string, Promise<void>>());
   const queue = useRef<{ key: string; imageId: string; file: File }[]>([]);
   const pumping = useRef(false);
-  // Row and run keys. Not crypto.randomUUID(): that needs a secure context.
+  // Row and run keys. Not crypto.randomUUID(): that needs a secure context. The prefix is unique per mount,
+  // so a `?duplicate=<key>` left in the URL from before a reload never matches a newer row.
   const nextKey = useRef(0);
+  const [keyPrefix] = useState(() => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
 
   const update = useCallback((match: (entry: QueueEntry) => boolean, change: Partial<QueueEntry>) => {
     setEntries((current) => current.map((entry) => (match(entry) ? { ...entry, ...change } : entry)));
@@ -118,7 +122,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
 
   const add = useCallback(
     async (run: string, files: File[]) => {
-      const added = files.map((file) => ({ key: `file-${nextKey.current++}`, file, tooLarge: file.size > MAX_FILE_BYTES }));
+      const added = files.map((file) => ({ key: `file-${keyPrefix}-${nextKey.current++}`, file, tooLarge: file.size > MAX_FILE_BYTES }));
       const batchId = runBatch.current.get(run) ?? null;
       setEntries((current) => [
         ...current,
@@ -158,7 +162,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       toSend.forEach((entry) => queue.current.push({ key: entry.key, imageId: ids.get(entry.key)!, file: entry.file }));
       void pump();
     },
-    [pump, router, update],
+    [keyPrefix, pump, router, update],
   );
 
   const addFiles = useCallback(
@@ -166,7 +170,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       let run = batchId;
       if (run) runBatch.current.set(run, run);
       else {
-        run = freshRunRef.current ?? `new-${nextKey.current++}`;
+        run = freshRunRef.current ?? `new-${keyPrefix}-${nextKey.current++}`;
         freshRunRef.current = run;
         setFreshRun(run);
       }
@@ -176,12 +180,16 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         additions.current.set(runKey, (additions.current.get(runKey) ?? Promise.resolve()).then(() => add(runKey, group)));
       }
     },
-    [add],
+    [add, keyPrefix],
   );
 
   const endFreshRun = useCallback(() => {
     freshRunRef.current = null;
     setFreshRun(null);
+  }, []);
+
+  const remove = useCallback((key: string) => {
+    setEntries((current) => removeRow(current, key));
   }, []);
 
   // Closing or reloading the tab while files upload asks first (FR-15).
@@ -196,7 +204,10 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [uploading]);
 
-  const value = useMemo(() => ({ entries, freshRun, addFiles, endFreshRun }), [entries, freshRun, addFiles, endFreshRun]);
+  const value = useMemo(
+    () => ({ entries, freshRun, addFiles, endFreshRun, remove }),
+    [entries, freshRun, addFiles, endFreshRun, remove],
+  );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

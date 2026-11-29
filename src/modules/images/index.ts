@@ -24,5 +24,6 @@ export {
   type UploadRejectionReason,
   type BatchListItem,
   type BatchStateCount,
+  type ExistingImage,
   type UploadRow,
 } from "./uploads";

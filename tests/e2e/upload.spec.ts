@@ -3,11 +3,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { fixtureUsers, type FixtureUser } from "../../src/db/seed/fixture.ts";
-import { loginAs } from "./helpers.ts";
+import { loginAs, publishPaidImage } from "./helpers.ts";
 import { makeDamagedPng, makePng } from "./png.ts";
 
 // The mock provider's labelled placeholder title (src/modules/ai/providers/mock.ts).
 const PLACEHOLDER_TITLE = "Placeholder title from the mock AI";
+// The mock fails a file named `fail…` as `unavailable` (Story 3.2).
+const UNAVAILABLE = "Metadata could not be generated: the AI service could not be reached. Fill in the fields yourself or try again.";
 
 type UploadFile = { name: string; mimeType: string; buffer: Buffer };
 
@@ -46,19 +48,32 @@ test("a new batch stores a PNG, replaces its embedded title with the mock AI tit
   await expect(fileRow(page, "harbour.png").getByText("Ready", { exact: true })).toBeVisible();
 });
 
-test("a failed generation shows Failed with the embedded title, escaped, and the next file ends Ready", async ({ page }) => {
+test("a failed generation shows Failed with its reason and the embedded title, escaped, and the next file ends Ready", async ({ page }) => {
   const title = "Harbour <b>at dawn</b>";
   await startBatch(page, [png("fail-harbour.png", makePng({ title })), png("next.png")]);
 
   const failed = fileRow(page, "fail-harbour.png");
   await expect(failed.getByText("Failed", { exact: true })).toBeVisible();
   await expect(failed.getByText(title, { exact: true })).toBeVisible();
+  await expect(failed.getByText(UNAVAILABLE, { exact: true })).toBeVisible();
   await expect(failed.locator("b")).toHaveCount(0);
   await expect(fileRow(page, "next.png").getByText("Ready", { exact: true })).toBeVisible();
 
+  // After a reload the reason comes from the stored failure reason (Story 3.2).
   await page.reload();
-  await expect(fileRow(page, "fail-harbour.png").getByText("Failed", { exact: true })).toBeVisible();
-  await expect(fileRow(page, "fail-harbour.png").getByText(title, { exact: true })).toBeVisible();
+  const reloaded = fileRow(page, "fail-harbour.png");
+  await expect(reloaded.getByText("Failed", { exact: true })).toBeVisible();
+  await expect(reloaded.getByText(title, { exact: true })).toBeVisible();
+  await expect(reloaded.getByText(UNAVAILABLE, { exact: true })).toBeVisible();
+  await expect(fileRow(page, "next.png").getByText("Ready", { exact: true })).toBeVisible();
+
+  // The panel says the same, and the failed draft can still be published (FR-16a).
+  await reloaded.getByRole("link").click();
+  const panel = page.locator(".details-panel");
+  await expect(panel.getByText(UNAVAILABLE, { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Publish this image" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(reloaded.getByText("Published", { exact: true })).toBeVisible();
 });
 
 test("a failed PNG without metadata is an Untitled image with its file name below", async ({ page }) => {
@@ -84,15 +99,72 @@ test("a damaged PNG is not added", async ({ page }) => {
   await expect(row.getByText("broken.png was not uploaded: the file is damaged.", { exact: true })).toBeVisible();
 });
 
-test("the same bytes again are already in the library", async ({ page }) => {
-  const bytes = makePng();
-  await startBatch(page, [png("first.png", bytes)]);
-  await expect(fileRow(page, "first.png").getByText("Ready", { exact: true })).toBeVisible();
+test("the same bytes again are already in the library, with a link to and a card of the existing image", async ({ page }) => {
+  // A failed file keeps its embedded title, so the existing image has a title no other test uses.
+  const title = `Original ${crypto.randomUUID()}`;
+  const bytes = makePng({ title });
+  await startBatch(page, [png("fail-original.png", bytes)]);
+  await expect(fileRow(page, "fail-original.png").getByText("Failed", { exact: true })).toBeVisible();
+  const batchUrl = page.url();
 
   await page.getByLabel("Add more files").setInputFiles([png("again.png", bytes)]);
   const row = fileRow(page, "again.png");
   await expect(row.getByText("Rejected", { exact: true })).toBeVisible();
   await expect(row.getByText("again.png is already in the library.", { exact: true })).toBeVisible();
+  const open = row.getByRole("link", { name: "Open the existing image" });
+  await expect(open).toHaveAttribute("href", /^\/library\?image=[0-9a-f-]{36}$/);
+  const libraryHref = (await open.getAttribute("href"))!;
+  expect(await legendCount(page, "not added")).toBe("1");
+
+  // Selecting the row opens the context alert with a card of the existing image (UX-DR-32).
+  await row.locator("a.file-row-body").click();
+  await expect(page).toHaveURL(/&duplicate=[\w-]+$/);
+  const panel = page.getByRole("region", { name: "again.png" });
+  await expect(panel.getByText("again.png is already in the library.", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Open the existing image" })).toHaveAttribute("href", libraryHref);
+  const card = panel.locator(".existing-card");
+  await expect(card.getByText(title, { exact: true })).toBeVisible();
+  await expect(card.getByText("Draft", { exact: true })).toBeVisible();
+  await expect(card.getByText("Internal only", { exact: true })).toBeVisible();
+  await expect(card.getByText("Free", { exact: true })).toBeVisible();
+  await expect.poll(() => card.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(32);
+
+  // Remove from this list: the row leaves the list and the counts, and the panel closes.
+  await panel.getByRole("button", { name: "Remove from this list" }).click();
+  await expect(row).toHaveCount(0);
+  await expect(page).toHaveURL(batchUrl);
+  await expect(page.locator(".details-panel")).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Batch progress" }).getByText("not added")).toHaveCount(0);
+
+  // The link opens the existing image in the Library.
+  await page.goto(libraryHref);
+  await expect(page.getByRole("region", { name: title }).getByText("fail-original.png")).toBeVisible();
+});
+
+test("the card of a duplicate shows a published paid twin with its status, visibility and price per licence", async ({ browser, page }) => {
+  const title = `Paid twin ${crypto.randomUUID()}`;
+  const bytes = makePng({ title });
+  await publishPaidImage(browser, "fail-paid-twin.png", title, bytes);
+  await startBatch(page, [png("paid-again.png", bytes)]);
+  const row = fileRow(page, "paid-again.png");
+  await expect(row.getByText("paid-again.png is already in the library.", { exact: true })).toBeVisible();
+  await row.locator("a.file-row-body").click();
+  const card = page.getByRole("region", { name: "paid-again.png" }).locator(".existing-card");
+  await expect(card.getByText(title, { exact: true })).toBeVisible();
+  await expect(card.getByText("Published", { exact: true })).toBeVisible();
+  await expect(card.getByText("Public", { exact: true })).toBeVisible();
+  await expect(card.getByText("90 USD per licence, ex VAT", { exact: true })).toBeVisible();
+});
+
+test("of two identical files in one batch, exactly one is stored and the other points to it", async ({ page }) => {
+  const title = `Twin ${crypto.randomUUID()}`;
+  const bytes = makePng({ title });
+  await startBatch(page, [png("fail-twin-1.png", bytes), png("fail-twin-2.png", bytes)]);
+  await expect(fileRow(page, "fail-twin-1.png").getByText("Failed", { exact: true })).toBeVisible();
+  const second = fileRow(page, "fail-twin-2.png");
+  await expect(second.getByText("fail-twin-2.png is already in the library.", { exact: true })).toBeVisible();
+  await second.locator("a.file-row-body").click();
+  await expect(page.getByRole("region", { name: "fail-twin-2.png" }).locator(".existing-card").getByText(title, { exact: true })).toBeVisible();
 });
 
 test("rejected files never stop the other files in the batch", async ({ page }) => {

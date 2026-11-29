@@ -35,11 +35,16 @@ export async function chooseOption(panel: Locator, option: string) {
 // missing-metadata dialog when it shows) and returns the image id, read from the file row's thumbnail.
 // A `fail-` file name keeps the embedded title, so a unique title finds the tile; otherwise the mock
 // succeeds and the title is its placeholder.
-export async function publishPaidImage(browser: Browser, filename: string, title?: string): Promise<string> {
+export async function publishPaidImage(
+  browser: Browser,
+  filename: string,
+  title?: string,
+  buffer: Buffer = makePng({ title }),
+): Promise<string> {
   const page = await browser.newPage();
   await loginAs(page, fixtureUsers.ida);
   await page.goto("/upload");
-  await page.getByLabel("Choose files").setInputFiles({ name: filename, mimeType: "image/png", buffer: makePng({ title }) });
+  await page.getByLabel("Choose files").setInputFiles({ name: filename, mimeType: "image/png", buffer });
   const row = page.getByRole("list", { name: "Files in this batch" }).getByRole("listitem").filter({ hasText: filename });
   await expect(row.getByText(/^(Ready|Failed)$/)).toBeVisible();
   const src = (await row.locator("img").getAttribute("src")) ?? "";
