@@ -1,7 +1,7 @@
 import type { Readable } from "node:stream";
-import { and, asc, desc, eq, lt } from "drizzle-orm";
+import { and, asc, count, desc, eq, lt, sql } from "drizzle-orm";
 import { getDb, type Tx } from "@/db/client";
-import { batches, fileVersions, imageKeywords, images } from "@/db/schema";
+import { batches, fileVersions, imageKeywords, images, users } from "@/db/schema";
 import { DEFAULT_TENANT_ID } from "@/db/tenant";
 import { assertStaff, type Actor } from "@/modules/auth";
 import {
@@ -42,13 +42,34 @@ export class UploadRejected extends ModuleError {
 
 export const STALE_UPLOAD_MS = 60 * 60 * 1000;
 
+type Image = typeof images.$inferSelect;
+
 export type UploadRow = {
   id: string;
   filename: string;
   title: string | null;
-  processingState: "uploading" | "queued" | "generating" | "ready" | "failed";
+  status: Image["status"];
+  processingState: Image["processingState"];
+  // Whether the alt text has more than white space (the same test as the publish dialog's missing fields).
+  hasAltText: boolean;
   thumbnailUrl: string | null;
 };
+
+// How many images of a batch are in one state, for the batch list (Story 3.1).
+export type BatchStateCount = Pick<UploadRow, "status" | "processingState" | "hasAltText"> & { count: number };
+
+// A batch in the Upload sidebar. It has no stored name until batch settings (Story 3.7); the page names it
+// from its owner and `createdAt` (decided 2026-11-29).
+export type BatchListItem = {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  createdAt: Date;
+  fileCount: number;
+  states: BatchStateCount[];
+};
+
+const hasAltText = sql<boolean>`(coalesce(trim(${images.altText}), '') <> '')`;
 
 function thumbnailUrl(imageId: string): string {
   return `/api/images/${imageId}/thumbnail`;
@@ -208,23 +229,70 @@ export async function getDerivedFile(actor: Actor, imageId: string, kind: Derive
   return openDerivedFile(version.id, kind);
 }
 
-// The stored rows of one of the actor's own batches, in upload order; null for a batch that does not
-// exist or belongs to someone else.
-export async function listBatchUploads(actor: Actor, batchId: string): Promise<{ batchId: string; rows: UploadRow[] } | null> {
+// The stored rows of a batch, in upload order, with its owner; null for a batch that does not exist.
+// Any staff user may open any batch: drafts are visible to all staff (FR-8). Only the owner adds files
+// (createUploadRows, completeUpload).
+export async function listBatchUploads(
+  actor: Actor,
+  batchId: string,
+): Promise<{ batchId: string; ownerId: string; ownerName: string; createdAt: Date; rows: UploadRow[] } | null> {
   assertStaff(actor);
   const db = getDb();
   const [batch] = await db
-    .select({ id: batches.id })
+    .select({ ownerId: batches.ownerId, ownerName: users.name, createdAt: batches.createdAt })
     .from(batches)
-    .where(and(eq(batches.id, batchId), eq(batches.ownerId, actor.userId)));
+    .innerJoin(users, eq(users.id, batches.ownerId))
+    .where(eq(batches.id, batchId));
   if (!batch) return null;
   const rows = await db
-    .select({ id: images.id, filename: images.filename, title: images.title, processingState: images.processingState })
+    .select({
+      id: images.id,
+      filename: images.filename,
+      title: images.title,
+      status: images.status,
+      processingState: images.processingState,
+      hasAltText,
+    })
     .from(images)
     .where(eq(images.batchId, batchId))
     .orderBy(asc(images.createdAt), asc(images.id));
   return {
     batchId,
+    ...batch,
     rows: rows.map((row) => ({ ...row, thumbnailUrl: row.processingState === "uploading" ? null : thumbnailUrl(row.id) })),
   };
+}
+
+// Every batch with at least one image, newest first, split into the actor's own and other staff's, each
+// with its image count per state (Story 3.1).
+export async function listBatches(actor: Actor): Promise<{ own: BatchListItem[]; other: BatchListItem[] }> {
+  assertStaff(actor);
+  const groups = await getDb()
+    .select({
+      id: batches.id,
+      ownerId: batches.ownerId,
+      ownerName: users.name,
+      createdAt: batches.createdAt,
+      status: images.status,
+      processingState: images.processingState,
+      hasAltText,
+      count: count(),
+    })
+    .from(batches)
+    .innerJoin(images, eq(images.batchId, batches.id))
+    .innerJoin(users, eq(users.id, batches.ownerId))
+    .groupBy(batches.id, users.name, images.status, images.processingState, hasAltText)
+    .orderBy(desc(batches.createdAt), desc(batches.id));
+  const byId = new Map<string, BatchListItem>();
+  for (const { status, processingState, hasAltText: alt, count: n, ...batch } of groups) {
+    let item = byId.get(batch.id);
+    if (!item) {
+      item = { ...batch, fileCount: 0, states: [] };
+      byId.set(batch.id, item);
+    }
+    item.fileCount += n;
+    item.states.push({ status, processingState, hasAltText: alt, count: n });
+  }
+  const all = [...byId.values()];
+  return { own: all.filter((b) => b.ownerId === actor.userId), other: all.filter((b) => b.ownerId !== actor.userId) };
 }

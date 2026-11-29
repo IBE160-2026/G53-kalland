@@ -127,9 +127,13 @@
     }
   },
   "upload": {
-    "title": "Upload",
-    "start": "Start a new batch, then add the JPEG or PNG files you want in the library.",
     "newBatch": "New batch",
+    "sidebar": "Batches and to-do",
+    "sidebarToggle": "Show or hide batches",
+    "batchName": "Batch from {date}, {time}",
+    "otherBatchName": "{owner}: Batch from {date}, {time}",
+    "startedBy": "Started by {owner}. Every file is a draft until it is published.",
+    "notOwner": "Only {owner} can add files to this batch.",
     "dropZone": "Drop JPEG or PNG files here, up to 50 MB each",
     "chooseFiles": "Choose files",
     "addMore": "Add more files",
@@ -138,10 +142,61 @@
     "files": "Files in this batch",
     "untitled": "Untitled image",
     "notAdded": "Not added",
+    "progress": "Batch progress",
+    "count": {
+      "failed": "failed",
+      "needAltText": "{n, plural, one {needs alt text} other {need alt text}}",
+      "readyToPublish": "ready to publish",
+      "stillProcessing": "still processing",
+      "notAdded": "not added",
+      "published": "published"
+    },
+    "todo": {
+      "title": "To do in this batch",
+      "empty": "Nothing to do yet. Add JPEG or PNG files to start.",
+      "allDone": "Nothing left to do: every file is published.",
+      "hint": {
+        "failed": "Metadata could not be generated",
+        "needAltText": "Publishing without it makes them less accessible",
+        "readyToPublish": "Checked and complete",
+        "stillProcessing": "Uploading or generating metadata",
+        "notAdded": "Identical file or not an image"
+      }
+    },
+    "batches": {
+      "own": "Your batches",
+      "other": "Other staff",
+      "ownEmpty": "You have no batches yet.",
+      "otherEmpty": "No other staff batches yet.",
+      "fileCount": "{n, plural, one {# file} other {# files}}",
+      "sub": "{when}, {left}",
+      "when": {
+        "today": "Today",
+        "yesterday": "Yesterday"
+      },
+      "left": {
+        "processing": "processing",
+        "needYou": "{n, plural, one {# needs you} other {# need you}}",
+        "readyToPublish": "{n} ready to publish",
+        "allPublished": "all published"
+      }
+    },
+    "meta": {
+      "uploaded": "{percent}% uploaded",
+      "notSentYet": "Being uploaded by the batch owner",
+      "queued": "Waiting for metadata",
+      "generating": "Generating title, description, alt text and keywords",
+      "altTextMissing": "Alt text is missing."
+    },
     "tag": {
       "uploading": "Uploading",
+      "queued": "Queued",
+      "generating": "Generating",
       "ready": "Ready",
+      "needsAltText": "Needs alt text",
       "failed": "Failed",
+      "published": "Published",
+      "archived": "Archived",
       "rejected": "Rejected"
     },
     "rejected": {

@@ -16,10 +16,13 @@ export {
   completeUpload,
   createUploadRows,
   getDerivedFile,
+  listBatches,
   listBatchUploads,
   STALE_UPLOAD_MS,
   sweepStaleUploads,
   UploadRejected,
   type UploadRejectionReason,
+  type BatchListItem,
+  type BatchStateCount,
   type UploadRow,
 } from "./uploads";

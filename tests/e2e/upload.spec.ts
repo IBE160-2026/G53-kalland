@@ -2,8 +2,8 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { fixtureUsers } from "../../src/db/seed/fixture.ts";
-import { loginAs, logOutVia } from "./helpers.ts";
+import { fixtureUsers, type FixtureUser } from "../../src/db/seed/fixture.ts";
+import { loginAs } from "./helpers.ts";
 import { makeDamagedPng, makePng } from "./png.ts";
 
 // The mock provider's labelled placeholder title (src/modules/ai/providers/mock.ts).
@@ -20,10 +20,10 @@ function fileRow(page: Page, name: string) {
 }
 
 // Files as payloads, or as paths (Playwright refuses payloads over 50 MB; one call cannot mix the two).
-async function startBatch(page: Page, files: UploadFile[] | string[]) {
-  await loginAs(page, fixtureUsers.ida);
+async function startBatch(page: Page, files: UploadFile[] | string[], user: FixtureUser = fixtureUsers.ida) {
+  await loginAs(page, user);
   await page.goto("/upload");
-  await page.getByRole("button", { name: "New batch" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "New batch" })).toBeVisible();
   await expect(page.getByText("Drop JPEG or PNG files here, up to 50 MB each")).toBeVisible();
   await page.getByLabel("Choose files").setInputFiles(files);
 }
@@ -186,6 +186,8 @@ test("after a reload, a row whose upload never finished says the connection was 
   await expect(page).toHaveURL(/\/upload\?batch=[0-9a-f-]{36}$/);
   await page.unrouteAll({ behavior: "ignoreErrors" });
 
+  // Leaving while a file uploads asks first; accept, as closing the tab would.
+  page.on("dialog", (dialog) => dialog.accept());
   await page.reload();
   const row = fileRow(page, "unfinished.png");
   await expect(row.getByText("Rejected", { exact: true })).toBeVisible();
@@ -194,22 +196,13 @@ test("after a reload, a row whose upload never finished says the connection was 
   ).toBeVisible();
 });
 
-test("a batch id that is not a UUID, does not exist or is another user's gives a fresh page", async ({ page }) => {
-  await loginAs(page, fixtureUsers.per);
-  await page.goto("/upload");
-  await page.getByRole("button", { name: "New batch" }).click();
-  await page.getByLabel("Choose files").setInputFiles([png("pers.png")]);
-  await expect(fileRow(page, "pers.png").getByText("Ready", { exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\/upload\?batch=[0-9a-f-]{36}$/);
-  const persBatch = page.url();
-  await logOutVia(page, fixtureUsers.per);
-
+test("a batch id that is not a UUID or does not exist gives a fresh page", async ({ page }) => {
   await loginAs(page, fixtureUsers.ida);
-  for (const url of ["/upload?batch=not-a-uuid", "/upload?batch=019ab0c0-0000-7000-8000-00000000dead", persBatch]) {
+  for (const url of ["/upload?batch=not-a-uuid", "/upload?batch=019ab0c0-0000-7000-8000-00000000dead"]) {
     const response = await page.goto(url);
     expect(response?.status()).toBe(200);
-    await expect(page.getByRole("button", { name: "New batch" })).toBeVisible();
-    await expect(page.getByText("pers.png")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: "New batch" })).toBeVisible();
+    await expect(page.getByText("Drop JPEG or PNG files here, up to 50 MB each")).toBeVisible();
   }
 });
 
@@ -235,7 +228,6 @@ async function dropPng(page: Page, selector: string, name: string) {
 test("the drop zone leaves dropped files to its file input, so each is added once", async ({ page }) => {
   await loginAs(page, fixtureUsers.ida);
   await page.goto("/upload");
-  await page.getByRole("button", { name: "New batch" }).click();
 
   // The input fills the zone inside its 2 px dashed border.
   const zone = (await page.locator(".drop-zone").boundingBox())!;
@@ -255,4 +247,151 @@ test("once the batch has rows, a file dropped anywhere on the page is uploaded o
   await dropPng(page, "h1", "dropped-on-page.png");
   await expect(fileRow(page, "dropped-on-page.png").getByText("Ready", { exact: true })).toBeVisible();
   await expect(fileRow(page, "dropped-on-page.png")).toHaveCount(1);
+});
+
+// Story 3.1: the batch list, the to-do list and progress, other staff's batches, publishing from Upload.
+
+function sidebar(page: Page) {
+  return page.getByRole("complementary", { name: "Batches and to-do" });
+}
+
+// The count before a to-do label, and the count before the same words in the progress legend.
+async function todoCount(page: Page, label: string): Promise<string> {
+  const item = sidebar(page).locator(".todo-list li").filter({ hasText: label });
+  return (await item.locator(".todo-number").textContent()) ?? "";
+}
+async function legendCount(page: Page, label: string): Promise<string> {
+  const item = page.getByRole("list", { name: "Batch progress" }).getByRole("listitem").filter({ hasText: label });
+  return (await item.locator("b").textContent()) ?? "";
+}
+
+test("the batch shows in Your batches, and its to-do counts match the progress legend", async ({ page }) => {
+  await startBatch(page, [
+    png("ok.png"),
+    png("fail-one.png"),
+    { name: "notes.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not an image") },
+  ]);
+  await expect(fileRow(page, "ok.png").getByText("Ready", { exact: true })).toBeVisible();
+  await expect(fileRow(page, "fail-one.png").getByText("Failed", { exact: true })).toBeVisible();
+  await expect(fileRow(page, "notes.jpg").getByText("Rejected", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^Batch from \d{1,2} \w{3,4}, \d{2}:\d{2}$/ })).toBeVisible();
+
+  for (const [label, n] of [["failed", "1"], ["ready to publish", "1"], ["not added", "1"]]) {
+    expect(await todoCount(page, label)).toBe(n);
+    expect(await legendCount(page, label)).toBe(n);
+  }
+
+  const own = sidebar(page).locator("section").filter({ has: page.getByRole("heading", { name: "Your batches" }) });
+  const current = own.locator(`a[href="${new URL(page.url()).pathname}${new URL(page.url()).search}"]`);
+  await expect(current).toHaveAttribute("aria-current", "page");
+  // Stored: the ready and the failed file; the rejected one was never stored.
+  await expect(current).toContainText(/Today, 1 needs you/);
+  await expect(current).toContainText("2 files");
+  await expect(sidebar(page).getByRole("link", { name: "New batch" })).toBeVisible();
+});
+
+test("another staff user opens the batch without the drop bar, and publishes a file from it", async ({ browser, page }) => {
+  await startBatch(page, [png("for-per.png"), png("fail-for-per.png")]);
+  await expect(fileRow(page, "for-per.png").getByText("Ready", { exact: true })).toBeVisible();
+  await expect(fileRow(page, "fail-for-per.png").getByText("Failed", { exact: true })).toBeVisible();
+  const batchUrl = page.url();
+
+  const per = await browser.newPage();
+  await loginAs(per, fixtureUsers.per);
+  await per.goto(batchUrl);
+  await expect(per.getByRole("heading", { level: 1, name: /^Ida Berg: Batch from / })).toBeVisible();
+  await expect(per.getByText("Only Ida Berg can add files to this batch.")).toBeVisible();
+  await expect(per.getByLabel("Add more files")).toHaveCount(0);
+  await expect(per.getByLabel("Choose files")).toHaveCount(0);
+  await expect(fileRow(per, "for-per.png").getByText("Ready", { exact: true })).toBeVisible();
+  const other = sidebar(per).locator("section").filter({ has: per.getByRole("heading", { name: "Other staff" }) });
+  const batchHref = new URL(batchUrl).pathname + new URL(batchUrl).search;
+  await expect(other.locator(`a[href="${batchHref}"]`)).toContainText(/^Ida Berg: Batch from /);
+
+  // A failed draft lacks metadata: the missing-metadata dialog first, then Published (FR-19a).
+  await fileRow(per, "fail-for-per.png").getByRole("link").click();
+  await expect(per).toHaveURL(/&image=[0-9a-f-]{36}$/);
+  const panel = per.getByRole("region", { name: "Untitled image" });
+  await expect(panel.getByText("fail-for-per.png", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Publish this image" }).click();
+  const dialog = per.getByRole("dialog");
+  await expect(dialog.getByText(/This image is missing: .*alt text/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(fileRow(per, "fail-for-per.png").getByText("Published", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Publish this image" })).toHaveCount(0);
+  expect(await legendCount(per, "published")).toBe("1");
+
+  // Clicking the selected row again deselects it.
+  await fileRow(per, "fail-for-per.png").getByRole("link").click();
+  await expect(per).toHaveURL(batchUrl);
+  await expect(per.getByRole("button", { name: "Publish this image" })).toHaveCount(0);
+  await per.close();
+});
+
+test("a complete ready draft publishes from Upload without a dialog", async ({ page }) => {
+  await startBatch(page, [png("complete.png")]);
+  const row = fileRow(page, "complete.png");
+  await expect(row.getByText("Ready", { exact: true })).toBeVisible();
+  await row.getByRole("link").click();
+  await expect(row.getByRole("link")).toHaveAttribute("aria-current", "true");
+  await page.getByRole("button", { name: "Publish this image" }).click();
+  await expect(row.getByText("Published", { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a batch whose only file was not added opens with the full drop zone", async ({ page }) => {
+  await startBatch(page, [{ name: "only.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not an image") }]);
+  await expect(fileRow(page, "only.jpg").getByText("Rejected", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/upload\?batch=[0-9a-f-]{36}$/);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: /^Batch from / })).toBeVisible();
+  await expect(page.getByText("Drop JPEG or PNG files here, up to 50 MB each")).toBeVisible();
+  await expect(page.getByText("Nothing to do yet. Add JPEG or PNG files to start.")).toBeVisible();
+});
+
+test("uploads keep going while staff visit the Library, and the uploader sees a percentage", async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/images/*/file", async (route: Route) => {
+    await held;
+    await route.continue();
+  });
+  await startBatch(page, [png("kept-going.png")]);
+  await expect(page).toHaveURL(/\/upload\?batch=[0-9a-f-]{36}$/);
+  const batchHref = new URL(page.url()).pathname + new URL(page.url()).search;
+  const row = fileRow(page, "kept-going.png");
+  await expect(row.getByText("Uploading", { exact: true })).toBeVisible();
+  // While Playwright holds the route, Chromium reports no upload progress, so the row stays at 0%; the
+  // pure merge test covers the percentage itself.
+  await expect(row.getByText(/^\d{1,3}% uploaded$/)).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Library" }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Upload" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "New batch" })).toBeVisible();
+  await sidebar(page).locator(`a[href="${batchHref}"]`).click();
+  await expect(page).toHaveURL(new RegExp(`${batchHref.replace("?", "\\?")}$`));
+  await expect(row.getByText("Uploading", { exact: true })).toBeVisible();
+  await expect(row.getByText("Rejected", { exact: true })).toHaveCount(0);
+
+  release();
+  await expect(row.getByText("Ready", { exact: true })).toBeVisible();
+});
+
+test("closing or reloading the tab while a file uploads asks first", async ({ page }) => {
+  await page.route("**/api/images/*/file", () => {
+    // Held: never answered.
+  });
+  await startBatch(page, [png("leaving.png")]);
+  await expect(fileRow(page, "leaving.png").getByText("Uploading", { exact: true })).toBeVisible();
+  // Browsers ask only on a page the user has interacted with.
+  await page.getByRole("heading", { level: 1 }).click();
+  const asked = new Promise<string>((resolve) => {
+    page.once("dialog", async (dialog) => {
+      resolve(dialog.type());
+      await dialog.accept();
+    });
+  });
+  await page.reload();
+  expect(await asked).toBe("beforeunload");
 });

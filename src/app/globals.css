@@ -287,11 +287,28 @@ body {
   gap: 18px;
 }
 
-/* ---------- Upload (UX-DR-27, UX-DR-28) ---------- */
-.upload-workspace {
+/* ---------- Upload (UX-DR-26 to UX-DR-33) ---------- */
+.upload {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+  margin-top: 20px;
+}
+.upload[data-panel="open"] {
+  grid-template-columns: minmax(0, 1fr) var(--panel-width);
+}
+.upload-main {
   display: grid;
   gap: 16px;
-  margin-top: 20px;
+  min-width: 0;
+}
+.batch-head {
+  display: grid;
+  gap: 4px;
+}
+.batch-head p {
+  margin: 0;
 }
 .drop-zone p {
   margin: 0;
@@ -319,6 +336,63 @@ body {
 .upload-keep-open {
   margin: 0;
 }
+
+/* Progress legend and its 6 px decorative meter, in the same status colours (UX-DR-31). */
+.batch-progress {
+  display: grid;
+  gap: 10px;
+}
+.batch-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+.batch-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.batch-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--count-color);
+}
+.batch-meter {
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  background: var(--ds-color-neutral-surface-tinted);
+}
+.batch-meter i {
+  display: block;
+  height: 100%;
+  background: var(--count-color);
+}
+[data-count="failed"] {
+  --count-color: var(--ds-color-danger-base-default);
+}
+/* Need alt text uses warning-text, so it stands apart from the warning "not added" next to it. */
+[data-count="needAltText"] {
+  --count-color: var(--ds-color-warning-text-subtle);
+}
+[data-count="readyToPublish"] {
+  --count-color: var(--ds-color-success-base-default);
+}
+[data-count="stillProcessing"] {
+  --count-color: var(--ds-color-info-base-default);
+}
+[data-count="notAdded"] {
+  --count-color: var(--ds-color-warning-base-default);
+}
+[data-count="published"] {
+  --count-color: var(--ds-color-accent-base-default);
+}
+
 .file-list {
   margin: 0;
   padding: 0;
@@ -327,14 +401,24 @@ body {
   border: 1px solid var(--ds-color-neutral-border-subtle);
   border-radius: var(--radius-default);
 }
-.file-row {
+.file-row + .file-row {
+  border-top: 1px solid var(--ds-color-neutral-border-subtle);
+}
+.file-row-body {
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 10px 16px;
+  color: inherit;
+  text-decoration: none;
 }
-.file-row + .file-row {
-  border-top: 1px solid var(--ds-color-neutral-border-subtle);
+a.file-row-body:hover {
+  background: var(--ds-color-neutral-surface-tinted);
+}
+/* Selected: row tint and a 3 px accent bar (UX-DR-28). */
+.file-row[data-selected] .file-row-body {
+  background: var(--ds-color-accent-background-tinted);
+  box-shadow: inset 3px 0 0 var(--ds-color-accent-base-default);
 }
 .file-row-thumb {
   flex: none;
@@ -372,6 +456,90 @@ body {
 }
 .file-row-tag {
   flex: none;
+}
+
+/* Upload sidebar: New batch, the to-do list and the batch lists (UX-DR-26, UX-DR-30). */
+.sidebar-section {
+  margin-top: 32px;
+}
+.batch-list,
+.todo-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.batch-list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-default);
+  color: inherit;
+  text-decoration: none;
+}
+.batch-list-new a {
+  font-weight: 600;
+}
+.batch-list a:hover {
+  background: var(--ds-color-neutral-surface-tinted);
+}
+.batch-list a[aria-current="page"] {
+  background: var(--ds-color-accent-surface-tinted);
+}
+.batch-list-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.batch-list-name {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.batch-list small,
+.batch-list-count {
+  color: var(--ds-color-neutral-text-subtle);
+  font-size: 0.8125rem;
+}
+.todo-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 10px;
+}
+.todo-number {
+  min-width: 2ch;
+  text-align: right;
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+.todo-list [data-tone="danger"] .todo-number {
+  color: var(--ds-color-danger-text-subtle);
+}
+.todo-list [data-tone="warning"] .todo-number {
+  color: var(--ds-color-warning-text-subtle);
+}
+.todo-list [data-tone="success"] .todo-number {
+  color: var(--ds-color-success-text-subtle);
+}
+.todo-list [data-tone="quiet"] .todo-number {
+  color: var(--ds-color-neutral-text-subtle);
+}
+.todo-text {
+  display: grid;
+  gap: 2px;
+}
+.todo-label {
+  font-weight: 600;
+}
+.todo-text small {
+  color: var(--ds-color-neutral-text-subtle);
+  font-size: 0.8125rem;
 }
 
 /* ---------- Library (UX-DR-11, UX-DR-13, UX-DR-16, UX-DR-18, UX-DR-23) ---------- */
@@ -912,7 +1080,8 @@ body {
 /* ---------- Breakpoints (UX-DR-49) ---------- */
 @media (max-width: 1240px) {
   /* The Details panel moves inline, above the wall. */
-  .library[data-panel="open"] {
+  .library[data-panel="open"],
+  .upload[data-panel="open"] {
     grid-template-columns: minmax(0, 1fr);
   }
   .details-panel {

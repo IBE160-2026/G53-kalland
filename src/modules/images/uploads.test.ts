@@ -17,6 +17,7 @@ import {
   completeUpload,
   createUploadRows,
   getDerivedFile,
+  listBatches,
   listBatchUploads,
   STALE_UPLOAD_MS,
   sweepStaleUploads,
@@ -283,26 +284,102 @@ describe("reads", () => {
     }
   });
 
-  it("listBatchUploads lists the actor's own batch in upload order, and nothing for anyone else's", async () => {
+  it("listBatchUploads lists any staff user's batch in upload order, with its owner, and nothing for a missing batch", async () => {
     const { batchId, images: rows } = await createUploadRows(db, ida, { filenames: ["one.png", "two.png"] });
     const png = await makePng();
     await completeUpload(ida, rows[1].id, chunksOf(png), png.length);
-    expect(await listBatchUploads(ida, batchId)).toEqual({
+    const [batch] = await db.select({ createdAt: batches.createdAt }).from(batches).where(eq(batches.id, batchId));
+    const expected = {
       batchId,
+      ownerId: ida.userId,
+      ownerName: fixtureUsers.ida.name,
+      createdAt: batch.createdAt,
       rows: [
-        { id: rows[0].id, filename: "one.png", title: null, processingState: "uploading", thumbnailUrl: null },
+        {
+          id: rows[0].id,
+          filename: "one.png",
+          title: null,
+          status: "draft",
+          processingState: "uploading",
+          hasAltText: false,
+          thumbnailUrl: null,
+        },
         {
           id: rows[1].id,
           filename: "two.png",
           title: PLACEHOLDER_OUTPUT.title,
+          status: "draft",
           processingState: "ready",
+          hasAltText: true,
           thumbnailUrl: `/api/images/${rows[1].id}/thumbnail`,
         },
       ],
-    });
-    expect(await listBatchUploads(per, batchId)).toBeNull();
+    };
+    expect(await listBatchUploads(ida, batchId)).toEqual(expected);
+    // Drafts are visible to all staff, so another staff user opens the same batch (FR-8).
+    expect(await listBatchUploads(per, batchId)).toEqual(expected);
     expect(await listBatchUploads(ida, "019ab0c0-0000-7000-8000-00000000dead")).toBeNull();
     await expect(listBatchUploads(jonas, batchId)).rejects.toThrow(Forbidden);
+  });
+
+  it("listBatchUploads counts white-space-only alt text as missing, and shows a published image as published", async () => {
+    const { batchId, images: rows } = await createUploadRows(db, ida, { filenames: ["blank.png", "done.png"] });
+    await db.update(images).set({ processingState: "ready", altText: "   " }).where(eq(images.id, rows[0].id));
+    await db
+      .update(images)
+      .set({ processingState: "ready", altText: "A boat.", status: "published" })
+      .where(eq(images.id, rows[1].id));
+    const listed = await listBatchUploads(per, batchId);
+    expect(listed?.rows.map(({ status, processingState, hasAltText }) => ({ status, processingState, hasAltText }))).toEqual([
+      { status: "draft", processingState: "ready", hasAltText: false },
+      { status: "published", processingState: "ready", hasAltText: true },
+    ]);
+  });
+});
+
+describe("listBatches", () => {
+  it("lists batches with images newest first, split into own and other staff's, with counts per state", async () => {
+    const older = await createUploadRows(db, per, { filenames: ["p1.png", "p2.png", "p3.png"] });
+    await db.update(images).set({ processingState: "ready", altText: "Alt." }).where(eq(images.id, older.images[0].id));
+    await db.update(images).set({ processingState: "ready", altText: null }).where(eq(images.id, older.images[1].id));
+    await db.update(images).set({ processingState: "ready", altText: "Alt." }).where(eq(images.id, older.images[2].id));
+    const newer = await createUploadRows(db, ida, { filenames: ["i1.png"] });
+    // A batch without images (its only file was rejected) is not listed.
+    const empty = await createUploadRows(db, ida, { filenames: ["gone.png"] });
+    await db.delete(images).where(eq(images.id, empty.images[0].id));
+
+    const forIda = await listBatches(ida);
+    const ownIds = forIda.own.map((b) => b.id);
+    const otherIds = forIda.other.map((b) => b.id);
+    expect(ownIds).toContain(newer.batchId);
+    expect(ownIds).not.toContain(empty.batchId);
+    expect(otherIds).toContain(older.batchId);
+    expect(forIda.own.every((b) => b.ownerId === ida.userId)).toBe(true);
+    expect(forIda.other.every((b) => b.ownerId !== ida.userId)).toBe(true);
+    for (const list of [forIda.own, forIda.other]) {
+      const times = list.map((b) => b.createdAt.getTime());
+      expect(times).toEqual([...times].sort((a, b) => b - a));
+    }
+
+    const pers = forIda.other.find((b) => b.id === older.batchId)!;
+    expect(pers).toMatchObject({ ownerId: per.userId, ownerName: fixtureUsers.per.name, fileCount: 3 });
+    expect(pers.states).toHaveLength(2);
+    expect(pers.states).toEqual(
+      expect.arrayContaining([
+        { status: "draft", processingState: "ready", hasAltText: true, count: 2 },
+        { status: "draft", processingState: "ready", hasAltText: false, count: 1 },
+      ]),
+    );
+    expect(forIda.own.find((b) => b.id === newer.batchId)).toMatchObject({
+      fileCount: 1,
+      states: [{ status: "draft", processingState: "uploading", hasAltText: false, count: 1 }],
+    });
+
+    // Per sees the same batches the other way round.
+    const forPer = await listBatches(per);
+    expect(forPer.own.map((b) => b.id)).toContain(older.batchId);
+    expect(forPer.other.map((b) => b.id)).toContain(newer.batchId);
+    await expect(listBatches(jonas)).rejects.toThrow(Forbidden);
   });
 });
 
