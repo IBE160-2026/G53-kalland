@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { ContextSidebar } from "@/app/_components/shell/sidebar";
 import { countRows } from "./batch-progress";
 import { useBatchRows, type OpenBatch } from "./upload-queue";
+import { useUploadView } from "./upload-view";
 
 // A batch in the list, named and described by the page (server time, Oslo days).
 export type BatchLink = { id: string; name: string; sub: string; fileCount: number };
@@ -18,10 +19,12 @@ const TODO = [
 ] as const;
 
 // The Upload sidebar (UX-DR-26, UX-DR-30): "New batch" on top, "To do in this batch" with the same counts
-// as the progress legend, then "Your batches" and "Other staff", newest first.
+// as the progress legend, then "Your batches" and "Other staff", newest first. Each to-do item is a toggle
+// that moves its files to the top of the file list; pressing it again gives the usual order back (Story 3.6).
 export function BatchSidebar({ batch, own, other }: { batch: OpenBatch | null; own: BatchLink[]; other: BatchLink[] }) {
   const t = useTranslations("upload");
   const counts = countRows(useBatchRows(batch).rows);
+  const { chosen, choose } = useUploadView();
   const currentBatchId = batch?.id ?? null;
   const todo = TODO.filter(({ key }) => counts[key] > 0);
   return (
@@ -42,11 +45,13 @@ export function BatchSidebar({ batch, own, other }: { batch: OpenBatch | null; o
           <ul className="todo-list">
             {todo.map(({ key, tone }) => (
               <li key={key} data-tone={tone}>
-                <span className="todo-number">{counts[key]}</span>
-                <span className="todo-text">
-                  <span className="todo-label">{t(`count.${key}`, { n: counts[key] })}</span>
-                  <small>{t(`todo.hint.${key}`)}</small>
-                </span>
+                <button type="button" className="todo-item" aria-pressed={chosen === key} onClick={() => choose(key)}>
+                  <span className="todo-number">{counts[key]}</span>
+                  <span className="todo-text">
+                    <span className="todo-label">{t(`count.${key}`, { n: counts[key] })}</span>
+                    <small>{t(`todo.hint.${key}`)}</small>
+                  </span>
+                </button>
               </li>
             ))}
           </ul>

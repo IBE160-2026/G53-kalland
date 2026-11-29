@@ -393,6 +393,19 @@ body {
   --count-color: var(--ds-color-accent-base-default);
 }
 
+/* The list head (Story 3.6): what leads the list, and "Back to the usual order" after a to-do choice. */
+.file-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-bottom: -8px;
+}
+.file-list-head p {
+  margin: 0;
+  font-weight: 500;
+  scroll-margin-top: 16px;
+}
 .file-list {
   margin: 0;
   padding: 0;
@@ -401,8 +414,44 @@ body {
   border: 1px solid var(--ds-color-neutral-border-subtle);
   border-radius: var(--radius-default);
 }
-.file-row + .file-row {
+.file-row + .file-row,
+.file-row + .file-group,
+.file-group + .file-row {
   border-top: 1px solid var(--ds-color-neutral-border-subtle);
+}
+/* The ready group row (DESIGN.md file-group): counts on the left, an underlined Show / Hide on the right. */
+.file-group button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  background: var(--ds-color-neutral-surface-tinted);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.file-group button:hover {
+  background: var(--ds-color-neutral-surface-hover);
+}
+.file-group:first-child button {
+  border-top-left-radius: var(--radius-default);
+  border-top-right-radius: var(--radius-default);
+}
+.file-group:not(:has(~ li:not([hidden]))) button {
+  border-bottom-left-radius: var(--radius-default);
+  border-bottom-right-radius: var(--radius-default);
+}
+.file-group-counts b {
+  font-weight: 600;
+}
+.file-group-action {
+  flex: none;
+  color: var(--ds-color-accent-text-subtle);
+  text-decoration: underline;
 }
 .file-row-body {
   display: flex;
@@ -621,11 +670,27 @@ a.file-row-body:hover {
   color: var(--ds-color-neutral-text-subtle);
   font-size: 0.8125rem;
 }
-.todo-list li {
+/* Each to-do item is a toggle that moves its files to the top of the file list (Story 3.6). */
+.todo-item {
   display: flex;
   align-items: baseline;
   gap: 12px;
+  width: 100%;
   padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius-default);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.todo-item:hover {
+  background: var(--ds-color-neutral-surface-tinted);
+}
+.todo-item[aria-pressed="true"] {
+  background: var(--ds-color-accent-surface-tinted);
+  box-shadow: inset 3px 0 0 var(--ds-color-accent-base-default);
 }
 .todo-number {
   min-width: 2ch;

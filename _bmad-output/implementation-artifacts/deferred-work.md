@@ -58,3 +58,9 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-5-claude-writes-the-metadata-with-prompt-v3.md`
   summary: The derived-file location check matches tag names as substrings, so an ICC profile's `Chromaticity*` tags ("city") refuse the upload as `unsafePreview`; match whole tag-name words instead (issue #78, branch `fix/location-check-chromaticity`), then upload pilot images 11 and 12 again and add them to the prompt v3 results.
   evidence: Story 3.5 hand run (2026-11-29): `11.jpg` and `12.jpg` were refused; the app log listed `ICC-chrm:ChromaticityChannels` etc. as location tags. `src/modules/media/location-check.ts:5`, pre-existing since Story 1.4. The user chose a separate fix branch.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-6-files-that-need-you-come-first.md`
+  summary: Add a browser-level check that a file this browser uploaded keeps its place in the frozen order when its server row arrives while the user is busy (the `withQueueKeys` wiring in `upload-workspace.tsx`).
+  evidence: Story 3.6 review (VG4). Only the pure `withQueueKeys` is unit-tested; replacing `rows` with `merged` in the workspace would pass every test. Upload timing is costly to reproduce reliably in Playwright.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-6-files-that-need-you-come-first.md`
+  summary: Check with a screen reader whether Show on the ready group (un-hiding many rows inside the `aria-live="polite"` file list) announces every row; if it does, keep the group's rows out of the announcement.
+  evidence: Story 3.6 review (BH12), unverified; it would be medium for a 65-file batch. Settle it with VoiceOver/NVDA on a batch with 20+ ready files.

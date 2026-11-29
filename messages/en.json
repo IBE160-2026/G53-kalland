@@ -157,6 +157,19 @@
     "dropAnywhere": "or drop JPEG or PNG files anywhere on this page, up to 50 MB each",
     "keepOpen": "Keep this page open until the last file has uploaded.",
     "files": "Files in this batch",
+    "order": {
+      "usual": "{n, plural, one {# file} other {# files}}, files that need you first",
+      "none": "{n, plural, one {# file} other {# files}}",
+      "chosen": "{n, plural, one {# file} other {# files}}. At the top: {count} {label}",
+      "back": "Back to the usual order"
+    },
+    "group": {
+      "both": "<b>{ready}</b> ready to publish, <b>{published}</b> published",
+      "ready": "<b>{ready}</b> ready to publish",
+      "published": "<b>{published}</b> published",
+      "show": "Show",
+      "hide": "Hide"
+    },
     "untitled": "Untitled image",
     "notAdded": "Not added",
     "progress": "Batch progress",
