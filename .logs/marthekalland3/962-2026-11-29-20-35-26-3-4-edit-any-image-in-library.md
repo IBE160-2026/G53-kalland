@@ -19,7 +19,7 @@ Build Story 3.4 with `/bmad-build`: staff edit any image's metadata in the Libra
   - `tests/e2e/png.ts` can write an EXIF Make (`eXIf` chunk) for the camera-details test
 - `95ce1c4` docs(story): spec, review triage, deferred work, sprint status (3.4 → review)
 - Verified: Vitest 684/684 (47 files) and Playwright 164/164 on a clean stack; lint and typecheck clean.
-- Review: 22 findings → 6 fixes (9 findings), 1 deferred, 12 rejected (table in the spec).
+- Review: 22 triage rows → 8 patched (sent as 6 fixes), 1 deferred, 13 rejected (table in the spec).
 - PR #77 open (not merged).
 
 ### Åpne punkter
