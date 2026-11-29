@@ -4,6 +4,7 @@ import { useId, type Ref } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Chip, Field, Label, Select, ToggleGroup } from "@digdir/designsystemet-react";
 import type { LibraryImage } from "@/modules/images";
+import { ChangedLabel } from "./metadata-fields";
 
 export type AccessValue = {
   visibility: LibraryImage["visibility"];
@@ -13,15 +14,18 @@ export type AccessValue = {
 
 // The access controls in edit mode (UX-DR-23): Visibility and Price toggle groups, a one-line hint under
 // Visibility, client chips and "Add client" only for Restricted with the S4 warning when none is chosen,
-// and for Paid the current licence price, read-only. There is no per-image amount (AD-18).
+// and for Paid the current licence price, read-only. There is no per-image amount (AD-18). A group that
+// differs from the loaded value has the changed-field marker (UX-DR-20).
 export function AccessControls({
   value,
+  changed,
   onChange,
   activeClients,
   paidPrice,
   visibilityRef,
 }: {
   value: AccessValue;
+  changed: Record<"visibility" | "clients" | "priceTier", boolean>;
   onChange: (value: AccessValue) => void;
   activeClients: { id: string; name: string }[];
   paidPrice: string | null;
@@ -34,9 +38,10 @@ export function AccessControls({
 
   return (
     <div className="access-controls">
-      <div className="access-group">
+      <div className="access-group changed-field" data-changed={changed.visibility || undefined}>
         <span id={ids.visibility} className="access-label">
           {t("visibility")}
+          <ChangedLabel changed={changed.visibility} />
         </span>
         <ToggleGroup
           ref={visibilityRef}
@@ -56,9 +61,10 @@ export function AccessControls({
       </div>
 
       {value.visibility === "restricted" && (
-        <div className="access-group">
+        <div className="access-group changed-field" data-changed={changed.clients || undefined}>
           <span id={ids.clients} className="access-label">
             {t("clients")}
+            <ChangedLabel changed={changed.clients} />
           </span>
           {value.clients.length > 0 && (
             <ul className="access-chips" aria-labelledby={ids.clients}>
@@ -102,9 +108,10 @@ export function AccessControls({
         </div>
       )}
 
-      <div className="access-group">
+      <div className="access-group changed-field" data-changed={changed.priceTier || undefined}>
         <span id={ids.price} className="access-label">
           {t("price")}
+          <ChangedLabel changed={changed.priceTier} />
         </span>
         <ToggleGroup
           aria-labelledby={ids.price}

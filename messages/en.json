@@ -81,6 +81,7 @@
       "description": "Description",
       "altText": "Alt text",
       "keywords": "Keywords",
+      "dateTaken": "Date taken",
       "none": "None",
       "edit": "Edit",
       "save": "Save changes",
@@ -89,7 +90,16 @@
       "noChanges": "No changes yet",
       "unsaved": "Unsaved changes ({n, plural, one {# field} other {# fields}})",
       "publish": "Publish this image",
-      "notReady": "This image is still being processed. Publish it when it is ready."
+      "notReady": "This image is still being processed. Publish it when it is ready.",
+      "changed": "Changed",
+      "place": "Place",
+      "placeName": "Place name",
+      "position": "Position",
+      "positionValue": "{latitude}, {longitude}",
+      "cameraDetails": "Camera details",
+      "howMade": "How the metadata was made",
+      "provider": "Written by",
+      "promptVersion": "Prompt version"
     },
     "access": {
       "visibility": "Visibility",
@@ -124,6 +134,13 @@
         "altText": "alt text",
         "keywords": "keywords"
       }
+    },
+    "unsaved": {
+      "title": "You have unsaved changes",
+      "body": "Your edits to <strong>{title}</strong> are not saved yet. Save them before you go on, or discard them.",
+      "save": "Save changes",
+      "discard": "Discard",
+      "keepEditing": "Keep editing"
     }
   },
   "upload": {

@@ -2,7 +2,7 @@
 import type { AiInput } from "./port";
 import { mockProvider } from "./providers";
 
-export { generate, type GenerateResult } from "./generate";
+export { generate, latestSuccessfulRun, type GenerateResult } from "./generate";
 export {
   AI_ERROR_CATEGORIES,
   KEYWORD_CATEGORIES,

@@ -1,6 +1,8 @@
+import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { metadataGenerations } from "@/db/schema";
 import { DEFAULT_TENANT_ID } from "@/db/tenant";
+import { assertStaff, type Actor } from "@/modules/auth";
 import { log } from "@/modules/shared/log";
 import { AiError, type AiErrorCategory, type AiInput, type AiProvider, type AiResult, type ProviderReply } from "./port";
 import { parseOutput, PROMPT_VERSION } from "./prompt";
@@ -61,4 +63,17 @@ export async function generate(imageId: string, input: AiInput): Promise<Generat
   run.latencyMs = Math.round(performance.now() - started);
   await record(imageId, run);
   return outcome;
+}
+
+// The provider and prompt version of an image's latest successful run, for "How the metadata was made"
+// in the Library Details panel (Story 3.4); null when no run succeeded. Staff only.
+export async function latestSuccessfulRun(actor: Actor, imageId: string): Promise<{ provider: string; promptVersion: string } | null> {
+  assertStaff(actor);
+  const [row] = await getDb()
+    .select({ provider: metadataGenerations.provider, promptVersion: metadataGenerations.promptVersion })
+    .from(metadataGenerations)
+    .where(and(eq(metadataGenerations.imageId, imageId), eq(metadataGenerations.outcome, "success")))
+    .orderBy(desc(metadataGenerations.createdAt), desc(metadataGenerations.id))
+    .limit(1);
+  return row ?? null;
 }

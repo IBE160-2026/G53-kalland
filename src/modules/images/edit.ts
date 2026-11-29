@@ -5,6 +5,7 @@ import { KEYWORD_CATEGORIES } from "@/modules/ai";
 import { assertStaff, type Actor } from "@/modules/auth";
 import { Conflict, Validation } from "@/modules/shared/errors";
 import { ALT_TEXT_MAX, stripControlCharacters } from "@/modules/shared/text";
+import { applyAccess, type AccessInput } from "./publish";
 
 type Image = typeof images.$inferSelect;
 type KeywordRow = typeof imageKeywords.$inferSelect;
@@ -176,9 +177,83 @@ export async function updateDraftField(
   });
 }
 
+// One metadata field of a Library edit: everything but the keywords, which go as a diff.
+export type ImageEditField = Exclude<DraftFieldInput, { name: "addKeyword" | "removeKeyword" }>;
+
+export type ImageEditsInput = {
+  imageId: string;
+  // The version the panel loaded (AD-8).
+  version: number;
+  // Only when staff changed visibility, price or clients; left out, the access settings stay as they are.
+  access?: Omit<AccessInput, "version">;
+  // Only the fields staff changed.
+  fields: ImageEditField[];
+  // Keywords typed in the panel, and the ids of the rows removed there.
+  keywords: { added: string[]; removed: string[] };
+};
+
+// Save changes in the Library Details panel (FR-17, FR-21, AD-8, Story 3.4): the changed metadata fields,
+// the keyword diff and the access settings of an image in any status, in one transaction. Every field is
+// validated as on Upload (validateDraftField); all refused values come back at once in DraftFieldInvalid
+// and nothing is written. One conditional UPDATE on the loaded `version` writes the fields (source
+// `staff`) and bumps `version`; when metadata is sent, processing must also be ready or failed. A stale
+// version, or metadata for an image still processing, throws Conflict with the failed-save message. Then
+// the access settings when sent (applyAccess, as saveAccess), removed keyword rows and added keywords (source
+// `staff`; a duplicate in any letter case is ignored). Editing never changes `status` or `processingState`.
+export async function saveImageEdits(actor: Actor, input: ImageEditsInput): Promise<{ version: number }> {
+  assertStaff(actor);
+  const errors: DraftFieldErrors = {};
+  let columns: Partial<typeof images.$inferInsert> = {};
+  for (const field of input.fields) {
+    const checked = validateDraftField(field);
+    if (!checked.ok) Object.assign(errors, checked.errors);
+    else if (checked.patch.name !== "addKeyword" && checked.patch.name !== "removeKeyword") {
+      columns = { ...columns, ...columnsOf(checked.patch) };
+    }
+  }
+  const added = new Map<string, string>();
+  for (const keyword of input.keywords.added) {
+    const checked = validateDraftField({ name: "addKeyword", keyword });
+    if (!checked.ok) Object.assign(errors, checked.errors);
+    else if (checked.patch.name === "addKeyword" && !added.has(checked.patch.keyword.toLowerCase())) {
+      added.set(checked.patch.keyword.toLowerCase(), checked.patch.keyword);
+    }
+  }
+  if (Object.keys(errors).length > 0) throw new DraftFieldInvalid(errors);
+
+  const { imageId } = input;
+  const removed = [...new Set(input.keywords.removed)];
+  const editsMetadata = input.fields.length > 0 || added.size > 0 || removed.length > 0;
+  return getDb().transaction(async (tx) => {
+    const [saved] = await tx
+      .update(images)
+      .set({ ...columns, version: sql`${images.version} + 1`, updatedAt: new Date() })
+      .where(
+        and(
+          eq(images.id, imageId),
+          eq(images.version, input.version),
+          editsMetadata ? inArray(images.processingState, ["ready", "failed"]) : undefined,
+        ),
+      )
+      .returning({ version: images.version });
+    if (!saved) throw new Conflict("errors.saveFailed");
+    if (input.access) await applyAccess(tx, imageId, input.access);
+    if (removed.length > 0) {
+      await tx.delete(imageKeywords).where(and(eq(imageKeywords.imageId, imageId), inArray(imageKeywords.id, removed)));
+    }
+    if (added.size > 0) {
+      await tx
+        .insert(imageKeywords)
+        .values([...added.values()].map((keyword) => ({ imageId, keyword, source: "staff" as const })))
+        .onConflictDoNothing();
+    }
+    return saved;
+  });
+}
+
 export type DraftKeyword = Pick<KeywordRow, "id" | "keyword" | "source" | "category">;
 
-// What the Upload editor shows: the editable fields as stored, the camera data (read-only), and the
+// What the Upload editor and the Library panel show: the editable fields as stored, the camera data (read-only), and the
 // keyword rows with their source and category, so the chips can be grouped: `ai` rows in the order of
 // the seven categories, then every other row, each part alphabetical.
 export type DraftFields = Pick<
@@ -206,7 +281,7 @@ export type DraftFields = Pick<
   keywords: DraftKeyword[];
 };
 
-// One image's editable fields for the Upload editor, or null when it does not exist.
+// One image's editable fields for the Upload editor and the Library panel, or null when it does not exist.
 export async function getDraftFields(actor: Actor, imageId: string): Promise<DraftFields | null> {
   assertStaff(actor);
   const db = getDb();

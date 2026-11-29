@@ -3,6 +3,7 @@ export { displayTitle } from "./display";
 export {
   DraftFieldInvalid,
   getDraftFields,
+  saveImageEdits,
   updateDraftField,
   validateDraftField,
   type DraftFieldErrorKey,
@@ -10,6 +11,8 @@ export {
   type DraftFieldInput,
   type DraftFields,
   type DraftKeyword,
+  type ImageEditField,
+  type ImageEditsInput,
 } from "./edit";
 export { failInterruptedGenerations, generateMetadata } from "./generation";
 export {

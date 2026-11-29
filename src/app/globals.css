@@ -538,6 +538,9 @@ a.file-row-body:hover {
   align-items: start;
   gap: 8px;
 }
+.keyword-group[data-flat] {
+  grid-template-columns: minmax(0, 1fr);
+}
 .keyword-group-label {
   padding-top: 4px;
   font-size: 0.8125rem;
@@ -968,6 +971,25 @@ a.file-row-body:hover {
 .access-hint {
   color: var(--ds-color-neutral-text-subtle);
 }
+/* Library edit mode (UX-DR-20): the sections, and the changed-field marker, a 3 px warning bar left
+   of a changed field plus "Changed" in warning text after its label. */
+.panel-edit {
+  display: grid;
+  gap: 16px;
+}
+.changed-field {
+  padding-left: 10px;
+  box-shadow: inset 3px 0 0 transparent;
+}
+.changed-field[data-changed] {
+  box-shadow: inset 3px 0 0 var(--ds-color-warning-base-default);
+}
+.changed-label {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ds-color-warning-text-subtle);
+}
 .access-chips {
   display: flex;
   flex-wrap: wrap;
@@ -1017,6 +1039,10 @@ a.file-row-body:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+}
+/* Unsaved-changes dialog (UX-DR-21): max 30 rem. */
+.unsaved-dialog {
+  max-width: 30rem;
 }
 
 /* ---------- Checkout and confirmation (UX-DR-37, first cut) ---------- */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type KeyboardEvent } from "react";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button, Chip, Field, Input, Label, Tag } from "@digdir/designsystemet-react";
 import type { DraftKeyword } from "@/modules/images";
@@ -10,15 +10,20 @@ type Group = { key: string; label: string; keywords: DraftKeyword[] };
 // Keywords on Upload (UX-DR-22): `ai` keywords grouped by category (the rows come in category order), with
 // "(n of 15)" after the label; embedded, shared and hand-written keywords in their own group. Each chip is "Remove keyword {k}"; "Add
 // keyword" ignores a duplicate in any letter case. Read-only, the chips are plain tags. Keywords are
-// untrusted text, rendered escaped.
+// untrusted text, rendered escaped. The Library (UX-DR-24) shows one flat list without "(n of 15)"
+// (`grouped` false) and puts its changed-field marker after the label (`marker`).
 export function KeywordChips({
   keywords,
   editable,
+  grouped = true,
+  marker,
   onAdd,
   onRemove,
 }: {
   keywords: DraftKeyword[];
   editable: boolean;
+  grouped?: boolean;
+  marker?: ReactNode;
   // Resolves to whether the keyword was saved.
   onAdd: (keyword: string) => Promise<boolean>;
   onRemove: (keywordId: string) => void;
@@ -38,7 +43,11 @@ export function KeywordChips({
     group.keywords.push(keyword);
     byKey.set(key, group);
   }
-  const groups = [...byKey.values()].sort((a, b) => Number(a.key === "own") - Number(b.key === "own"));
+  const groups = grouped
+    ? [...byKey.values()].sort((a, b) => Number(a.key === "own") - Number(b.key === "own"))
+    : keywords.length > 0
+      ? [{ key: "all", label: "", keywords }]
+      : [];
 
   // The typed keyword stays in the input until it is saved; a duplicate is simply cleared.
   async function add() {
@@ -59,15 +68,18 @@ export function KeywordChips({
   return (
     <div className="keyword-field" role="group" aria-labelledby={`${id}-label`}>
       <span id={`${id}-label`} className="keyword-label">
-        {t("keywords")} <span className="keyword-count">{t("aiCount", { n: ai.length })}</span>
+        {t("keywords")} {grouped && <span className="keyword-count">{t("aiCount", { n: ai.length })}</span>}
+        {marker}
       </span>
       {groups.length === 0 && <p className="keyword-empty">{t("noKeywords")}</p>}
       {groups.map((group) => (
-        <div key={group.key} className="keyword-group">
-          <span id={`${id}-${group.key}`} className="keyword-group-label">
-            {group.label}
-          </span>
-          <ul className="keyword-chips" aria-labelledby={`${id}-${group.key}`}>
+        <div key={group.key} className="keyword-group" data-flat={grouped ? undefined : true}>
+          {grouped && (
+            <span id={`${id}-${group.key}`} className="keyword-group-label">
+              {group.label}
+            </span>
+          )}
+          <ul className="keyword-chips" aria-labelledby={grouped ? `${id}-${group.key}` : `${id}-label`}>
             {group.keywords.map((k) => (
               <li key={k.id}>
                 {editable ? (

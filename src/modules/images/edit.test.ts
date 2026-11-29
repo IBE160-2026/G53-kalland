@@ -2,22 +2,35 @@ import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import messages from "../../../messages/en.json";
 import { getDb } from "@/db/client";
-import { imageKeywords, images } from "@/db/schema";
+import { imageClients, imageKeywords, images } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
 import type { AiResult } from "@/modules/ai";
 import type { Actor } from "@/modules/auth";
-import { Conflict } from "@/modules/shared/errors";
+import { setClientStatus } from "@/modules/accounts";
+import { Conflict, Forbidden, Validation } from "@/modules/shared/errors";
 import { ALT_TEXT_MAX } from "@/modules/shared/text";
+import { createTestClient } from "@/test/factories";
 import { createLibraryImage, imageRow } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
-import { DraftFieldInvalid, FIELD_ERRORS, getDraftFields, updateDraftField, validateDraftField, type DraftFieldInput } from "./edit";
+import {
+  DraftFieldInvalid,
+  FIELD_ERRORS,
+  getDraftFields,
+  saveImageEdits,
+  updateDraftField,
+  validateDraftField,
+  type DraftFieldInput,
+  type ImageEditsInput,
+} from "./edit";
 import { saveAiResult } from "./generation";
 
 const db = getDb();
 let ida: Actor;
+let jonas: Actor;
 
 beforeAll(async () => {
   ida = (await loginAs(fixtureUsers.ida)).actor;
+  jonas = (await loginAs(fixtureUsers.jonas)).actor;
 });
 
 async function errorOf(promise: Promise<unknown>): Promise<unknown> {
@@ -260,6 +273,200 @@ describe("updateDraftField", () => {
       { keyword: "calm", source: "ai" },
       { keyword: "Fjord", source: "staff" },
     ]);
+  });
+});
+
+// A Library save as the panel sends it: the image's current access unless changed, no fields, no keywords.
+async function edits(imageId: string, changes: Partial<Omit<ImageEditsInput, "imageId">> = {}): Promise<ImageEditsInput> {
+  const row = await imageRow(imageId);
+  return {
+    imageId,
+    version: row.version,
+    access: { visibility: row.visibility, priceTier: row.priceTier, clients: { added: [], removed: [] } },
+    fields: [],
+    keywords: { added: [], removed: [] },
+    ...changes,
+  };
+}
+
+describe("saveImageEdits", () => {
+  it.each([
+    ["draft", {}],
+    ["published", { status: "published" as const, publishedAt: new Date() }],
+    ["archived", { status: "archived" as const, publishedAt: new Date() }],
+  ])("saves the sent fields of a %s image with source staff, and nothing else, in one version", async (_name, state) => {
+    const imageId = await createLibraryImage(ida, state);
+    const before = await imageRow(imageId);
+    const result = await saveImageEdits(
+      ida,
+      await edits(imageId, {
+        fields: [
+          { name: "title", value: "Boats at dawn" },
+          { name: "altText", value: "Two boats in a calm harbour" },
+          { name: "placeName", value: "Bergen" },
+          { name: "dateTaken", value: "2025-06-15" },
+          { name: "position", latitude: "60.39", longitude: "5.32" },
+        ],
+      }),
+    );
+    expect(result).toEqual({ version: before.version + 1 });
+    expect(await imageRow(imageId)).toEqual({
+      ...before,
+      title: "Boats at dawn",
+      titleSource: "staff",
+      altText: "Two boats in a calm harbour",
+      altTextSource: "staff",
+      placeName: "Bergen",
+      dateTaken: "2025-06-15 00:00:00",
+      dateTakenOffset: null,
+      latitude: 60.39,
+      longitude: 5.32,
+      version: before.version + 1,
+      updatedAt: expect.any(Date),
+    });
+  });
+
+  it("saves the access settings with the fields, by the same rules as saveAccess", async () => {
+    const imageId = await createLibraryImage(ida);
+    const clientId = await createTestClient();
+    await saveImageEdits(
+      ida,
+      await edits(imageId, {
+        access: { visibility: "restricted", priceTier: "paid", clients: { added: [clientId], removed: [] } },
+        fields: [{ name: "description", value: "Morning." }],
+      }),
+    );
+    expect(await imageRow(imageId)).toMatchObject({ visibility: "restricted", priceTier: "paid", description: "Morning.", version: 2 });
+    expect(await db.select({ clientId: imageClients.clientId }).from(imageClients).where(eq(imageClients.imageId, imageId))).toEqual([{ clientId }]);
+
+    await saveImageEdits(ida, await edits(imageId, { access: { visibility: "public", priceTier: "paid", clients: { added: [], removed: [] } } }));
+    expect((await imageRow(imageId)).visibleToAllSince).toBeInstanceOf(Date);
+    expect(await db.select().from(imageClients).where(eq(imageClients.imageId, imageId))).toEqual([]);
+  });
+
+  it("leaves visibility, price and clients untouched when access is not sent", async () => {
+    const imageId = await createLibraryImage(ida);
+    const clientId = await createTestClient();
+    await saveImageEdits(
+      ida,
+      await edits(imageId, { access: { visibility: "restricted", priceTier: "paid", clients: { added: [clientId], removed: [] } } }),
+    );
+    await saveImageEdits(ida, { ...(await edits(imageId, { fields: [{ name: "title", value: "Only the title" }] })), access: undefined });
+    expect(await imageRow(imageId)).toMatchObject({ title: "Only the title", visibility: "restricted", priceTier: "paid", version: 3 });
+    expect(await db.select({ clientId: imageClients.clientId }).from(imageClients).where(eq(imageClients.imageId, imageId))).toEqual([{ clientId }]);
+  });
+
+  it("returns every refused value at once and writes nothing", async () => {
+    const imageId = await createLibraryImage(ida);
+    const before = await imageRow(imageId);
+    const error = await errorOf(
+      saveImageEdits(
+        ida,
+        await edits(imageId, {
+          access: { visibility: "public", priceTier: "paid", clients: { added: [], removed: [] } },
+          fields: [
+            { name: "title", value: "Valid title" },
+            { name: "altText", value: "a".repeat(251) },
+            { name: "dateTaken", value: "2026-02-30" },
+            { name: "position", latitude: "91", longitude: "10" },
+          ],
+          keywords: { added: [" "], removed: [] },
+        }),
+      ),
+    );
+    expect(error).toBeInstanceOf(DraftFieldInvalid);
+    expect((error as DraftFieldInvalid).errors).toEqual({
+      altText: "errors.altTextTooLong",
+      dateTaken: "errors.dateInvalid",
+      latitude: "errors.latRange",
+      keyword: "errors.validation",
+    });
+    expect(await imageRow(imageId)).toEqual(before);
+    expect(await keywordsOf(imageId)).toEqual([{ keyword: "harbour", source: "staff" }]);
+  });
+
+  it("refuses a stale version with the failed-save message and writes nothing", async () => {
+    const imageId = await createLibraryImage(ida);
+    const stale = await edits(imageId, {
+      access: { visibility: "public", priceTier: "free", clients: { added: [], removed: [] } },
+      fields: [{ name: "title", value: "Second" }],
+      keywords: { added: ["second"], removed: [] },
+    });
+    await saveImageEdits(ida, await edits(imageId, { fields: [{ name: "title", value: "First" }] }));
+    const error = await errorOf(saveImageEdits(ida, stale));
+    expect(error).toBeInstanceOf(Conflict);
+    expect((error as Conflict).messageKey).toBe("errors.saveFailed");
+    expect(await imageRow(imageId)).toMatchObject({ title: "First", visibility: "internal", version: 2 });
+    expect(await keywordsOf(imageId)).toEqual([{ keyword: "harbour", source: "staff" }]);
+  });
+
+  it("refuses metadata while the image is generating, but saves access alone, and never changes the states", async () => {
+    const imageId = await createLibraryImage(ida, { processingState: "generating" });
+    const before = await imageRow(imageId);
+    for (const change of [{ fields: [{ name: "title" as const, value: "Too early" }] }, { keywords: { added: ["early"], removed: [] } }]) {
+      const error = await errorOf(saveImageEdits(ida, await edits(imageId, change)));
+      expect(error).toBeInstanceOf(Conflict);
+      expect((error as Conflict).messageKey).toBe("errors.saveFailed");
+    }
+    expect(await imageRow(imageId)).toEqual(before);
+
+    await saveImageEdits(ida, await edits(imageId, { access: { visibility: "public", priceTier: "paid", clients: { added: [], removed: [] } } }));
+    expect(await imageRow(imageId)).toMatchObject({
+      status: "draft",
+      processingState: "generating",
+      title: before.title,
+      visibility: "public",
+      priceTier: "paid",
+      version: before.version + 1,
+    });
+  });
+
+  it("edits a failed image, which stays failed", async () => {
+    const imageId = await createLibraryImage(ida, { processingState: "failed" });
+    await saveImageEdits(ida, await edits(imageId, { fields: [{ name: "altText", value: "A harbour" }] }));
+    expect(await imageRow(imageId)).toMatchObject({ processingState: "failed", altText: "A harbour", altTextSource: "staff" });
+  });
+
+  it("adds staff keywords, ignores a duplicate in any letter case, and removes only the image's own rows", async () => {
+    const imageId = await createLibraryImage(ida, { keywords: ["harbour", "boat"] });
+    const other = await createLibraryImage(ida, { keywords: ["fjord"] });
+    const rows = (await getDraftFields(ida, imageId))!.keywords;
+    const boat = rows.find((k) => k.keyword === "boat")!;
+    const fjord = (await getDraftFields(ida, other))!.keywords[0];
+    await saveImageEdits(
+      ida,
+      await edits(imageId, { keywords: { added: ["Dawn", "HARBOUR", "dawn", " Mist "], removed: [boat.id, fjord.id] } }),
+    );
+    expect(await keywordsOf(imageId)).toEqual([
+      { keyword: "Dawn", source: "staff" },
+      { keyword: "harbour", source: "staff" },
+      { keyword: "Mist", source: "staff" },
+    ]);
+    expect(await keywordsOf(other)).toEqual([{ keyword: "fjord", source: "staff" }]);
+  });
+
+  it("refuses an inactive client with Validation and writes nothing, metadata included", async () => {
+    const imageId = await createLibraryImage(ida);
+    const clientId = await createTestClient();
+    await setClientStatus(db, ida, clientId, "inactive");
+    const before = await imageRow(imageId);
+    await expect(
+      saveImageEdits(
+        ida,
+        await edits(imageId, {
+          access: { visibility: "restricted", priceTier: "free", clients: { added: [clientId], removed: [] } },
+          fields: [{ name: "title", value: "Not saved" }],
+        }),
+      ),
+    ).rejects.toBeInstanceOf(Validation);
+    expect(await imageRow(imageId)).toEqual(before);
+  });
+
+  it("needs a staff Actor", async () => {
+    const imageId = await createLibraryImage(ida);
+    const before = await imageRow(imageId);
+    await expect(saveImageEdits(jonas, await edits(imageId, { fields: [{ name: "title", value: "Contact" }] }))).rejects.toBeInstanceOf(Forbidden);
+    expect(await imageRow(imageId)).toEqual(before);
   });
 });
 

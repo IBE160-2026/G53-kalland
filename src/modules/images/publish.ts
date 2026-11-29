@@ -1,5 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { getDb } from "@/db/client";
+import { getDb, type Tx } from "@/db/client";
 import { clients, imageClients, images } from "@/db/schema";
 import { assertStaff, type Actor } from "@/modules/auth";
 import { Conflict, NotFound, Validation } from "@/modules/shared/errors";
@@ -65,49 +65,59 @@ export async function archiveImage(actor: Actor, imageId: string): Promise<void>
 
 // Saves an image's visibility, price tier and restricted list in one transaction (FR-21, AD-8). The update
 // is conditional on the loaded `version` and bumps it; a mismatch writes nothing and throws Conflict with
-// the NFR-7 failed-save message. Only active clients may be added; any other visibility than Restricted
-// deletes the list. `visibleToAllSince` is set when the image becomes public and cleared when it stops
-// being public (AD-6).
+// the NFR-7 failed-save message. The Library saves through saveImageEdits (Story 3.4); this stays for the
+// seed and the tests.
 export async function saveAccess(actor: Actor, imageId: string, input: AccessInput): Promise<{ version: number }> {
   assertStaff(actor);
+  const { version, ...access } = input;
+  return getDb().transaction(async (tx) => {
+    const [saved] = await tx
+      .update(images)
+      .set({ version: sql`${images.version} + 1`, updatedAt: new Date() })
+      .where(and(eq(images.id, imageId), eq(images.version, version)))
+      .returning({ version: images.version });
+    if (!saved) throw new Conflict("errors.saveFailed");
+    await applyAccess(tx, imageId, access);
+    return saved;
+  });
+}
+
+// The access part of a save, inside the caller's transaction, after the caller's conditional UPDATE has
+// checked and bumped `version` (saveAccess, saveImageEdits). Only active clients may be added (else
+// Validation); any other visibility than Restricted deletes the list. `visibleToAllSince` is set when the
+// image becomes public and cleared when it stops being public (AD-6).
+export async function applyAccess(tx: Tx, imageId: string, input: Omit<AccessInput, "version">): Promise<void> {
   // Only a restricted image keeps a list; leaving Restricted clears it, and `added` is ignored.
   const restricted = input.visibility === "restricted";
   const added = restricted ? [...new Set(input.clients.added)] : [];
   const removed = [...new Set(input.clients.removed)].filter((id) => !added.includes(id));
-  return getDb().transaction(async (tx) => {
-    if (added.length > 0) {
-      const active = await tx
-        .select({ id: clients.id })
-        .from(clients)
-        .where(and(inArray(clients.id, added), eq(clients.status, "active")));
-      if (active.length !== added.length) throw new Validation();
-    }
-    const [saved] = await tx
-      .update(images)
-      .set({
-        visibility: input.visibility,
-        priceTier: input.priceTier,
-        visibleToAllSince:
-          input.visibility === "public"
-            ? sql`case when ${images.visibility} = 'public' then ${images.visibleToAllSince} else now() end`
-            : null,
-        version: sql`${images.version} + 1`,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(images.id, imageId), eq(images.version, input.version)))
-      .returning({ version: images.version });
-    if (!saved) throw new Conflict("errors.saveFailed");
-    if (added.length > 0) {
-      await tx
-        .insert(imageClients)
-        .values(added.map((clientId) => ({ imageId, clientId })))
-        .onConflictDoNothing();
-    }
-    if (!restricted) {
-      await tx.delete(imageClients).where(eq(imageClients.imageId, imageId));
-    } else if (removed.length > 0) {
-      await tx.delete(imageClients).where(and(eq(imageClients.imageId, imageId), inArray(imageClients.clientId, removed)));
-    }
-    return saved;
-  });
+  if (added.length > 0) {
+    const active = await tx
+      .select({ id: clients.id })
+      .from(clients)
+      .where(and(inArray(clients.id, added), eq(clients.status, "active")));
+    if (active.length !== added.length) throw new Validation();
+  }
+  await tx
+    .update(images)
+    .set({
+      visibility: input.visibility,
+      priceTier: input.priceTier,
+      visibleToAllSince:
+        input.visibility === "public"
+          ? sql`case when ${images.visibility} = 'public' then ${images.visibleToAllSince} else now() end`
+          : null,
+    })
+    .where(eq(images.id, imageId));
+  if (added.length > 0) {
+    await tx
+      .insert(imageClients)
+      .values(added.map((clientId) => ({ imageId, clientId })))
+      .onConflictDoNothing();
+  }
+  if (!restricted) {
+    await tx.delete(imageClients).where(eq(imageClients.imageId, imageId));
+  } else if (removed.length > 0) {
+    await tx.delete(imageClients).where(and(eq(imageClients.imageId, imageId), inArray(imageClients.clientId, removed)));
+  }
 }
