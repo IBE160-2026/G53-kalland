@@ -8,6 +8,7 @@ import { getDraftFields, getLibraryImage, listBatches, listBatchUploads, type Ba
 import { currentLicenceType, formatPrice } from "@/modules/licences";
 import { BatchSidebar, type BatchLink } from "./batch-sidebar";
 import { batchNameParts, batchWhen, countStates, whatIsLeft } from "./batch-progress";
+import { UploadViewProvider } from "./upload-view";
 import { UploadWorkspace } from "./upload-workspace";
 
 // Upload (FR-8, Story 3.1). `?batch=<id>` opens any staff user's batch with its stored rows; any other
@@ -54,8 +55,9 @@ export default async function UploadPage({ searchParams }: PageProps<"/upload">)
   const own = batch ? batch.ownerId === actor.userId : true;
   const open = batch ? { id: batch.batchId, own, rows: batch.rows } : null;
 
+  // The sidebar's to-do list and the file list share the chosen to-do item (Story 3.6).
   return (
-    <>
+    <UploadViewProvider key={batch?.batchId ?? "new"} batch={open}>
       <BatchSidebar batch={open} own={batches.own.map(linkOf)} other={batches.other.map(linkOf)} />
       <PageMain>
         <header className="batch-head">
@@ -78,6 +80,6 @@ export default async function UploadPage({ searchParams }: PageProps<"/upload">)
           paidPrice={paidPrice}
         />
       </PageMain>
-    </>
+    </UploadViewProvider>
   );
 }

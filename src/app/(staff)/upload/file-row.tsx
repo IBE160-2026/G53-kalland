@@ -13,7 +13,9 @@ const STORED: RowKind[] = ["ready", "needsAltText", "failed", "published", "arch
 // A stored file, or a duplicate whose stored twin was found, is a link that selects it; the selected row's
 // link deselects it. A duplicate also links to its twin in the Library, beside the row link (links do not
 // nest). Every text is rendered as escaped React text: file names, embedded titles and AI output are untrusted.
-export function FileRow({ row, href, selected }: { row: BatchRow; href: string | null; selected: boolean }) {
+// A row in the folded ready group is hidden, not removed (Story 3.6); `data-key` lets the list focus a row,
+// so a row that is not a link takes programmatic focus too.
+export function FileRow({ row, href, selected, hidden = false }: { row: BatchRow; href: string | null; selected: boolean; hidden?: boolean }) {
   const t = useTranslations();
   const stored = STORED.includes(row.kind);
   const primary = stored ? (row.title ?? t("upload.untitled")) : row.filename;
@@ -46,13 +48,15 @@ export function FileRow({ row, href, selected }: { row: BatchRow; href: string |
   );
 
   return (
-    <li className="file-row" data-kind={row.kind} data-selected={selected || undefined}>
+    <li className="file-row" data-kind={row.kind} data-key={row.key} data-selected={selected || undefined} hidden={hidden}>
       {href ? (
         <NextLink className="file-row-body" href={href} scroll={false} aria-current={selected ? "true" : undefined}>
           {content}
         </NextLink>
       ) : (
-        <div className="file-row-body">{content}</div>
+        <div className="file-row-body" tabIndex={-1}>
+          {content}
+        </div>
       )}
       {row.existing && (
         <NextLink className="file-row-extra" href={`/library?image=${row.existing.id}`}>

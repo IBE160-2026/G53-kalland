@@ -159,7 +159,7 @@ export type BatchCounts = {
 export const COUNT_ORDER = ["failed", "needAltText", "readyToPublish", "stillProcessing", "notAdded", "published"] as const;
 export type CountKey = (typeof COUNT_ORDER)[number];
 
-const COUNTED_AS: Record<RowKind, CountKey> = {
+export const COUNTED_AS: Record<RowKind, CountKey> = {
   failed: "failed",
   needsAltText: "needAltText",
   ready: "readyToPublish",

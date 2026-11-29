@@ -21,6 +21,15 @@ function fileRow(page: Page, name: string) {
   return page.getByRole("list", { name: "Files in this batch" }).getByRole("listitem").filter({ hasText: name });
 }
 
+// Ready and published files fold into one group row after the files that need the user (Story 3.6).
+// Shows them, so their rows can be checked.
+async function showGroup(page: Page) {
+  const group = page.getByRole("list", { name: "Files in this batch" }).locator(".file-group button");
+  await expect(group).toHaveAttribute("aria-expanded", "false");
+  await group.click();
+  await expect(group).toHaveAttribute("aria-expanded", "true");
+}
+
 // Files as payloads, or as paths (Playwright refuses payloads over 50 MB; one call cannot mix the two).
 async function startBatch(page: Page, files: UploadFile[] | string[], user: FixtureUser = fixtureUsers.ida) {
   await loginAs(page, user);
@@ -57,6 +66,7 @@ test("a failed generation shows Failed with its reason and the embedded title, e
   await expect(failed.getByText(title, { exact: true })).toBeVisible();
   await expect(failed.getByText(UNAVAILABLE, { exact: true })).toBeVisible();
   await expect(failed.locator("b")).toHaveCount(0);
+  await showGroup(page);
   await expect(fileRow(page, "next.png").getByText("Ready", { exact: true })).toBeVisible();
 
   // After a reload the reason comes from the stored failure reason (Story 3.2).
@@ -65,6 +75,7 @@ test("a failed generation shows Failed with its reason and the embedded title, e
   await expect(reloaded.getByText("Failed", { exact: true })).toBeVisible();
   await expect(reloaded.getByText(title, { exact: true })).toBeVisible();
   await expect(reloaded.getByText(UNAVAILABLE, { exact: true })).toBeVisible();
+  await showGroup(page);
   await expect(fileRow(page, "next.png").getByText("Ready", { exact: true })).toBeVisible();
 
   // The panel says the same, and the failed draft can still be published (FR-16a).
@@ -173,11 +184,15 @@ test("rejected files never stop the other files in the batch", async ({ page }) 
     png("corrupt.png", makeDamagedPng()),
     png("good.png"),
   ]);
-  const rows = page.getByRole("list", { name: "Files in this batch" }).getByRole("listitem");
-  await expect(rows).toHaveCount(3);
-  await expect(fileRow(page, "good.png").getByText("Ready", { exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Files in this batch" }).locator(".file-row")).toHaveCount(3);
   await expect(fileRow(page, "notes.jpg").getByText("Rejected", { exact: true })).toBeVisible();
   await expect(fileRow(page, "corrupt.png").getByText("Rejected", { exact: true })).toBeVisible();
+  await showGroup(page);
+  await expect(fileRow(page, "good.png").getByText("Ready", { exact: true })).toBeVisible();
+
+  // Choosing "not added" focuses the first of those rows, which is not a link (Story 3.6).
+  await sidebar(page).getByRole("button", { name: /not added/ }).click();
+  await expect(fileRow(page, "notes.jpg").locator(".file-row-body")).toBeFocused();
 });
 
 test("the upload route refuses a foreign Origin", async ({ page }) => {
@@ -217,6 +232,7 @@ test("a file over 50 MB is not added, and the other files still upload", async (
     await expect(row.getByText("Rejected", { exact: true })).toBeVisible();
     await expect(row.getByText("Not added", { exact: true })).toBeVisible();
     await expect(row.getByText("big.png was not uploaded: it is larger than 50 MB.", { exact: true })).toBeVisible();
+    await showGroup(page);
     await expect(fileRow(page, "small.png").getByText("Ready", { exact: true })).toBeVisible();
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -239,6 +255,7 @@ test("an upload whose connection drops says so, and the other files still upload
   await expect(
     row.getByText("dropped.png was not uploaded: the connection was lost. Add the file again.", { exact: true }),
   ).toBeVisible();
+  await showGroup(page);
   await expect(fileRow(page, "fine.png").getByText("Ready", { exact: true })).toBeVisible();
 });
 
@@ -343,9 +360,10 @@ test("the batch shows in Your batches, and its to-do counts match the progress l
     png("fail-one.png"),
     { name: "notes.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not an image") },
   ]);
-  await expect(fileRow(page, "ok.png").getByText("Ready", { exact: true })).toBeVisible();
   await expect(fileRow(page, "fail-one.png").getByText("Failed", { exact: true })).toBeVisible();
   await expect(fileRow(page, "notes.jpg").getByText("Rejected", { exact: true })).toBeVisible();
+  await showGroup(page);
+  await expect(fileRow(page, "ok.png").getByText("Ready", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: /^Batch from \d{1,2} \w{3,4}, \d{2}:\d{2}$/ })).toBeVisible();
 
   for (const [label, n] of [["failed", "1"], ["ready to publish", "1"], ["not added", "1"]]) {
@@ -364,8 +382,9 @@ test("the batch shows in Your batches, and its to-do counts match the progress l
 
 test("another staff user opens the batch without the drop bar, and publishes a file from it", async ({ browser, page }) => {
   await startBatch(page, [png("for-per.png"), png("fail-for-per.png")]);
-  await expect(fileRow(page, "for-per.png").getByText("Ready", { exact: true })).toBeVisible();
   await expect(fileRow(page, "fail-for-per.png").getByText("Failed", { exact: true })).toBeVisible();
+  await showGroup(page);
+  await expect(fileRow(page, "for-per.png").getByText("Ready", { exact: true })).toBeVisible();
   const batchUrl = page.url();
 
   const per = await browser.newPage();
@@ -375,6 +394,7 @@ test("another staff user opens the batch without the drop bar, and publishes a f
   await expect(per.getByText("Only Ida Berg can add files to this batch.")).toBeVisible();
   await expect(per.getByLabel("Add more files")).toHaveCount(0);
   await expect(per.getByLabel("Choose files")).toHaveCount(0);
+  await showGroup(per);
   await expect(fileRow(per, "for-per.png").getByText("Ready", { exact: true })).toBeVisible();
   const other = sidebar(per).locator("section").filter({ has: per.getByRole("heading", { name: "Other staff" }) });
   const batchHref = new URL(batchUrl).pathname + new URL(batchUrl).search;
@@ -690,4 +710,152 @@ test("Next image right after a refused value stays on the same row and shows the
   await expect(row.getByRole("link")).toHaveAttribute("aria-current", "true");
   await expect(altText).toHaveValue("a".repeat(251));
   await expect(details(page).getByRole("button", { name: "Next image" })).toBeEnabled();
+});
+
+// Story 3.6: files that need you come first.
+
+test("a failed file comes before the folded ready group, and choosing ready to publish opens it and focuses its first row", async ({ page }) => {
+  await startBatch(page, [png("order-ready.png"), png("fail-order.png")]);
+  await expect(fileRow(page, "fail-order.png").getByText("Failed", { exact: true })).toBeVisible();
+  const list = page.getByRole("list", { name: "Files in this batch" });
+  const group = list.locator(".file-group button");
+  await expect(group).toHaveText(/^1 ready to publish\s*Show$/);
+  await expect(group).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByText("2 files, files that need you first", { exact: true })).toBeVisible();
+  // The failed file leads; the ready file follows the group row, hidden.
+  const order = await list.locator(":scope > li").evaluateAll((items) =>
+    items.map((item) => (item.classList.contains("file-group") ? "group" : `${item.getAttribute("data-kind")}${item.hasAttribute("hidden") ? " hidden" : ""}`)),
+  );
+  expect(order).toEqual(["failed", "group", "ready hidden"]);
+
+  // Keyboard: Enter shows, Space hides, and focus stays on the group row.
+  await group.focus();
+  await page.keyboard.press("Enter");
+  await expect(group).toHaveAttribute("aria-expanded", "true");
+  await expect(group).toBeFocused();
+  await expect(fileRow(page, "order-ready.png").getByText("Ready", { exact: true })).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(group).toHaveAttribute("aria-expanded", "false");
+  await expect(group).toBeFocused();
+  await expect(fileRow(page, "order-ready.png")).toHaveCount(0);
+
+  // Choosing "ready to publish" puts the group first, open, and focuses the ready row.
+  const readyItem = sidebar(page).getByRole("button", { name: /ready to publish/ });
+  await readyItem.click();
+  await expect(readyItem).toHaveAttribute("aria-pressed", "true");
+  await expect(group).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByText("2 files. At the top: 1 ready to publish", { exact: true })).toBeVisible();
+  await expect(fileRow(page, "order-ready.png").locator(".file-row-body")).toBeFocused();
+  const chosen = await list.locator(":scope > li").evaluateAll((items) => items.map((item) => item.getAttribute("data-kind") ?? "group"));
+  expect(chosen).toEqual(["group", "ready", "failed"]);
+
+  // Back to the usual order folds the group again.
+  await page.getByRole("button", { name: "Back to the usual order" }).click();
+  await expect(page.locator(".file-list-head p")).toBeFocused();
+  await expect(readyItem).toHaveAttribute("aria-pressed", "false");
+  await expect(group).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByText("2 files, files that need you first", { exact: true })).toBeVisible();
+});
+
+// A batch with one ready and one failed file, once both are done; returns the group row's button.
+async function readyAndFailed(page: Page, ready: string, failed: string) {
+  await startBatch(page, [png(ready), png(failed)]);
+  await expect(fileRow(page, failed).getByText("Failed", { exact: true })).toBeVisible();
+  const group = page.getByRole("list", { name: "Files in this batch" }).locator(".file-group button");
+  await expect(group).toHaveText(/^1 ready to publish\s*Show$/);
+  return group;
+}
+
+async function rowKinds(page: Page): Promise<string[]> {
+  return page
+    .getByRole("list", { name: "Files in this batch" })
+    .locator(":scope > li")
+    .evaluateAll((items) =>
+      items.map((item) => (item.classList.contains("file-row-details") ? "details" : (item.getAttribute("data-kind") ?? "group"))),
+    );
+}
+
+test("choosing the current to-do item again gives the usual order back", async ({ page }) => {
+  const group = await readyAndFailed(page, "again-ready.png", "fail-again.png");
+  const readyItem = sidebar(page).getByRole("button", { name: /ready to publish/ });
+  await readyItem.click();
+  await expect(readyItem).toHaveAttribute("aria-pressed", "true");
+  expect(await rowKinds(page)).toEqual(["group", "ready", "failed"]);
+
+  await readyItem.click();
+  await expect(readyItem).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("2 files, files that need you first", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to the usual order" })).toHaveCount(0);
+  await expect(group).toHaveAttribute("aria-expanded", "false");
+  expect(await rowKinds(page)).toEqual(["failed", "group", "ready"]);
+});
+
+test("Hide with a file inside the group selected deselects it and keeps focus on the group row", async ({ page }) => {
+  const group = await readyAndFailed(page, "hide-ready.png", "fail-hide.png");
+  const batchUrl = page.url();
+  await group.click();
+  await fileRow(page, "hide-ready.png").locator("a.file-row-body").click();
+  await expect(page).toHaveURL(/&image=[0-9a-f-]{36}$/);
+  await expect(details(page)).toHaveCount(1);
+  await expect(group).toHaveText(/Hide$/);
+
+  await group.click();
+  await expect(page).toHaveURL(batchUrl);
+  await expect(details(page)).toHaveCount(0);
+  await expect(group).toHaveAttribute("aria-expanded", "false");
+  await expect(group).toBeFocused();
+  await expect(fileRow(page, "hide-ready.png")).toHaveCount(0);
+});
+
+test("Hide while ready to publish is chosen folds the group and gives the usual order back", async ({ page }) => {
+  const group = await readyAndFailed(page, "chosen-ready.png", "fail-chosen.png");
+  const readyItem = sidebar(page).getByRole("button", { name: /ready to publish/ });
+  await readyItem.click();
+  await expect(group).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByText("2 files. At the top: 1 ready to publish", { exact: true })).toBeVisible();
+
+  await group.click();
+  await expect(group).toHaveAttribute("aria-expanded", "false");
+  await expect(readyItem).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("2 files, files that need you first", { exact: true })).toBeVisible();
+  await expect(group).toBeFocused();
+  expect(await rowKinds(page)).toEqual(["failed", "group", "ready"]);
+});
+
+test("a chosen to-do item whose files are all gone leaves the list, and the usual order comes back", async ({ page }) => {
+  await readyAndFailed(page, "gone-ready.png", "fail-gone.png");
+  const failedItem = sidebar(page).getByRole("button", { name: /^1 failed/ });
+  await failedItem.click();
+  await expect(failedItem).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("2 files. At the top: 1 failed", { exact: true })).toBeVisible();
+
+  await fileRow(page, "fail-gone.png").locator("a.file-row-body").click();
+  await details(page).getByRole("button", { name: "Publish this image" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(fileRow(page, "fail-gone.png").getByText("Published", { exact: true })).toBeVisible();
+
+  await expect(sidebar(page).locator(".todo-list li").filter({ hasText: /failed/ })).toHaveCount(0);
+  await expect(page.getByText("2 files, files that need you first", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to the usual order" })).toHaveCount(0);
+});
+
+test("a row keeps its place while it is selected, and moves into the group once the user is idle", async ({ page }) => {
+  // At 1000 px the panel is an accordion with "Close details".
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await readyAndFailed(page, "busy-ready.png", "fail-busy.png");
+  await fileRow(page, "fail-busy.png").locator("a.file-row-body").click();
+  await expect(details(page)).toHaveCount(1);
+  await details(page).getByRole("button", { name: "Publish this image" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Publish", exact: true }).click();
+  // The row itself, not the accordion panel under it, which names the file too.
+  await expect(page.locator(".file-row", { hasText: "fail-busy.png" }).getByText("Published", { exact: true })).toBeVisible();
+  // Still selected: the published row stays first, before the group row.
+  expect(await rowKinds(page)).toEqual(["published", "details", "group", "ready"]);
+
+  await details(page).getByRole("link", { name: "Close details" }).click();
+  await expect(details(page)).toHaveCount(0);
+  await page.getByRole("heading", { level: 1 }).click();
+  // Idle: nothing needs the user any more, so both files are in the open group, in upload order.
+  await expect.poll(() => rowKinds(page)).toEqual(["ready", "published"]);
+  await expect(page.locator(".file-list-head p")).toHaveText("2 files");
 });
