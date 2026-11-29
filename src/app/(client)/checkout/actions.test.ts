@@ -85,6 +85,18 @@ describe("checkOutAction", () => {
     expect(row).toMatchObject({ clientId: contact.clientId, contactId: contact.userId, priceMinor: 9000 });
   });
 
+  it("takes the client and contact from the session, never from the form (AD-5, Story 2.4)", async () => {
+    const emil = (await loginAs(fixtureUsers.emil)).actor;
+    const imageId = await paidImage();
+    const foreign = valid(imageId);
+    foreign.set("clientId", emil.clientId!);
+    foreign.set("contactId", emil.userId);
+    await expect(checkOutAction({}, foreign)).rejects.toThrow(/^redirect:\/checkout\/confirmation/);
+    const rows = await db.select().from(licences).where(eq(licences.imageId, imageId));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ clientId: contact.clientId, contactId: contact.userId });
+  });
+
   it("returns the price change with the old and new amounts, and records nothing", async () => {
     const imageId = await paidImage();
     expect(await checkOutAction({}, valid(imageId, { seenPriceMinor: "8000" }))).toEqual({
