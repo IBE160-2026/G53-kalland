@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { requireStaff } from "@/modules/auth";
-import { createUploadRows, publishImage } from "@/modules/images";
+import { createUploadRows, DraftFieldInvalid, publishImage, updateDraftField, type DraftFieldErrors } from "@/modules/images";
 import { toFormState, type FormState } from "@/modules/shared/errors";
 import { stripControlCharacters } from "@/modules/shared/text";
 
@@ -50,4 +50,40 @@ export async function publishUploadAction(input: { imageId: string }): Promise<F
   }
   revalidatePath("/upload");
   return {};
+}
+
+// Abuse guard only: no field the editor offers is near this long.
+const text = z.string().max(10_000);
+
+const draftFieldInput = z.object({
+  imageId: z.uuid(),
+  version: z.number().int().min(1),
+  field: z.discriminatedUnion("name", [
+    z.object({ name: z.enum(["title", "description", "altText", "placeName", "dateTaken"]), value: text }),
+    z.object({ name: z.literal("position"), latitude: text, longitude: text }),
+    z.object({ name: z.literal("addKeyword"), keyword: text }),
+    z.object({ name: z.literal("removeKeyword"), keywordId: z.uuid() }),
+  ]),
+});
+
+export type UpdateDraftFieldInput = z.input<typeof draftFieldInput>;
+
+// The new version after a save; or the message key per refused input (`fieldErrors`), or one for the
+// whole save (`error`, e.g. "Your change was not saved. Try again.").
+export type UpdateDraftFieldResult = { ok: true; version: number } | { ok: false; error?: string; fieldErrors?: DraftFieldErrors };
+
+// Upload autosave (FR-17, Story 3.3): one field of a ready or failed draft, with the version the editor
+// holds. Revalidating /upload refreshes the row title and the keyword chips.
+export async function updateDraftFieldAction(input: UpdateDraftFieldInput): Promise<UpdateDraftFieldResult> {
+  const actor = await requireStaff();
+  const parsed = draftFieldInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "errors.validation" };
+  try {
+    const { version } = await updateDraftField(actor, parsed.data);
+    revalidatePath("/upload");
+    return { ok: true, version };
+  } catch (error) {
+    if (error instanceof DraftFieldInvalid) return { ok: false, fieldErrors: error.errors };
+    return { ok: false, error: toFormState(error).error };
+  }
 }

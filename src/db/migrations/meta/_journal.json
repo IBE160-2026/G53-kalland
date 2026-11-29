@@ -71,6 +71,13 @@
       "when": 1795613712291,
       "tag": "0009_setup-links",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795976157426,
+      "tag": "0010_place-name",
+      "breakpoints": true
     }
   ]
 }

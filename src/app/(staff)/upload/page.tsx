@@ -4,7 +4,7 @@ import { z } from "zod";
 import { PageMain } from "@/app/_components/shell/shell";
 import { getDb } from "@/db/client";
 import { requireStaff } from "@/modules/auth";
-import { getLibraryImage, listBatches, listBatchUploads, type BatchListItem } from "@/modules/images";
+import { getDraftFields, getLibraryImage, listBatches, listBatchUploads, type BatchListItem } from "@/modules/images";
 import { currentLicenceType, formatPrice } from "@/modules/licences";
 import { BatchSidebar, type BatchLink } from "./batch-sidebar";
 import { batchNameParts, batchWhen, countStates, whatIsLeft } from "./batch-progress";
@@ -12,7 +12,7 @@ import { UploadWorkspace } from "./upload-workspace";
 
 // Upload (FR-8, Story 3.1). `?batch=<id>` opens any staff user's batch with its stored rows; any other
 // value gives a fresh page ("New batch"). `?image=<id>` selects a stored file of that batch for the
-// Details panel; `?duplicate=<row key>` selects a duplicate row of this browser instead (Story 3.2). Only
+// Details panel, where staff check and correct a draft (Story 3.3); `?duplicate=<row key>` selects a duplicate row of this browser instead (Story 3.2). Only
 // the batch owner adds files to it.
 export default async function UploadPage({ searchParams }: PageProps<"/upload">) {
   const actor = await requireStaff();
@@ -23,7 +23,8 @@ export default async function UploadPage({ searchParams }: PageProps<"/upload">)
   const batch = batchId.success ? await listBatchUploads(actor, batchId.data) : null;
   const batches = await listBatches(actor);
   const stored = batch?.rows.find((row) => imageId.success && row.id === imageId.data && row.processingState !== "uploading");
-  const selected = stored ? await getLibraryImage(actor, stored.id) : null;
+  // The panel's image, and the editor's fields, camera data and keyword rows (Story 3.3).
+  const [selected, draft] = stored ? await Promise.all([getLibraryImage(actor, stored.id), getDraftFields(actor, stored.id)]) : [null, null];
   const duplicateKey = typeof params.duplicate === "string" ? params.duplicate : null;
   // A duplicate's card shows the price of an existing paid image too.
   const licenceType = selected || duplicateKey ? await currentLicenceType(getDb()) : null;
@@ -72,6 +73,7 @@ export default async function UploadPage({ searchParams }: PageProps<"/upload">)
           batch={open}
           canAdd={own}
           selected={selected}
+          draft={draft}
           duplicateKey={duplicateKey}
           paidPrice={paidPrice}
         />

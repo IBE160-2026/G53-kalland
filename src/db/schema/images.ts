@@ -86,6 +86,8 @@ export const images = pgTable(
     iso: integer("iso"),
     latitude: doublePrecision("latitude"),
     longitude: doublePrecision("longitude"),
+    // Staff only: clients never see the place (FR-17, D-033). Story 3.10 fills it from the coordinates too.
+    placeName: text("place_name"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     // When the image last became public; null while it is not public (AD-6 "visible since").
     visibleToAllSince: timestamp("visible_to_all_since", { withTimezone: true }),

@@ -37,7 +37,11 @@ const TITLES = {
 const ROWS = ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12", "a13", "s4"] as const;
 const CONTACTS = [fixtureUsers.jonas, fixtureUsers.emil] as const;
 // The embedded location of the two location files (GPS, City and Country), which no client response may hold.
-const LOCATION_LEAKS = ["69.64", "18.95", "18.94", "Norway", "latitude", "longitude", "tromso-harbour-gps", "jellyfish-polaria-location"];
+const LOCATION_LEAKS = ["69.64", "18.95", "18.94", "Norway", "tromso-harbour-gps", "jellyfish-polaria-location"];
+// A coordinate as a data field (`"latitude":` in JSON, or `\"latitude\":` inside the page's flight data). The
+// bare word is not a leak: staff UI strings such as "Enter both latitude and longitude, or neither." are in
+// every page's messages (Story 3.3).
+const LOCATION_FIELDS = [/latitude\\?"\s*:/, /longitude\\?"\s*:/];
 
 // Own (AD-6): free and restricted to a list with the client (A4, A7), or licensed to the client (A3, A6,
 // A8, A10, A12), whatever its status or visibility.
@@ -158,6 +162,7 @@ for (const user of CONTACTS) {
         for (const leak of [...LOCATION_LEAKS, ...others, "priceTier", "clientNames", "filename", "processingState"]) {
           expect(html, `${path} holds ${leak}`).not.toContain(leak);
         }
+        for (const field of LOCATION_FIELDS) expect(html, `${path} holds ${field}`).not.toMatch(field);
       }
     });
   });

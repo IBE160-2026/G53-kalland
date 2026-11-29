@@ -7,7 +7,7 @@ import type { Actor } from "@/modules/auth";
 import { SESSION_COOKIE } from "@/modules/auth/cookies";
 import { createLibraryImage, imageRow } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
-import { publishUploadAction, startUpload } from "./actions";
+import { publishUploadAction, startUpload, updateDraftFieldAction } from "./actions";
 
 // The request the guard sees, as in images-routes.test.ts.
 const request = vi.hoisted(() => ({ cookies: new Map<string, string>() }));
@@ -101,5 +101,58 @@ describe("publishUploadAction", () => {
 
   it("refuses a non-UUID id with errors.validation", async () => {
     expect(await publishUploadAction({ imageId: "nope" })).toEqual({ error: "errors.validation" });
+  });
+});
+
+describe("updateDraftFieldAction", () => {
+  it("saves a field with source staff and returns the new version", async () => {
+    const imageId = await createLibraryImage(ida);
+    const { version } = await imageRow(imageId);
+    expect(await updateDraftFieldAction({ imageId, version, field: { name: "title", value: "Boats at dawn" } })).toEqual({
+      ok: true,
+      version: version + 1,
+    });
+    expect(await imageRow(imageId)).toMatchObject({ title: "Boats at dawn", titleSource: "staff" });
+  });
+
+  it("returns a refused value as message keys per field, and saves nothing", async () => {
+    const imageId = await createLibraryImage(ida);
+    const before = await imageRow(imageId);
+    expect(await updateDraftFieldAction({ imageId, version: before.version, field: { name: "altText", value: "a".repeat(251) } })).toEqual({
+      ok: false,
+      fieldErrors: { altText: "errors.altTextTooLong" },
+    });
+    expect(
+      await updateDraftFieldAction({ imageId, version: before.version, field: { name: "position", latitude: "45", longitude: "" } }),
+    ).toEqual({ ok: false, fieldErrors: { position: "errors.positionPair" } });
+    expect(await imageRow(imageId)).toEqual(before);
+  });
+
+  it("returns the failed-save message for a stale version or a published image", async () => {
+    const imageId = await createLibraryImage(ida);
+    const { version } = await imageRow(imageId);
+    await updateDraftFieldAction({ imageId, version, field: { name: "title", value: "First" } });
+    expect(await updateDraftFieldAction({ imageId, version, field: { name: "title", value: "Second" } })).toEqual({
+      ok: false,
+      error: "errors.saveFailed",
+    });
+    const published = await createLibraryImage(ida, { status: "published", publishedAt: new Date() });
+    const current = (await imageRow(published)).version;
+    expect(await updateDraftFieldAction({ imageId: published, version: current, field: { name: "title", value: "Late" } })).toEqual({
+      ok: false,
+      error: "errors.saveFailed",
+    });
+  });
+
+  it("refuses a malformed input with errors.validation", async () => {
+    const imageId = await createLibraryImage(ida);
+    expect(await updateDraftFieldAction({ imageId: "nope", version: 1, field: { name: "title", value: "x" } })).toEqual({
+      ok: false,
+      error: "errors.validation",
+    });
+    expect(await updateDraftFieldAction({ imageId, version: 1, field: { name: "removeKeyword", keywordId: "nope" } })).toEqual({
+      ok: false,
+      error: "errors.validation",
+    });
   });
 });

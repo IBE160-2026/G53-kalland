@@ -8,7 +8,7 @@ import { loginAs } from "@/test/login-as";
 import { generate } from "./generate";
 import { AiError, KEYWORD_CATEGORIES, type AiInput, type AiOutput } from "./port";
 import { OUTPUT_SCHEMA, parseOutput, PROMPT_VERSION, SYSTEM_PROMPT } from "./prompt";
-import { createMockProvider, PLACEHOLDER_OUTPUT } from "./providers/mock";
+import { createMockProvider, PLACEHOLDER_OUTPUT, SLOW_EXTRA_MS } from "./providers/mock";
 
 const FIXTURE: AiOutput = {
   title: "Fishing boats in the harbour",
@@ -129,6 +129,24 @@ describe("the mock provider", () => {
     const started = performance.now();
     await createMockProvider({ ...options, delayMs: () => 120 }).generate(input());
     expect(performance.now() - started).toBeGreaterThanOrEqual(110);
+  });
+
+  it("waits SLOW_EXTRA_MS longer for a file name containing slow, in any letter case", async () => {
+    expect(SLOW_EXTRA_MS).toBe(4_500);
+    vi.useFakeTimers();
+    try {
+      let answered = false;
+      const reply = createMockProvider(options)
+        .generate(input("Harbour-SLOW.png"))
+        .finally(() => (answered = true));
+      await vi.advanceTimersByTimeAsync(SLOW_EXTRA_MS - 1);
+      expect(answered).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(answered).toBe(true);
+      expect(parseOutput((await reply).rawOutput)).toEqual(PLACEHOLDER_OUTPUT);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("fails as unavailable when told to, or for a file name containing fail", async () => {
