@@ -55,3 +55,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-staff-edit-any-image-in-the-library.md`
   summary: The README overview ("v1 is under construction") is one line of several thousand characters that every story appends to; split it into a per-story list.
   evidence: Review of Story 3.4 (BH14): diffs of that line are unreadable and the text is hard to keep correct; the pattern predates 3.4.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-5-claude-writes-the-metadata-with-prompt-v3.md`
+  summary: The derived-file location check matches tag names as substrings, so an ICC profile's `Chromaticity*` tags ("city") refuse the upload as `unsafePreview`; match whole tag-name words instead (issue #78, branch `fix/location-check-chromaticity`), then upload pilot images 11 and 12 again and add them to the prompt v3 results.
+  evidence: Story 3.5 hand run (2026-11-29): `11.jpg` and `12.jpg` were refused; the app log listed `ICC-chrm:ChromaticityChannels` etc. as location tags. `src/modules/media/location-check.ts:5`, pre-existing since Story 1.4. The user chose a separate fix branch.

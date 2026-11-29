@@ -106,3 +106,6 @@
 - [ ] 2026-11-29 [3-4-edit-any-image-in-library](962-2026-11-29-20-35-26-3-4-edit-any-image-in-library.md) — check story 3.4 by hand with `docker compose up`: edit and save a published image (title, alt text, keywords, position), see it as Jonas; leave with changes (tile, Upload tab, reload)
 - [ ] 2026-11-29 [3-4-edit-any-image-in-library](962-2026-11-29-20-35-26-3-4-edit-any-image-in-library.md) — browser back/forward drops unsaved Library edits without the Unsaved-changes dialog
 - [ ] 2026-11-29 [3-4-edit-any-image-in-library](962-2026-11-29-20-35-26-3-4-edit-any-image-in-library.md) — split the README's one-line overview per story (deferred-work.md)
+- [ ] 2026-11-29 [3-5-claude-prompt-v3](961-2026-11-29-21-21-08-3-5-claude-prompt-v3.md) — fill in the 1–3 scores for the prompt v3 hand run in results.md
+- [ ] 2026-11-29 [3-5-claude-prompt-v3](961-2026-11-29-21-21-08-3-5-claude-prompt-v3.md) — fix the location check (#78, fix/location-check-chromaticity), then upload pilot images 11 and 12 again and add them to the v3 results
+- [ ] 2026-11-29 [3-5-claude-prompt-v3](961-2026-11-29-21-21-08-3-5-claude-prompt-v3.md) — one unit run failed 4 tests in one file after a stack teardown; watch for a flaky test

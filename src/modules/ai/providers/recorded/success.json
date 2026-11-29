@@ -1,0 +1,38 @@
+{
+  "id": "msg_recorded_success",
+  "container": null,
+  "content": [
+    {
+      "signature": "recorded-signature",
+      "thinking": "",
+      "type": "thinking"
+    },
+    {
+      "citations": null,
+      "text": "{\"title\":\"Oslo Opera House illuminated at dusk over the water\",\"description\":\"The angled white Oslo Opera House, with its glass facade glowing warmly from within, rises above a stone-clad slope beside dark water that reflects the lights. The deep blue twilight sky gives a calm, atmospheric mood, suited to architecture, travel or cultural event material. Taken in summer 2025.\",\"altText\":\"Illuminated Oslo Opera House with a glowing glass facade and sloping white stone surfaces, reflected in dark water under a deep blue evening sky.\",\"keywords\":[{\"term\":\"Oslo Opera House\",\"category\":\"place\"},{\"term\":\"Oslo\",\"category\":\"place\"},{\"term\":\"Norway\",\"category\":\"place\"},{\"term\":\"summer\",\"category\":\"weather_season\"},{\"term\":\"twilight\",\"category\":\"weather_season\"},{\"term\":\"calm\",\"category\":\"emotion\"},{\"term\":\"blue\",\"category\":\"colour_adjective\"},{\"term\":\"warm golden light\",\"category\":\"colour_adjective\"},{\"term\":\"opera house\",\"category\":\"object\"},{\"term\":\"glass facade\",\"category\":\"object\"},{\"term\":\"water reflection\",\"category\":\"object\"},{\"term\":\"panoramic view\",\"category\":\"perspective_composition\"},{\"term\":\"waterfront composition\",\"category\":\"perspective_composition\"}]}",
+      "type": "text"
+    }
+  ],
+  "diagnostics": null,
+  "model": "claude-haiku-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 2401,
+    "output_tokens": 1085,
+    "output_tokens_details": null,
+    "server_tool_use": null,
+    "service_tier": "standard",
+    "speed": "standard"
+  }
+}

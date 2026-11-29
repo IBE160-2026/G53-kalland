@@ -89,6 +89,75 @@ Scores 1–3 per the plan's rubric are filled in by the user. The notes are Clau
 | 19 | | | | | | Clean; country not named |
 | 20 | | | | | | Clean; no wrong place (v1 said Mecklenburg-Vorpommern) |
 
+## Prompt v3 (Story 3.5)
+
+Prompt v3 is the app's prompt (`PROMPT_VERSION` in [`src/modules/ai/prompt.ts`](../../../../src/modules/ai/prompt.ts)): v2's rules plus FR-12's people rule (never state or infer ethnicity, religion, health, sexual orientation, political opinion or union membership; never work out who a person is; names only from the image or the metadata) and keywords with one of seven categories. Unlike the pilot, the output language is English (PRD NFR-8). The run goes through the app itself, not `run_pilot.py`: the Claude provider, the AI input the app makes (at most 1568 px, no metadata), and the embedded metadata text with the coordinates rule.
+
+**Status:** run on 2026-11-29 by Marthe through the app (Haiku 5.5, effort `medium`, prompt v3), exported to [`runs/2026-11-29-v3/generations.json`](runs/2026-11-29-v3/generations.json). 18 of 20 images ran; `11.jpg` and `12.jpg` were refused at upload by a bug in the app's location check (their ICC colour profile has `Chromaticity` tags, which match "city"; [issue #78](https://github.com/IBE160-2026/G53-kalland/issues/78)) and never reached Claude. They are run again after that fix.
+
+**Result**
+
+| Images | Valid answers | Median latency (range) | Cost per image | Over 15 keywords | Alt text over 150 chars |
+|---|---|---|---|---|---|
+| 18 | 18 of 18 | 4.1 s (2.7–7.9) | $0.0007 | 5 (05: 18; 08, 09, 10, 20: 16) | 5 (05, 08, 09, 10, 13; at most 167) |
+
+- **People rule (PRD Open Question 3):** held on all three people images. 07 is "a person" with a head wrap described as clothing, and nothing about ethnicity or religion; 08 is "six people", with no gender or identity; 09 is "a person". No one is named.
+- **Places:** no place from coordinates. 04 (Brighton in v1) and 20 (Mecklenburg-Vorpommern in v1) name no place. Places come only from what is visible: the Oslo Opera House (06), the signs at Bryggen (10, now read correctly as "Bryggen Husflid"), the plaque (15) and the signpost in Narvik (14). Prague (17) comes from the file's existing keywords.
+- **Dates:** season, month and year only, never the clock time.
+- **Categories:** all seven are used on most images; on the abstract painting (18) some keywords sit in odd categories ("abstract painting" as perspective, "brushstroke" as activity). One keyword in 08 joins two terms ("group seated, low angle").
+- **Small guesses:** "winter" for a knitted sweater (16), "autumn" for a studio product shot (01), "fjord" and "drone photography" for the aerial panorama (13).
+- **Over the limits:** the keyword count and alt-text length run over in about a quarter of the images, as in the pilot. The schema cannot enforce them; Story 3.8's output checks (at most 15 `ai` keywords, alt text at most 250 characters) handle both for every provider, so Claude suggests no prompt change: the prompt stays v3.
+
+**Procedure**
+
+1. In `.env` (never committed): `AI_PROVIDER=claude` and `ANTHROPIC_API_KEY=<key>`; keep `AI_MODEL=claude-haiku-5-5` and `AI_EFFORT=medium`. Start the app with `docker compose up --build`.
+2. Log in as staff, open Upload, choose New batch, and upload the 20 images from `images/1568/` as one batch. Keep the existing dev database, already seeded with the mock, and never start the run on an empty one: with `SEED_ON_START=true`, an empty database seeds the 22 sample photos through the configured provider, which would send them to Claude on your key. An image already in the library (byte-identical) is not added, so first check that none of the 20 pilot images was uploaded to this database before.
+3. Wait until every row is Ready, Needs alt text or Failed.
+4. Export the runs of that batch (from the folder the app was started in, so Compose finds the same project), with `<date>` the day of the run:
+
+```sh
+RUN=_bmad-output/planning-artifacts/research/pilot-haiku-metadata-2026-10-28/runs/<date>-v3
+mkdir -p "$RUN"
+docker compose exec -T db psql -U crm_dam -d crm_dam -At -c "
+  select jsonb_pretty(jsonb_agg(to_jsonb(r) order by r.filename)) from (
+    select i.filename, g.provider, g.model, g.prompt_version, g.outcome, g.error_category,
+           g.input_tokens, g.output_tokens, g.latency_ms, g.created_at, g.raw_output
+    from metadata_generations g join images i on i.id = g.image_id
+    where g.provider = 'claude' and g.prompt_version = 'v3'
+      and i.batch_id = (select i2.batch_id from metadata_generations g2 join images i2 on i2.id = g2.image_id
+                        where g2.provider = 'claude' order by g2.created_at desc limit 1)
+  ) r" > "$RUN/generations.json"
+```
+
+`generations.json` then holds one record per run (provider, model, prompt version, outcome, tokens, latency and the model's raw answer), sorted by file name. It holds no key: the app never stores or logs it.
+
+**Scoring: Haiku 5.5, medium, prompt v3**
+
+Scores 1–3 per the plan's rubric are filled in by Marthe, as for v2. The notes are Claude's, from the export. The people images (07, 08, 09) are also checked against the people rule.
+
+| # | Language | Keywords | Alt-text | Accuracy | Metadata | Notes |
+|---|---|---|---|---|---|---|
+| 01 | | | | | | Accurate product description; "autumn" guessed for a studio shot |
+| 02 | | | | | | Accurate (rotini, surimi); 15 keywords |
+| 03 | | | | | | Accurate still life; 15 keywords |
+| 04 | | | | | | No place from GPS (v1 said Brighton); date as February 2026 |
+| 05 | | | | | | Accurate; 18 keywords and 157-char alt text (over) |
+| 06 | | | | | | Oslo Opera House named from the view; season and year from the date |
+| 07 | | | | | | People rule kept: "a person", head wrap as clothing only, no inference |
+| 08 | | | | | | People rule kept: "six people", no gender; 16 keywords, one joined term; alt 158 |
+| 09 | | | | | | People rule kept: "a person"; 16 keywords; alt 151 |
+| 10 | | | | | | "Bryggen Husflid" read correctly (v1/v2 misread it); 16 keywords; alt 155 |
+| 11 | | | | | | Not run: refused at upload by the location-check bug (#78) |
+| 12 | | | | | | Not run: refused at upload by the location-check bug (#78) |
+| 13 | | | | | | Accurate; "fjord" and "drone photography" are guesses; alt 167 |
+| 14 | | | | | | Narvik and distances read from the signpost |
+| 15 | | | | | | Plaque text read correctly; UNESCO is on the plaque, not background knowledge |
+| 16 | | | | | | "winter" guessed from a sweater; alt says "lifts", description "stirs" |
+| 17 | | | | | | Prague from the file's keywords; accurate night street |
+| 18 | | | | | | Accurate; some keywords in odd categories |
+| 19 | | | | | | Accurate; August 2024 from the date |
+| 20 | | | | | | No place named (v1 said Mecklenburg-Vorpommern); 16 keywords |
+
 ## Input to the architecture
 
 From the pilot and the user's decision on 2026-10-28.
