@@ -1,4 +1,6 @@
+import Anthropic from "@anthropic-ai/sdk";
 import type { AiProvider } from "../port";
+import { createClaudeProvider } from "./claude";
 import { createMockProvider } from "./mock";
 import { MOCK_FIXTURES } from "./mock-fixtures";
 
@@ -13,7 +15,9 @@ export const mockProvider = createMockProvider({
   fail: () => process.env.MOCK_FAIL === "true",
 });
 
-// The one list of providers (AD-21), by the name AI_PROVIDER uses. The Claude adapter joins in Story 3.5.
-export const PROVIDERS: Readonly<Record<string, AiProvider>> = { mock: mockProvider };
+export const claudeProvider = createClaudeProvider({ env: process.env, createClient: (options) => new Anthropic(options) });
+
+// The one list of providers (AD-21), by the name AI_PROVIDER uses.
+export const PROVIDERS: Readonly<Record<string, AiProvider>> = { mock: mockProvider, claude: claudeProvider };
 
 export const DEFAULT_PROVIDER = "mock";
