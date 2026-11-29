@@ -34,3 +34,15 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-3-contacts-set-their-password-from-a-setup-link.md`
   summary: Check that Next's request log never prints `/setup/<token>` paths (`logging.incomingRequests.ignore` in `next.config.ts`).
   evidence: Review finding 5 (verification gap). Deleting the `logging` entry or breaking its regex passes every test; the "never reach the log" unit test mocks only the app logger. Settle with an e2e step that opens a setup link and greps the `app-test` output for `/setup/`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-1-staff-follow-a-batch-on-the-upload-page.md`
+  summary: Log out while files upload drops the upload queue without asking; only closing or reloading the tab asks.
+  evidence: Log out is a Server Action form (client transition, no beforeunload) and /login is outside the staff layout, so UploadQueueProvider unmounts. Epic 3.1 AC says leaving the app while files upload asks first. Deferred by the user on 2026-11-29 (review finding BH7); a natural home is Story 3.11 or a shell change that lets the account menu read the queue.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-1-staff-follow-a-batch-on-the-upload-page.md`
+  summary: An upload PUT has no timeout, so a stalled request blocks the single upload queue for every batch.
+  evidence: sendFile's XMLHttpRequest sets no timeout (Story 1.4's fetch had none either); ontimeout already maps to "connection lost" once a timeout is set (review finding ECH4).
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-1-staff-follow-a-batch-on-the-upload-page.md`
+  summary: In the owner's second tab or device, an own upload still in flight shows as Rejected "connection lost".
+  evidence: mergeRows treats a stored uploading row of an own batch with no local queue entry as lost, as Story 1.4's fromStored did; a staleness threshold on updatedAt would tell the cases apart (review finding ECH5).
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-1-staff-follow-a-batch-on-the-upload-page.md`
+  summary: No browser test checks that the Upload panel's Publish button is disabled with its "still being processed" reason for a queued or generating draft.
+  evidence: The decision is unit-tested in publishAction and the server refuses with errors.publishNotReady, but the test stack runs the mock with no delay, so no e2e test reaches a queued or generating row (review finding VG3).
