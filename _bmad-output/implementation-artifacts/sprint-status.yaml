@@ -45,7 +45,7 @@
 # Story keys carry the heading's tier tag, cut at a fixed length (e.g. "...-rank-1" on
 # 6.3 is rank 14); the ranks above are the right ones.
 generated: 11-23-2026 10:20
-last_updated: 11-29-2026 18:59
+last_updated: 11-29-2026 19:43
 project: g53-kalland
 project_key: NOKEY
 tracking_system: file-system
@@ -76,7 +76,7 @@ development_status:
   epic-3: in-progress
   3-1-staff-follow-a-batch-on-the-upload-page: review
   3-2-problem-files-are-explained-identical-files-and-ai-failures: review
-  3-3-staff-review-drafts-with-autosave: backlog
+  3-3-staff-review-drafts-with-autosave: review
   3-4-staff-edit-any-image-in-the-library: backlog
   3-5-claude-writes-the-metadata-with-prompt-v3: backlog
   3-6-files-that-need-you-come-first: backlog

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useEffectEvent, useState, type ChangeEvent } from "react";
+import { Fragment, useEffect, useEffectEvent, useState, useSyncExternalStore, type ChangeEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Button, EXPERIMENTAL_FileUpload as FileUpload } from "@digdir/designsystemet-react";
-import type { LibraryImage } from "@/modules/images";
+import type { DraftFields, LibraryImage } from "@/modules/images";
 import { COUNT_ORDER, countRows, kindOf, selectionOf } from "./batch-progress";
 import { DuplicateAlert } from "./duplicate-alert";
 import { FileRow } from "./file-row";
@@ -12,20 +12,41 @@ import { useBatchRows, useUploadQueue, type OpenBatch } from "./upload-queue";
 
 const ACCEPT = "image/jpeg,image/png";
 
+// At this width and below the Details panel opens as an accordion under the selected row (UX-DR-49).
+const INLINE_QUERY = "(max-width: 1240px)";
+
+function subscribeInline(onChange: () => void): () => void {
+  const query = window.matchMedia(INLINE_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+// The server renders the wide layout; the panel moves under its row once the browser knows the width.
+function useInlinePanel(): boolean {
+  return useSyncExternalStore(
+    subscribeInline,
+    () => window.matchMedia(INLINE_QUERY).matches,
+    () => false,
+  );
+}
+
 // The batch view on Upload (UX-DR-26 to UX-DR-33): drop zone or drop bar (the owner only), progress legend
 // and meter, the file rows, and the Details panel of the selected file: a stored image (`?image=`), or a
 // duplicate row of this browser (`?duplicate=<row key>`) with its context alert (Story 3.2). Rows are derived on every render
-// from the server rows and the upload queue, so a refresh after an upload or a publish shows at once.
+// from the server rows and the upload queue, so a refresh after an upload or a publish shows at once. The
+// panel is beside the list, or at ≤ 1240 px inside it after the selected row; never both (Story 3.3).
 export function UploadWorkspace({
   batch,
   canAdd,
   selected,
+  draft,
   duplicateKey,
   paidPrice,
 }: {
   batch: OpenBatch | null;
   canAdd: boolean;
   selected: LibraryImage | null;
+  draft: DraftFields | null;
   duplicateKey: string | null;
   paidPrice: string | null;
 }) {
@@ -33,6 +54,7 @@ export function UploadWorkspace({
   const { addFiles, endFreshRun } = useUploadQueue();
   const { rows, local } = useBatchRows(batch);
   const [dragging, setDragging] = useState(false);
+  const narrow = useInlinePanel();
   const batchId = batch?.id ?? null;
 
   // Files added on a later fresh page start another batch.
@@ -94,8 +116,53 @@ export function UploadWorkspace({
   const duplicateRow = !selected && duplicateKey ? rows.find((row) => row.key === duplicateKey && row.existing) : undefined;
   const isSelected = (row: (typeof rows)[number]) => (selected ? row.imageId === selected.id : row.key === duplicateRow?.key);
 
+  // Each row's link: selecting it, or (on the selected row) deselecting it.
+  const linked = rows.map((row) => {
+    const base = rowBatch(row.key);
+    const selection = selectionOf(row);
+    const selectHref =
+      selection && base ? `/upload?batch=${base}&${"image" in selection ? `image=${selection.image}` : `duplicate=${selection.duplicate}`}` : null;
+    const rowSelected = isSelected(row);
+    // "Next image" goes only to stored images: a duplicate row has no editor to move to.
+    const imageHref = selection && "image" in selection ? selectHref : null;
+    return { row, rowSelected, href: selectHref && rowSelected ? `/upload?batch=${base}` : selectHref, imageHref };
+  });
+  const selectedIndex = linked.findIndex((entry) => entry.rowSelected);
+  // "Next image": the next stored image after the selected row; none on the last.
+  const nextHref = selectedIndex < 0 ? null : (linked.slice(selectedIndex + 1).find((entry) => entry.imageHref)?.imageHref ?? null);
+  const closeHref = batchId ? `/upload?batch=${batchId}` : "/upload";
+  const inline = narrow && selectedIndex >= 0;
+
+  let panel = null;
+  if (selected && selectedKind) {
+    panel = (
+      <UploadDetails
+        key={selected.id}
+        image={selected}
+        draft={draft}
+        kind={selectedKind}
+        failureReason={selectedRow?.failureReason ?? null}
+        paidPrice={paidPrice}
+        nextHref={nextHref}
+        closeHref={closeHref}
+        inline={inline}
+      />
+    );
+  } else if (duplicateRow?.existing) {
+    panel = (
+      <DuplicateAlert
+        key={duplicateRow.key}
+        rowKey={duplicateRow.key}
+        filename={duplicateRow.filename}
+        existing={duplicateRow.existing}
+        closeHref={closeHref}
+        paidPrice={paidPrice}
+      />
+    );
+  }
+
   return (
-    <div className="upload" data-panel={selected || duplicateRow ? "open" : undefined}>
+    <div className="upload" data-panel={panel && !inline ? "open" : undefined}>
       <div className="upload-main">
         {canAdd &&
           (hasRows ? (
@@ -149,39 +216,21 @@ export function UploadWorkspace({
 
         {/* Always present, so screen readers announce rows as they are added and change state. */}
         <ul className="file-list" aria-label={t("files")} aria-live="polite" hidden={!hasRows}>
-          {rows.map((row) => {
-            const base = rowBatch(row.key);
-            const selection = selectionOf(row);
-            const rowSelected = isSelected(row);
-            let href: string | null = null;
-            if (selection && base) {
-              const param = "image" in selection ? `image=${selection.image}` : `duplicate=${selection.duplicate}`;
-              href = rowSelected ? `/upload?batch=${base}` : `/upload?batch=${base}&${param}`;
-            }
-            return <FileRow key={row.key} row={row} href={href} selected={rowSelected} />;
-          })}
+          {linked.map(({ row, rowSelected, href }) => (
+            <Fragment key={row.key}>
+              <FileRow row={row} href={href} selected={rowSelected} />
+              {/* Not a live region inside the live list: the panel announces its own save status. */}
+              {inline && rowSelected && (
+                <li className="file-row-details" aria-live="off">
+                  {panel}
+                </li>
+              )}
+            </Fragment>
+          ))}
         </ul>
       </div>
 
-      {selected && selectedKind && (
-        <UploadDetails
-          key={selected.id}
-          image={selected}
-          kind={selectedKind}
-          failureReason={selectedRow?.failureReason ?? null}
-          paidPrice={paidPrice}
-        />
-      )}
-      {duplicateRow?.existing && (
-        <DuplicateAlert
-          key={duplicateRow.key}
-          rowKey={duplicateRow.key}
-          filename={duplicateRow.filename}
-          existing={duplicateRow.existing}
-          closeHref={batchId ? `/upload?batch=${batchId}` : "/upload"}
-          paidPrice={paidPrice}
-        />
-      )}
+      {!inline && panel}
     </div>
   );
 }

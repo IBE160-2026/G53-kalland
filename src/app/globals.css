@@ -464,6 +464,114 @@ a.file-row-body:hover {
   font-size: 0.875rem;
 }
 
+/* The Details panel as an accordion under the selected row at ≤ 1240 px (UX-DR-49, inline-details). */
+.file-row-details {
+  padding: 0 12px 12px;
+  background: var(--ds-color-accent-background-tinted);
+  box-shadow: inset 3px 0 0 var(--ds-color-accent-base-default);
+}
+.file-row-details + .file-row {
+  border-top: 1px solid var(--ds-color-neutral-border-subtle);
+}
+.file-row-details .details-panel {
+  position: static;
+  border-top: 3px solid var(--ds-color-accent-base-default);
+  border-radius: var(--radius-default);
+}
+.details-panel[data-inline] .panel-header {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+}
+.details-panel[data-inline] .panel-header > :not(.panel-close) {
+  grid-column: 1;
+}
+.panel-close {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  font-size: 0.875rem;
+}
+
+/* "Check and correct — Changes save as you type" (UX-DR-18 Upload variant, UX-DR-22). */
+.section-subtitle {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--ds-color-neutral-text-subtle);
+}
+.draft-editor {
+  display: grid;
+  gap: 18px;
+}
+.draft-editor-status {
+  min-height: 1.25rem;
+}
+.draft-editor-note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ds-color-neutral-text-subtle);
+}
+.draft-editor-position {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.keyword-field {
+  display: grid;
+  gap: 8px;
+}
+.keyword-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.keyword-count {
+  font-weight: 400;
+  color: var(--ds-color-neutral-text-subtle);
+}
+.keyword-empty {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ds-color-neutral-text-subtle);
+}
+.keyword-group {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+.keyword-group-label {
+  padding-top: 4px;
+  font-size: 0.8125rem;
+  color: var(--ds-color-neutral-text-subtle);
+}
+.keyword-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.keyword-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.keyword-add-row input {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.camera-data {
+  display: grid;
+  gap: 8px;
+}
+.camera-data-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
 /* Upload sidebar: New batch, the to-do list and the batch lists (UX-DR-26, UX-DR-30). */
 .sidebar-section {
   margin-top: 32px;
@@ -734,6 +842,10 @@ a.file-row-body:hover {
 }
 .save-status[data-state="saved"] {
   color: var(--ds-color-success-text-subtle);
+}
+.save-status[data-state="failed"] {
+  font-weight: 500;
+  color: var(--ds-color-danger-text-subtle);
 }
 .save-status[data-state="unsaved"] {
   font-weight: 500;
@@ -1145,14 +1257,18 @@ a.file-row-body:hover {
 
 /* ---------- Breakpoints (UX-DR-49) ---------- */
 @media (max-width: 1240px) {
-  /* The Details panel moves inline, above the wall. */
+  /* Library: the Details panel moves inline, above the wall. Upload: it opens as an accordion under the
+     selected row (.file-row-details); the side column is only there until the browser knows the width. */
   .library[data-panel="open"],
   .upload[data-panel="open"] {
     grid-template-columns: minmax(0, 1fr);
   }
-  .details-panel {
+  .library .details-panel {
     position: static;
     order: -1;
+  }
+  .upload > .details-panel {
+    position: static;
   }
 }
 

@@ -1,0 +1,100 @@
+"use client";
+
+import { useId, useState, type KeyboardEvent } from "react";
+import { useTranslations } from "next-intl";
+import { Button, Chip, Field, Input, Label, Tag } from "@digdir/designsystemet-react";
+import type { DraftKeyword } from "@/modules/images";
+
+type Group = { key: string; label: string; keywords: DraftKeyword[] };
+
+// Keywords on Upload (UX-DR-22): `ai` keywords grouped by category (the rows come in category order), with
+// "(n of 15)" after the label; embedded, shared and hand-written keywords in their own group. Each chip is "Remove keyword {k}"; "Add
+// keyword" ignores a duplicate in any letter case. Read-only, the chips are plain tags. Keywords are
+// untrusted text, rendered escaped.
+export function KeywordChips({
+  keywords,
+  editable,
+  onAdd,
+  onRemove,
+}: {
+  keywords: DraftKeyword[];
+  editable: boolean;
+  // Resolves to whether the keyword was saved.
+  onAdd: (keyword: string) => Promise<boolean>;
+  onRemove: (keywordId: string) => void;
+}) {
+  const t = useTranslations("upload.edit");
+  const id = useId();
+  const [draft, setDraft] = useState("");
+
+  const ai = keywords.filter((k) => k.source === "ai");
+  // Categories in the order the rows come; an ai keyword without a known category, and every other
+  // source, go in the last group.
+  const byKey = new Map<string, Group>();
+  for (const keyword of keywords) {
+    const category = keyword.source === "ai" && keyword.category && t.has(`category.${keyword.category}`) ? keyword.category : null;
+    const key = category ?? "own";
+    const group = byKey.get(key) ?? { key, label: category ? t(`category.${category}`) : t("ownGroup"), keywords: [] };
+    group.keywords.push(keyword);
+    byKey.set(key, group);
+  }
+  const groups = [...byKey.values()].sort((a, b) => Number(a.key === "own") - Number(b.key === "own"));
+
+  // The typed keyword stays in the input until it is saved; a duplicate is simply cleared.
+  async function add() {
+    const keyword = draft.trim();
+    if (!keyword || keywords.some((k) => k.keyword.toLowerCase() === keyword.toLowerCase())) {
+      setDraft("");
+      return;
+    }
+    if (await onAdd(keyword)) setDraft("");
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    void add();
+  }
+
+  return (
+    <div className="keyword-field" role="group" aria-labelledby={`${id}-label`}>
+      <span id={`${id}-label`} className="keyword-label">
+        {t("keywords")} <span className="keyword-count">{t("aiCount", { n: ai.length })}</span>
+      </span>
+      {groups.length === 0 && <p className="keyword-empty">{t("noKeywords")}</p>}
+      {groups.map((group) => (
+        <div key={group.key} className="keyword-group">
+          <span id={`${id}-${group.key}`} className="keyword-group-label">
+            {group.label}
+          </span>
+          <ul className="keyword-chips" aria-labelledby={`${id}-${group.key}`}>
+            {group.keywords.map((k) => (
+              <li key={k.id}>
+                {editable ? (
+                  <Chip.Removable aria-label={t("removeKeyword", { keyword: k.keyword })} onClick={() => onRemove(k.id)}>
+                    {k.keyword}
+                  </Chip.Removable>
+                ) : (
+                  <Tag data-color="neutral" data-size="sm">
+                    {k.keyword}
+                  </Tag>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {editable && (
+        <Field className="keyword-add">
+          <Label htmlFor={`${id}-new`}>{t("newKeyword")}</Label>
+          <div className="keyword-add-row">
+            <Input id={`${id}-new`} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} />
+            <Button variant="secondary" data-size="sm" onClick={() => void add()}>
+              {t("addKeyword")}
+            </Button>
+          </div>
+        </Field>
+      )}
+    </div>
+  );
+}

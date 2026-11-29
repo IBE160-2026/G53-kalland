@@ -17,6 +17,25 @@ async function selectUploadedFile(page: Page) {
   await expect(page.getByRole("button", { name: "Publish this image" })).toBeVisible();
 }
 
+// The editor (Story 3.3) with an inline error and a saved change, so the scan covers the fields, the
+// keyword chips, the camera data, the status line and a refused value.
+async function editorWithError(page: Page) {
+  await selectUploadedFile(page);
+  const panel = page.locator(".details-panel");
+  await panel.getByLabel("Title", { exact: true }).fill("Scanned title");
+  await expect(panel.getByRole("status")).toHaveText("Saved");
+  await panel.getByLabel("Alt text", { exact: true }).fill("a".repeat(251));
+  await panel.getByLabel("Alt text", { exact: true }).blur();
+  await expect(panel.getByText("Alt text can be at most 250 characters.")).toBeVisible();
+}
+
+// At 1000 px the Details panel opens as an accordion under the selected row.
+async function narrowAccordion(page: Page) {
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await selectUploadedFile(page);
+  await expect(page.getByRole("list", { name: "Files in this batch" }).locator(".details-panel")).toBeVisible();
+}
+
 // Uploads the same PNG twice and selects the second, duplicate row, so the scan covers the context alert
 // with its link, the card of the existing image and "Remove from this list" (Story 3.2).
 async function selectDuplicateRow(page: Page) {
@@ -104,6 +123,8 @@ const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; set
   { name: "Upload", path: "/upload", h1: "New batch", as: fixtureUsers.ida },
   { name: "Upload with a file row", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: uploadOneFile },
   { name: "Upload with the Details panel", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: selectUploadedFile },
+  { name: "Upload editor with an inline error", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: editorWithError },
+  { name: "Upload accordion at 1000 px", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: narrowAccordion },
   { name: "Upload with a duplicate selected", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: selectDuplicateRow },
   { name: "Overview", path: "/overview", h1: "Overview", as: fixtureUsers.jonas },
   { name: "Find images", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas },

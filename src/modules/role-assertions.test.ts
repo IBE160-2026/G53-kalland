@@ -65,6 +65,9 @@ const STAFF_ONLY: Lists = {
     getDerivedFile: (_tx, actor) => images.getDerivedFile(actor, none(), "thumbnail"),
     listBatchUploads: (_tx, actor) => images.listBatchUploads(actor, none()),
     listBatches: (_tx, actor) => images.listBatches(actor),
+    getDraftFields: (_tx, actor) => images.getDraftFields(actor, none()),
+    updateDraftField: (_tx, actor) =>
+      images.updateDraftField(actor, { imageId: none(), version: 1, field: { name: "title", value: "Role test" } }),
   },
   licences: {
     listLicences: (_tx, actor) => licences.listLicences(actor),
@@ -132,6 +135,8 @@ const EXEMPT: Record<string, Record<string, string>> = {
     failInterruptedGenerations: "system job at app start",
     sweepStaleUploads: "system job at app start",
     UploadRejected: "error class",
+    DraftFieldInvalid: "error class",
+    validateDraftField: "pure input check of one edited field",
   },
   licences: {
     formatAmount: "pure display helper",

@@ -467,3 +467,227 @@ test("closing or reloading the tab while a file uploads asks first", async ({ pa
   await page.reload();
   expect(await asked).toBe("beforeunload");
 });
+
+// Story 3.3: staff check and correct drafts with autosave.
+
+function details(page: Page) {
+  return page.locator(".details-panel");
+}
+
+async function selectRow(page: Page, name: string, state = "Ready") {
+  const row = fileRow(page, name);
+  await expect(row.getByText(state, { exact: true })).toBeVisible();
+  await row.locator("a.file-row-body").click();
+  await expect(details(page).getByRole("heading", { name: "Check and correct — Changes save as you type" })).toBeVisible();
+  return row;
+}
+
+test("a title typed in the editor is saved, updates the row, and is there after a reload", async ({ page }) => {
+  await startBatch(page, [png("edit-title.png")]);
+  const row = await selectRow(page, "edit-title.png");
+  const panel = details(page);
+  await expect(panel.getByLabel("Title", { exact: true })).toHaveValue(PLACEHOLDER_TITLE);
+
+  await panel.getByLabel("Title", { exact: true }).fill("Boats at dawn");
+  await expect(panel.getByRole("status")).toHaveText("Saved");
+  await expect(row.getByText("Boats at dawn", { exact: true })).toBeVisible();
+  await panel.getByLabel("Place name").fill("Bergen harbour");
+  await expect(panel.getByText("Staff only. Clients never see the place.")).toBeVisible();
+  await panel.getByLabel("Date taken").fill("2025-06-14");
+  await panel.getByLabel("Latitude").fill("60.39");
+  await panel.getByLabel("Longitude").fill("5.32");
+  await panel.getByLabel("Longitude").blur();
+  await expect(panel.getByRole("status")).toHaveText("Saved");
+
+  await page.reload();
+  const reloaded = details(page);
+  await expect(reloaded.getByLabel("Title", { exact: true })).toHaveValue("Boats at dawn");
+  await expect(reloaded.getByLabel("Place name")).toHaveValue("Bergen harbour");
+  await expect(reloaded.getByLabel("Date taken")).toHaveValue("2025-06-14");
+  await expect(reloaded.getByLabel("Latitude")).toHaveValue("60.39");
+  await expect(reloaded.getByLabel("Longitude")).toHaveValue("5.32");
+  await expect(reloaded.getByRole("heading", { name: "Camera" })).toBeVisible();
+});
+
+test("invalid alt text, dates and positions are refused inline, keep the typed text and are not saved", async ({ page }) => {
+  await startBatch(page, [png("edit-invalid.png")]);
+  await selectRow(page, "edit-invalid.png");
+  const panel = details(page);
+  const altText = panel.getByLabel("Alt text", { exact: true });
+  const tooLong = "a".repeat(251);
+  await altText.fill(tooLong);
+  await altText.blur();
+  await expect(panel.getByText("Alt text can be at most 250 characters.", { exact: true })).toBeVisible();
+  await expect(altText).toHaveValue(tooLong);
+  await expect(altText).toHaveAttribute("aria-invalid", "true");
+
+  await panel.getByLabel("Date taken").fill("2026-02-30");
+  await panel.getByLabel("Date taken").blur();
+  await expect(panel.getByText("Enter a real date that is not in the future.", { exact: true })).toBeVisible();
+
+  await panel.getByLabel("Latitude").fill("91");
+  await panel.getByLabel("Longitude").fill("10");
+  await panel.getByLabel("Longitude").blur();
+  await expect(panel.getByText("Latitude must be between -90 and 90.", { exact: true })).toBeVisible();
+  await panel.getByLabel("Latitude").fill("45");
+  await panel.getByLabel("Longitude").fill("");
+  await panel.getByLabel("Longitude").blur();
+  await expect(panel.getByText("Enter both latitude and longitude, or neither.", { exact: true })).toBeVisible();
+
+  await page.reload();
+  const reloaded = details(page);
+  await expect(reloaded.getByLabel("Alt text", { exact: true })).toHaveValue("Placeholder alt text from the mock AI provider.");
+  await expect(reloaded.getByLabel("Date taken")).toHaveValue("");
+  await expect(reloaded.getByLabel("Latitude")).toHaveValue("");
+});
+
+test("a failed draft is filled in by hand, stays Failed, and publishes", async ({ page }) => {
+  await startBatch(page, [png("fail-by-hand.png")]);
+  const row = await selectRow(page, "fail-by-hand.png", "Failed");
+  const panel = details(page);
+  await panel.getByLabel("Title", { exact: true }).fill("Filled by hand");
+  await expect(row.getByText("Filled by hand", { exact: true })).toBeVisible();
+  await panel.getByLabel("Description").fill("Written by staff.");
+  await panel.getByLabel("Alt text", { exact: true }).fill("A harbour at dawn");
+  await panel.getByLabel("New keyword").fill("harbour");
+  await panel.getByRole("button", { name: "Add keyword" }).click();
+  await expect(panel.getByRole("button", { name: "Remove keyword harbour" })).toBeVisible();
+  await expect(panel.getByRole("status")).toHaveText("Saved");
+  await expect(row.getByText("Failed", { exact: true })).toBeVisible();
+
+  // Every agency field is filled, so it publishes without the missing-metadata dialog.
+  await panel.getByRole("button", { name: "Publish this image" }).click();
+  await expect(row.getByText("Published", { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(panel.getByText("Published images are changed in the Library.")).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Open in the Library" })).toHaveAttribute("href", /^\/library\?image=[0-9a-f-]{36}$/);
+  await expect(panel.getByLabel("Title", { exact: true })).toHaveCount(0);
+});
+
+test("AI keywords are grouped by category, a duplicate in another letter case is ignored, and a chip is removed", async ({ page }) => {
+  await startBatch(page, [png("edit-keywords.png")]);
+  await selectRow(page, "edit-keywords.png");
+  const panel = details(page);
+  const keywords = panel.getByRole("group", { name: /^Keywords/ });
+  await expect(keywords).toContainText("Keywords (7 of 15)");
+  await expect(keywords.getByRole("list", { name: "Place" }).getByText("mock place")).toBeVisible();
+
+  await panel.getByLabel("New keyword").fill("Harbour");
+  await panel.getByLabel("New keyword").press("Enter");
+  await expect(keywords.getByRole("list", { name: "Other" }).getByText("Harbour", { exact: true })).toBeVisible();
+  await panel.getByLabel("New keyword").fill("harbour");
+  await panel.getByRole("button", { name: "Add keyword" }).click();
+  await expect(panel.getByRole("button", { name: /^Remove keyword harbour$/i })).toHaveCount(1);
+
+  await panel.getByRole("button", { name: "Remove keyword mock place" }).click();
+  await expect(panel.getByRole("button", { name: "Remove keyword mock place" })).toHaveCount(0);
+  await expect(keywords).toContainText("Keywords (6 of 15)");
+  await page.reload();
+  await expect(details(page).getByRole("button", { name: "Remove keyword mock place" })).toHaveCount(0);
+  await expect(details(page).getByRole("button", { name: "Remove keyword Harbour" })).toBeVisible();
+});
+
+test("Next image sends the pending save first, selects the next row, and is disabled on the last", async ({ page }) => {
+  await startBatch(page, [png("next-1.png"), png("next-2.png")]);
+  await expect(fileRow(page, "next-2.png").getByText("Ready", { exact: true })).toBeVisible();
+  const first = await selectRow(page, "next-1.png");
+  await details(page).getByLabel("Title", { exact: true }).fill("Typed just before Next");
+  await details(page).getByRole("button", { name: "Next image" }).click();
+
+  const second = fileRow(page, "next-2.png");
+  await expect(second.getByRole("link")).toHaveAttribute("aria-current", "true");
+  await expect(details(page).getByText("next-2.png", { exact: true })).toBeVisible();
+  await expect(first.getByText("Typed just before Next", { exact: true })).toBeVisible();
+  await expect(details(page).getByRole("button", { name: "Next image" })).toBeDisabled();
+});
+
+test("at 1000 px the selected row opens as an accordion under it, and Close details closes it", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await startBatch(page, [png("narrow-1.png"), png("narrow-2.png")]);
+  await expect(fileRow(page, "narrow-2.png").getByText("Ready", { exact: true })).toBeVisible();
+  await selectRow(page, "narrow-1.png");
+  const list = page.getByRole("list", { name: "Files in this batch" });
+  await expect(page.locator(".details-panel")).toHaveCount(1);
+  await expect(list.locator(".details-panel")).toBeVisible();
+  // The panel sits between the selected row and the next one.
+  const order = await list.locator(":scope > li").evaluateAll((items) =>
+    items.map((item) => (item.classList.contains("file-row-details") ? "panel" : (item.textContent ?? "").includes("narrow-1") ? "1" : "2")),
+  );
+  expect(order).toEqual(["1", "panel", "2"]);
+  await expect(page.locator(".panel-loupe")).toHaveCount(0);
+
+  await details(page).getByRole("link", { name: "Close details" }).click();
+  await expect(page.locator(".details-panel")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/upload\?batch=[0-9a-f-]{36}$/);
+});
+
+test("a save on a stale version says it was not saved, keeps the typed text, and the next try succeeds", async ({ page }) => {
+  await startBatch(page, [png("stale-version.png")]);
+  const row = await selectRow(page, "stale-version.png");
+  // Page B: the same user and draft in a second tab, which moves the version on.
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await details(other).getByLabel("Title", { exact: true }).fill("Saved in the other tab");
+  await expect(details(other).getByRole("status")).toHaveText("Saved");
+
+  const title = details(page).getByLabel("Title", { exact: true });
+  await title.fill("Typed on a stale page");
+  await expect(details(page).getByRole("status")).toHaveText("Your change was not saved. Try again.");
+  await expect(title).toHaveValue("Typed on a stale page");
+  // The refresh brings the other tab's save, and with it the current version.
+  await expect(row.getByText("Saved in the other tab", { exact: true })).toBeVisible();
+  await expect(title).toHaveValue("Typed on a stale page");
+
+  await title.fill("Typed after the refresh");
+  await expect(details(page).getByRole("status")).toHaveText("Saved");
+  await expect(row.getByText("Typed after the refresh", { exact: true })).toBeVisible();
+  await other.close();
+});
+
+test("a draft that is still generating is read-only until its metadata is ready", async ({ page }) => {
+  // The mock waits a few seconds longer for a file name containing "slow".
+  await startBatch(page, [png("slow-generating.png")]);
+  await expect(fileRow(page, "slow-generating.png").getByText("Generating", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/upload\?batch=[0-9a-f-]{36}$/);
+
+  // Page B (the same user) opens the batch while the file is generating and selects it.
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  const row = fileRow(other, "slow-generating.png");
+  await expect(row.getByText("Generating", { exact: true })).toBeVisible();
+  await row.locator("a.file-row-body").click();
+  const panel = details(other);
+  await expect(panel.getByText("You can check and correct it when the metadata is ready.", { exact: true })).toBeVisible();
+  await expect(panel.getByLabel("Title", { exact: true })).toHaveAttribute("readonly", "");
+  await expect(panel.getByLabel("Alt text", { exact: true })).toHaveAttribute("readonly", "");
+  await expect(panel.getByRole("button", { name: "Add keyword" })).toHaveCount(0);
+  await expect(panel.getByLabel("New keyword")).toHaveCount(0);
+  await other.close();
+  await expect(fileRow(page, "slow-generating.png").getByText("Ready", { exact: true })).toBeVisible({ timeout: 15_000 });
+});
+
+test("Publish right after typing saves the typed title first, so the published image has it", async ({ page }) => {
+  await startBatch(page, [png("publish-at-once.png")]);
+  const row = await selectRow(page, "publish-at-once.png");
+  await details(page).getByLabel("Title", { exact: true }).fill("Typed right before Publish");
+  await details(page).getByRole("button", { name: "Publish this image" }).click();
+  await expect(row.getByText("Published", { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(row.getByText("Typed right before Publish", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(fileRow(page, "publish-at-once.png").getByText("Typed right before Publish", { exact: true })).toBeVisible();
+  await expect(fileRow(page, "publish-at-once.png").getByText("Published", { exact: true })).toBeVisible();
+});
+
+test("Next image right after a refused value stays on the same row and shows the error", async ({ page }) => {
+  await startBatch(page, [png("refused-next-1.png"), png("refused-next-2.png")]);
+  await expect(fileRow(page, "refused-next-2.png").getByText("Ready", { exact: true })).toBeVisible();
+  const row = await selectRow(page, "refused-next-1.png");
+  const altText = details(page).getByLabel("Alt text", { exact: true });
+  await altText.fill("a".repeat(251));
+  await details(page).getByRole("button", { name: "Next image" }).click();
+  await expect(details(page).getByText("Alt text can be at most 250 characters.", { exact: true })).toBeVisible();
+  await expect(row.getByRole("link")).toHaveAttribute("aria-current", "true");
+  await expect(altText).toHaveValue("a".repeat(251));
+  await expect(details(page).getByRole("button", { name: "Next image" })).toBeEnabled();
+});
