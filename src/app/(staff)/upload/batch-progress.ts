@@ -1,4 +1,4 @@
-import type { BatchStateCount, UploadRow } from "@/modules/images";
+import type { BatchStateCount, ExistingImage, UploadRow } from "@/modules/images";
 
 // What the Upload page shows for each file and batch (Story 3.1). Pure, so the to-do list, the progress
 // legend and the batch list all count with the same function and always match (UX-DR-30, UX-DR-31).
@@ -24,9 +24,11 @@ export type LocalRow = {
   phase: "waiting" | "sending" | "processing" | "done" | "rejected";
   percent: number;
   // The upload answer, shown until the server rows catch up after router.refresh().
-  result?: { processingState: "ready" | "failed"; title: string | null; thumbnailUrl: string };
+  result?: { processingState: "ready" | "failed"; title: string | null; thumbnailUrl: string; failureReason: UploadRow["failureReason"] };
   // A key in messages/en.json; rejection messages take the file name as {name}.
   messageKey?: string;
+  // A duplicate's stored twin, from the upload answer (Story 3.2); null when it could not be found.
+  existing?: ExistingImage | null;
 };
 
 export type BatchRow = {
@@ -40,6 +42,9 @@ export type BatchRow = {
   percent: number | null;
   thumbnailUrl: string | null;
   messageKey: string | null;
+  failureReason: UploadRow["failureReason"];
+  // Only on a duplicate row: the stored image it matches.
+  existing: ExistingImage | null;
 };
 
 // The tag of a stored image. Ready without alt text needs the user; failed stays failed (UX-DR-14).
@@ -71,6 +76,8 @@ export function mergeRows(serverRows: UploadRow[], localRows: LocalRow[], ownBat
         percent: null,
         thumbnailUrl: server.thumbnailUrl,
         messageKey: lost ? "upload.rejected.connectionLost" : null,
+        failureReason: lost ? null : server.failureReason,
+        existing: null,
       };
     }
     return fromLocal(local);
@@ -81,14 +88,52 @@ export function mergeRows(serverRows: UploadRow[], localRows: LocalRow[], ownBat
 }
 
 function fromLocal(row: LocalRow): BatchRow {
-  const base = { key: row.key, filename: row.filename, percent: null, messageKey: row.messageKey ?? null };
+  const base = {
+    key: row.key,
+    filename: row.filename,
+    percent: null,
+    messageKey: row.messageKey ?? null,
+    failureReason: null,
+    existing: null,
+  };
   if (row.phase === "done" && row.result) {
-    const { processingState, title, thumbnailUrl } = row.result;
-    return { ...base, imageId: row.imageId, title, kind: processingState, thumbnailUrl };
+    const { processingState, title, thumbnailUrl, failureReason } = row.result;
+    return { ...base, imageId: row.imageId, title, kind: processingState, thumbnailUrl, failureReason };
   }
-  if (row.phase === "rejected") return { ...base, imageId: null, title: null, kind: "rejected", thumbnailUrl: null };
+  if (row.phase === "rejected") {
+    return { ...base, imageId: null, title: null, kind: "rejected", thumbnailUrl: null, existing: row.existing ?? null };
+  }
   if (row.phase === "processing") return { ...base, imageId: null, title: null, kind: "generating", thumbnailUrl: null };
   return { ...base, imageId: null, title: null, kind: "uploading", percent: row.percent, thumbnailUrl: null };
+}
+
+// The row's message line (Story 3.2): a rejection message (it takes the file name as {name}); for a failed
+// image, "Metadata could not be generated: {reason}. …" with its plain reason (`reasonKey`); otherwise the
+// missing alt text, or nothing.
+export type RowMessage = { key: string; reasonKey?: string };
+
+export function failureReasonKey(reason: NonNullable<UploadRow["failureReason"]>): string {
+  return `upload.failure.reason.${reason}`;
+}
+
+export function rowMessage(row: Pick<BatchRow, "kind" | "messageKey" | "failureReason">): RowMessage | null {
+  if (row.messageKey) return { key: row.messageKey };
+  if (row.kind === "failed" && row.failureReason) return { key: "upload.failure.message", reasonKey: failureReasonKey(row.failureReason) };
+  if (row.kind === "needsAltText") return { key: "upload.meta.altTextMissing" };
+  return null;
+}
+
+// What selecting a row puts in the URL: a stored image (`?image=<id>`), or a duplicate whose stored twin
+// was found (`?duplicate=<row key>`, a key that exists only in this browser). Other rows are not selectable.
+export function selectionOf(row: Pick<BatchRow, "key" | "imageId" | "kind" | "existing">): { image: string } | { duplicate: string } | null {
+  if (row.imageId) return { image: row.imageId };
+  if (row.kind === "rejected" && row.existing) return { duplicate: row.key };
+  return null;
+}
+
+// "Remove from this list": drops a browser-local row, so it leaves the list and the counts.
+export function removeRow<T extends { key: string }>(rows: T[], key: string): T[] {
+  return rows.filter((row) => row.key !== key);
 }
 
 // The panel's "Publish this image" (FR-19a): hidden once the image is no longer a draft; disabled with the

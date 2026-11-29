@@ -8,6 +8,9 @@ import {
   kindOf,
   mergeRows,
   publishAction,
+  removeRow,
+  rowMessage,
+  selectionOf,
   whatIsLeft,
   type BatchCounts,
   type LocalRow,
@@ -20,6 +23,7 @@ function server(id: string, row: Partial<UploadRow> = {}): UploadRow {
     title: null,
     status: "draft",
     processingState: "ready",
+    failureReason: null,
     hasAltText: true,
     thumbnailUrl: `/api/images/${id}/thumbnail`,
     ...row,
@@ -127,7 +131,7 @@ describe("mergeRows", () => {
   it("lets the server row win once it is past uploading", () => {
     const [row] = mergeRows(
       [server("a", { hasAltText: false })],
-      [local("k", { imageId: "a", phase: "done", result: { processingState: "ready", title: "T", thumbnailUrl: "/t" } })],
+      [local("k", { imageId: "a", phase: "done", result: { processingState: "ready", title: "T", thumbnailUrl: "/t", failureReason: null } })],
       true,
     );
     expect(row).toMatchObject({ key: "a", kind: "needsAltText", imageId: "a" });
@@ -137,7 +141,7 @@ describe("mergeRows", () => {
     const rows = mergeRows(
       [server("a", { processingState: "uploading", thumbnailUrl: null })],
       [
-        local("k1", { imageId: "a", phase: "done", result: { processingState: "failed", title: "Kept", thumbnailUrl: "/a" } }),
+        local("k1", { imageId: "a", phase: "done", result: { processingState: "failed", title: "Kept", thumbnailUrl: "/a", failureReason: "timeout" } }),
         local("k2", { imageId: "b", phase: "waiting" }),
         local("k3", { phase: "rejected", messageKey: "upload.rejected.tooLarge" }),
       ],
@@ -154,6 +158,74 @@ describe("mergeRows", () => {
     const stored = [server("a", { processingState: "uploading", thumbnailUrl: null })];
     expect(mergeRows(stored, [], true)[0]).toMatchObject({ kind: "rejected", messageKey: "upload.rejected.connectionLost" });
     expect(mergeRows(stored, [], false)[0]).toMatchObject({ kind: "uploading", percent: null, messageKey: null });
+  });
+
+  it("carries the failure reason from the server row, and from the upload answer until the server catches up", () => {
+    const rows = mergeRows(
+      [server("a", { processingState: "failed", failureReason: "interrupted" }), server("b", { processingState: "uploading", thumbnailUrl: null })],
+      [local("k", { imageId: "b", phase: "done", result: { processingState: "failed", title: null, thumbnailUrl: "/b", failureReason: "refused" } })],
+      true,
+    );
+    expect(rows.map(({ key, kind, failureReason }) => ({ key, kind, failureReason }))).toEqual([
+      { key: "a", kind: "failed", failureReason: "interrupted" },
+      { key: "k", kind: "failed", failureReason: "refused" },
+    ]);
+  });
+
+  it("carries a duplicate's stored twin on its rejected row, and nothing when it was not found", () => {
+    const existing = { id: "twin", title: "Harbour", status: "archived", visibility: "public", priceTier: "paid" } as const;
+    const rows = mergeRows(
+      [],
+      [
+        local("dup", { phase: "rejected", messageKey: "upload.rejected.duplicate", existing }),
+        local("gone", { phase: "rejected", messageKey: "upload.rejected.duplicate", existing: null }),
+      ],
+      true,
+    );
+    expect(rows.map(({ key, kind, existing: twin }) => ({ key, kind, existing: twin }))).toEqual([
+      { key: "dup", kind: "rejected", existing },
+      { key: "gone", kind: "rejected", existing: null },
+    ]);
+  });
+});
+
+describe("rowMessage", () => {
+  it("gives a failed row the failure message with its plain reason", () => {
+    expect(rowMessage({ kind: "failed", messageKey: null, failureReason: "rate_limit" })).toEqual({
+      key: "upload.failure.message",
+      reasonKey: "upload.failure.reason.rate_limit",
+    });
+  });
+
+  it("prefers a rejection message, then says when alt text is missing, and is empty otherwise", () => {
+    expect(rowMessage({ kind: "rejected", messageKey: "upload.rejected.duplicate", failureReason: null })).toEqual({
+      key: "upload.rejected.duplicate",
+    });
+    expect(rowMessage({ kind: "needsAltText", messageKey: null, failureReason: null })).toEqual({ key: "upload.meta.altTextMissing" });
+    expect(rowMessage({ kind: "ready", messageKey: null, failureReason: null })).toBeNull();
+    expect(rowMessage({ kind: "failed", messageKey: null, failureReason: null })).toBeNull();
+  });
+});
+
+describe("selectionOf and removeRow", () => {
+  const existing = { id: "twin", title: null, status: "draft", visibility: "internal", priceTier: "free" } as const;
+
+  it("selects a stored image by id, a duplicate with a found twin by its row key, and nothing else", () => {
+    expect(selectionOf({ key: "a", imageId: "a", kind: "failed", existing: null })).toEqual({ image: "a" });
+    expect(selectionOf({ key: "k", imageId: null, kind: "rejected", existing })).toEqual({ duplicate: "k" });
+    expect(selectionOf({ key: "k", imageId: null, kind: "rejected", existing: null })).toBeNull();
+    expect(selectionOf({ key: "k", imageId: null, kind: "uploading", existing: null })).toBeNull();
+  });
+
+  it("drops a removed row from the list and the counts", () => {
+    const local1 = [
+      local("ok", { imageId: "a", phase: "done", result: { processingState: "ready", title: null, thumbnailUrl: "/a", failureReason: null } }),
+      local("dup", { phase: "rejected", messageKey: "upload.rejected.duplicate", existing }),
+    ];
+    expect(countRows(mergeRows([], local1, true))).toMatchObject({ notAdded: 1, readyToPublish: 1, total: 2 });
+    const rows = mergeRows([], removeRow(local1, "dup"), true);
+    expect(rows.map((row) => row.key)).toEqual(["ok"]);
+    expect(countRows(rows)).toEqual({ ...zero, readyToPublish: 1, total: 1 });
   });
 });
 

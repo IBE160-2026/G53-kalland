@@ -17,6 +17,18 @@ async function selectUploadedFile(page: Page) {
   await expect(page.getByRole("button", { name: "Publish this image" })).toBeVisible();
 }
 
+// Uploads the same PNG twice and selects the second, duplicate row, so the scan covers the context alert
+// with its link, the card of the existing image and "Remove from this list" (Story 3.2).
+async function selectDuplicateRow(page: Page) {
+  const bytes = makePng();
+  await page.getByLabel("Choose files").setInputFiles({ name: "scan-original.png", mimeType: "image/png", buffer: bytes });
+  await expect(page.getByText("Ready", { exact: true })).toBeVisible();
+  await page.getByLabel("Add more files").setInputFiles({ name: "scan-again.png", mimeType: "image/png", buffer: bytes });
+  const row = page.getByRole("list", { name: "Files in this batch" }).getByRole("listitem").filter({ hasText: "scan-again.png" });
+  await row.locator("a.file-row-body").click();
+  await expect(page.getByRole("button", { name: "Remove from this list" })).toBeVisible();
+}
+
 // Uploads one PNG with a unique title, opens the Library and selects that tile, so the scan covers the
 // wall and the Details panel. The `fail-` name makes the mock fail, so the embedded title is kept (the
 // tile can be found by it) and the other metadata is missing.
@@ -92,6 +104,7 @@ const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; set
   { name: "Upload", path: "/upload", h1: "New batch", as: fixtureUsers.ida },
   { name: "Upload with a file row", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: uploadOneFile },
   { name: "Upload with the Details panel", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: selectUploadedFile },
+  { name: "Upload with a duplicate selected", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: selectDuplicateRow },
   { name: "Overview", path: "/overview", h1: "Overview", as: fixtureUsers.jonas },
   { name: "Find images", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas },
   { name: "Find images with the Details panel", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas, setup: openClientPanel },

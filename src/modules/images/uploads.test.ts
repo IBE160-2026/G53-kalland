@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { exiftool } from "exiftool-vendored";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import { getDb } from "@/db/client";
-import { batches, fileVersions, imageKeywords, images } from "@/db/schema";
+import { batches, fileVersions, imageKeywords, images, metadataGenerations } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
 import { PLACEHOLDER_OUTPUT } from "@/modules/ai/providers/mock";
 import type { Actor } from "@/modules/auth";
@@ -72,13 +72,17 @@ async function tmpFiles(): Promise<string[]> {
   return (await listFiles(storeDir)).filter((file) => file.startsWith("tmp"));
 }
 
-async function rejectionOf(promise: Promise<unknown>): Promise<UploadRejectionReason> {
+async function rejectedWith(promise: Promise<unknown>): Promise<UploadRejected> {
   const error = await promise.then(
     () => null,
     (e: unknown) => e,
   );
   expect(error).toBeInstanceOf(UploadRejected);
-  return (error as UploadRejected).reason;
+  return error as UploadRejected;
+}
+
+async function rejectionOf(promise: Promise<unknown>): Promise<UploadRejectionReason> {
+  return (await rejectedWith(promise)).reason;
 }
 
 describe("createUploadRows", () => {
@@ -129,6 +133,7 @@ describe("completeUpload", () => {
       processingState: "ready",
       title: PLACEHOLDER_OUTPUT.title,
       thumbnailUrl: `/api/images/${imageId}/thumbnail`,
+      failureReason: null,
     });
 
     // The AI text replaces the embedded title and keywords (generation.test.ts covers the details);
@@ -162,7 +167,11 @@ describe("completeUpload", () => {
   it("stores a PNG without metadata, and a failed generation leaves its fields empty", async () => {
     const bytes = await makePng();
     const { imageId } = await oneRow(ida, "fail-plain.png");
-    expect(await completeUpload(ida, imageId, chunksOf(bytes), bytes.length)).toMatchObject({ processingState: "failed", title: null });
+    expect(await completeUpload(ida, imageId, chunksOf(bytes), bytes.length)).toMatchObject({
+      processingState: "failed",
+      title: null,
+      failureReason: "unavailable",
+    });
     expect(await imageRow(imageId)).toMatchObject({ processingState: "failed", title: null, titleSource: null, cameraMake: null });
   });
 
@@ -194,10 +203,51 @@ describe("completeUpload", () => {
     const filesBefore = await listFiles(storeDir);
 
     const second = await oneRow();
-    expect(await rejectionOf(completeUpload(ida, second.imageId, chunksOf(bytes), bytes.length))).toBe("duplicate");
+    const rejected = await rejectedWith(completeUpload(ida, second.imageId, chunksOf(bytes), bytes.length));
+    expect(rejected.reason).toBe("duplicate");
+    // The stored twin comes with the rejection, for the Upload page's link and card (Story 3.2).
+    expect(rejected.existing).toEqual({
+      id: first.imageId,
+      title: PLACEHOLDER_OUTPUT.title,
+      status: "draft",
+      visibility: "internal",
+      priceTier: "free",
+    });
     expect(await imageRow(second.imageId)).toBeUndefined();
     expect(await imageRow(first.imageId)).toMatchObject({ processingState: "ready" });
     expect(await listFiles(storeDir)).toEqual(filesBefore);
+  });
+
+  it("rejects a duplicate of an archived image, returning the archived image", async () => {
+    const bytes = await makePng();
+    const first = await oneRow(ida, "archived.png");
+    await completeUpload(ida, first.imageId, chunksOf(bytes), bytes.length);
+    await db
+      .update(images)
+      .set({ status: "archived", visibility: "public", priceTier: "paid" })
+      .where(eq(images.id, first.imageId));
+
+    const second = await oneRow(per, "again.png");
+    const rejected = await rejectedWith(completeUpload(per, second.imageId, chunksOf(bytes), bytes.length));
+    expect(rejected.reason).toBe("duplicate");
+    expect(rejected.existing).toMatchObject({ id: first.imageId, status: "archived", visibility: "public", priceTier: "paid" });
+  });
+
+  it("stores and generates exactly one of two identical files uploaded at the same time in one batch", async () => {
+    const bytes = await makeJpeg();
+    const { images: rows } = await createUploadRows(db, ida, { filenames: ["a.jpg", "b.jpg"] });
+    const results = await Promise.allSettled(rows.map(({ id }) => completeUpload(ida, id, chunksOf(bytes), bytes.length)));
+    const stored = rows.filter((_, i) => results[i].status === "fulfilled");
+    const rejected = results.filter((result) => result.status === "rejected");
+    expect(stored).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    const error = (rejected[0] as PromiseRejectedResult).reason as unknown;
+    expect(error).toBeInstanceOf(UploadRejected);
+    expect(error).toMatchObject({ reason: "duplicate", existing: { id: stored[0].id } });
+    const ids = rows.map(({ id }) => id);
+    expect(await db.select({ id: images.id }).from(images).where(inArray(images.id, ids))).toEqual([{ id: stored[0].id }]);
+    expect(await db.select().from(fileVersions).where(inArray(fileVersions.imageId, ids))).toHaveLength(1);
+    expect(await db.select().from(metadataGenerations).where(inArray(metadataGenerations.imageId, ids))).toHaveLength(1);
   });
 
   it("fails on a location hit in a derived file, deleting the row and files", async () => {
@@ -301,6 +351,7 @@ describe("reads", () => {
           title: null,
           status: "draft",
           processingState: "uploading",
+          failureReason: null,
           hasAltText: false,
           thumbnailUrl: null,
         },
@@ -310,6 +361,7 @@ describe("reads", () => {
           title: PLACEHOLDER_OUTPUT.title,
           status: "draft",
           processingState: "ready",
+          failureReason: null,
           hasAltText: true,
           thumbnailUrl: `/api/images/${rows[1].id}/thumbnail`,
         },
@@ -320,6 +372,14 @@ describe("reads", () => {
     expect(await listBatchUploads(per, batchId)).toEqual(expected);
     expect(await listBatchUploads(ida, "019ab0c0-0000-7000-8000-00000000dead")).toBeNull();
     await expect(listBatchUploads(jonas, batchId)).rejects.toThrow(Forbidden);
+  });
+
+  it("listBatchUploads gives a failed image its failure reason, so the reason survives a reload", async () => {
+    const { batchId, images: rows } = await createUploadRows(db, ida, { filenames: ["fail-reload.png"] });
+    const png = await makePng();
+    await completeUpload(ida, rows[0].id, chunksOf(png), png.length);
+    const listed = await listBatchUploads(ida, batchId);
+    expect(listed?.rows).toMatchObject([{ id: rows[0].id, processingState: "failed", failureReason: "unavailable" }]);
   });
 
   it("listBatchUploads counts white-space-only alt text as missing, and shows a published image as published", async () => {
@@ -396,5 +456,27 @@ describe("NFR-7 rejection messages", () => {
     });
     const reasons: UploadRejectionReason[] = ["notImage", "tooLarge", "damaged", "duplicate", "unsafePreview"];
     for (const reason of reasons) expect(new UploadRejected(reason).messageKey).toBe(`upload.rejected.${reason}`);
+  });
+});
+
+describe("AI failure messages (FR-16a)", () => {
+  it("say why, word for word, with one plain reason per failure category", () => {
+    const { message, reason } = messages.upload.failure;
+    const full = Object.fromEntries(Object.entries(reason).map(([category, text]) => [category, message.replace("{reason}", text)]));
+    expect(full).toEqual({
+      auth: "Metadata could not be generated: the AI service did not accept the API key. Fill in the fields yourself or try again.",
+      rate_limit: "Metadata could not be generated: the AI service is busy right now. Fill in the fields yourself or try again.",
+      timeout: "Metadata could not be generated: the AI service took too long to answer. Fill in the fields yourself or try again.",
+      unavailable: "Metadata could not be generated: the AI service could not be reached. Fill in the fields yourself or try again.",
+      refused: "Metadata could not be generated: the AI service declined to describe this image. Fill in the fields yourself or try again.",
+      invalid_output:
+        "Metadata could not be generated: the AI service gave an answer that could not be used. Fill in the fields yourself or try again.",
+      interrupted: "Metadata could not be generated: the app restarted before it finished. Fill in the fields yourself or try again.",
+    });
+  });
+
+  it("cover every stored failure reason", () => {
+    const stored = images.failureReason.enumValues;
+    expect(Object.keys(messages.upload.failure.reason).sort()).toEqual([...stored].sort());
   });
 });

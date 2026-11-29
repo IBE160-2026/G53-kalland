@@ -12,7 +12,8 @@ import { UploadWorkspace } from "./upload-workspace";
 
 // Upload (FR-8, Story 3.1). `?batch=<id>` opens any staff user's batch with its stored rows; any other
 // value gives a fresh page ("New batch"). `?image=<id>` selects a stored file of that batch for the
-// Details panel. Only the batch owner adds files to it.
+// Details panel; `?duplicate=<row key>` selects a duplicate row of this browser instead (Story 3.2). Only
+// the batch owner adds files to it.
 export default async function UploadPage({ searchParams }: PageProps<"/upload">) {
   const actor = await requireStaff();
   const t = await getTranslations("upload");
@@ -23,7 +24,9 @@ export default async function UploadPage({ searchParams }: PageProps<"/upload">)
   const batches = await listBatches(actor);
   const stored = batch?.rows.find((row) => imageId.success && row.id === imageId.data && row.processingState !== "uploading");
   const selected = stored ? await getLibraryImage(actor, stored.id) : null;
-  const licenceType = selected ? await currentLicenceType(getDb()) : null;
+  const duplicateKey = typeof params.duplicate === "string" ? params.duplicate : null;
+  // A duplicate's card shows the price of an existing paid image too.
+  const licenceType = selected || duplicateKey ? await currentLicenceType(getDb()) : null;
   const paidPrice = licenceType ? formatPrice(licenceType.priceMinor, licenceType.currency) : null;
 
   // A batch has no stored name until batch settings (Story 3.7): "Batch from 29 Nov, 10:31", prefixed with
@@ -64,7 +67,14 @@ export default async function UploadPage({ searchParams }: PageProps<"/upload">)
             </p>
           )}
         </header>
-        <UploadWorkspace key={batch?.batchId ?? "new"} batch={open} canAdd={own} selected={selected} paidPrice={paidPrice} />
+        <UploadWorkspace
+          key={batch?.batchId ?? "new"}
+          batch={open}
+          canAdd={own}
+          selected={selected}
+          duplicateKey={duplicateKey}
+          paidPrice={paidPrice}
+        />
       </PageMain>
     </>
   );

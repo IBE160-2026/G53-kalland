@@ -206,6 +206,23 @@
       "duplicate": "{name} is already in the library.",
       "unsafePreview": "{name} was not uploaded: its preview could not be made safely. Try again.",
       "connectionLost": "{name} was not uploaded: the connection was lost. Add the file again."
+    },
+    "failure": {
+      "message": "Metadata could not be generated: {reason}. Fill in the fields yourself or try again.",
+      "reason": {
+        "auth": "the AI service did not accept the API key",
+        "rate_limit": "the AI service is busy right now",
+        "timeout": "the AI service took too long to answer",
+        "unavailable": "the AI service could not be reached",
+        "refused": "the AI service declined to describe this image",
+        "invalid_output": "the AI service gave an answer that could not be used",
+        "interrupted": "the app restarted before it finished"
+      }
+    },
+    "duplicate": {
+      "open": "Open the existing image",
+      "inLibrary": "In the library",
+      "remove": "Remove from this list"
     }
   },
   "overview": {

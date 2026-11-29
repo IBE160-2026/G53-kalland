@@ -96,3 +96,7 @@
 - [ ] 2026-11-29 [3-1-follow-a-batch-on-upload-page](965-2026-11-29-18-28-28-3-1-follow-a-batch-on-upload-page.md) — Log out during an upload drops the queue without asking (deferred-work.md; Story 3.11 or a shell change)
 - [ ] 2026-11-29 [3-1-follow-a-batch-on-upload-page](965-2026-11-29-18-28-28-3-1-follow-a-batch-on-upload-page.md) — upload PUT has no timeout; a second tab shows an own running upload as "connection lost" (deferred-work.md, pre-existing)
 - [ ] 2026-11-29 [3-1-follow-a-batch-on-upload-page](965-2026-11-29-18-28-28-3-1-follow-a-batch-on-upload-page.md) — no browser test of the disabled Publish button with its "still being processed" reason (deferred-work.md)
+- [ ] 2026-11-29 [3-2-problem-files-explained](964-2026-11-29-19-01-59-3-2-problem-files-explained.md) — check story 3.2 by hand with `docker compose up`: upload the same file twice (link, card, Remove) and a `fail-*.png` (reason, publish)
+- [ ] 2026-11-29 [3-2-problem-files-explained](964-2026-11-29-19-01-59-3-2-problem-files-explained.md) — no test of a failed twin lookup (`existing: null` path) (deferred-work.md)
+- [ ] 2026-11-29 [3-2-problem-files-explained](964-2026-11-29-19-01-59-3-2-problem-files-explained.md) — Story 3.3 spec must include filling in a failed draft's fields by hand (3.2 AC 3)
+- [ ] 2026-11-29 [3-2-problem-files-explained](964-2026-11-29-19-01-59-3-2-problem-files-explained.md) — accessibility pass (7.1/7.4): focus after "Remove from this list"; repeated "Open the existing image" link text

@@ -5,15 +5,26 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Alert, Button } from "@digdir/designsystemet-react";
 import { StatusTag } from "@/app/_components/status-tag";
-import type { LibraryImage } from "@/modules/images";
+import type { LibraryImage, UploadRow } from "@/modules/images";
 import { PublishDialog } from "../library/publish-dialog";
 import { publishUploadAction } from "./actions";
-import { publishAction, type RowKind } from "./batch-progress";
+import { failureReasonKey, publishAction, type RowKind } from "./batch-progress";
 
 // The Upload Details panel, first cut (UX-DR-18, Upload variant; FR-19a): the selected file's thumbnail,
 // title, file name, status, who can see it and its price, the S4 warning, and "Publish this image" with
-// the Library's missing-metadata dialog. Editable fields and autosave come with Story 3.3.
-export function UploadDetails({ image, kind, paidPrice }: { image: LibraryImage; kind: RowKind; paidPrice: string | null }) {
+// the Library's missing-metadata dialog. A failed image says why (Story 3.2) and stays publishable.
+// Editable fields and autosave come with Story 3.3.
+export function UploadDetails({
+  image,
+  kind,
+  failureReason,
+  paidPrice,
+}: {
+  image: LibraryImage;
+  kind: RowKind;
+  failureReason: UploadRow["failureReason"];
+  paidPrice: string | null;
+}) {
   const t = useTranslations("library");
   const tUpload = useTranslations("upload");
   const tRoot = useTranslations();
@@ -55,6 +66,12 @@ export function UploadDetails({ image, kind, paidPrice }: { image: LibraryImage;
       <div className="panel-status">
         <StatusTag state={kind}>{tUpload(`tag.${kind}`)}</StatusTag>
       </div>
+
+      {kind === "failed" && failureReason && (
+        <Alert data-color="danger" data-size="sm">
+          {tUpload("failure.message", { reason: tRoot(failureReasonKey(failureReason)) })}
+        </Alert>
+      )}
 
       {error && (
         <Alert data-color="danger" data-size="sm">

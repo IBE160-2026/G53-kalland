@@ -106,15 +106,37 @@ describe("PUT /api/images/[id]/file", () => {
       status: "ready",
       title: PLACEHOLDER_OUTPUT.title,
       thumbnailUrl: `/api/images/${imageId}/thumbnail`,
+      failureReason: null,
     });
   });
 
-  it("answers failed with 200 when generation fails, since the file was stored", async () => {
+  it("answers failed with 200 and the failure reason when generation fails, since the file was stored", async () => {
     const imageId = await newRow("fail-boat.jpg");
     await as(fixtureUsers.ida);
     const response = await PUT(...put(imageId, new Uint8Array(await makeJpeg())));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ status: "failed", title: null, thumbnailUrl: `/api/images/${imageId}/thumbnail` });
+    expect(await response.json()).toEqual({
+      status: "failed",
+      title: null,
+      thumbnailUrl: `/api/images/${imageId}/thumbnail`,
+      failureReason: "unavailable",
+    });
+  });
+
+  it("answers a duplicate with 409 and the stored image it matches", async () => {
+    const bytes = new Uint8Array(await makeJpeg());
+    const firstId = await newRow();
+    await as(fixtureUsers.ida);
+    expect((await PUT(...put(firstId, bytes))).status).toBe(200);
+    const secondId = await newRow();
+    await as(fixtureUsers.ida);
+    const response = await PUT(...put(secondId, bytes));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      status: "rejected",
+      reason: "duplicate",
+      existing: { id: firstId, title: PLACEHOLDER_OUTPUT.title, status: "draft", visibility: "internal", priceTier: "free" },
+    });
   });
 
   it("answers a rejected file with its reason", async () => {
@@ -122,7 +144,7 @@ describe("PUT /api/images/[id]/file", () => {
     await as(fixtureUsers.ida);
     const response = await PUT(...put(imageId, "notes.txt saved as x.jpg"));
     expect(response.status).toBe(415);
-    expect(await response.json()).toEqual({ status: "rejected", reason: "notImage" });
+    expect(await response.json()).toEqual({ status: "rejected", reason: "notImage", existing: null });
   });
 
   it("answers 409 to a second upload for an image that is already ready", async () => {
@@ -142,7 +164,7 @@ describe("PUT /api/images/[id]/file", () => {
     expect(req.headers.get("content-length")).toBe(String(51 * 1024 * 1024));
     const response = await PUT(req, ctx);
     expect(response.status).toBe(413);
-    expect(await response.json()).toEqual({ status: "rejected", reason: "tooLarge" });
+    expect(await response.json()).toEqual({ status: "rejected", reason: "tooLarge", existing: null });
   });
 
   it("answers 404 for an id that is not a UUID", async () => {
