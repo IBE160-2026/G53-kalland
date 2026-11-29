@@ -49,3 +49,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-problem-files-are-explained-identical-files-and-ai-failures.md`
   summary: Test that a duplicate whose twin lookup throws or finds nothing still answers 409 `duplicate` with `existing: null`.
   evidence: `findImageByHash` catches and logs the error, but no test covers that path (review pass 1, VG2); the real-DB Vitest setup makes it hard to fail only the second query.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-3-staff-review-drafts-with-autosave.md`
+  summary: Send client pages only the message namespaces they use, so staff UI strings (such as "Enter both latitude and longitude, or neither.") stop reaching client HTML, then put the bare words "latitude" and "longitude" back in the client-access leak list.
+  evidence: Story 3.3 review (BH9, VG-o4). The whole `messages/en.json` goes to every page, so the client-access e2e test had to swap its bare-word check for a data-key check (`/latitude\\?"\s*:/`). Coordinate values and `ClientImage`'s exact key list are still tested; the bare-word guard is weaker until this is done.
