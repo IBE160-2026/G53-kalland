@@ -46,3 +46,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-1-staff-follow-a-batch-on-the-upload-page.md`
   summary: No browser test checks that the Upload panel's Publish button is disabled with its "still being processed" reason for a queued or generating draft.
   evidence: The decision is unit-tested in publishAction and the server refuses with errors.publishNotReady, but the test stack runs the mock with no delay, so no e2e test reaches a queued or generating row (review finding VG3).
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-2-problem-files-are-explained-identical-files-and-ai-failures.md`
+  summary: Test that a duplicate whose twin lookup throws or finds nothing still answers 409 `duplicate` with `existing: null`.
+  evidence: `findImageByHash` catches and logs the error, but no test covers that path (review pass 1, VG2); the real-DB Vitest setup makes it hard to fail only the second query.
