@@ -60,12 +60,31 @@ async function openDetailsPanel(page: Page, filename = "fail-scan.png") {
   await expect(page.getByRole("heading", { name: "Who can see it" })).toBeVisible();
 }
 
-// Edit mode with Restricted and no clients: the toggle groups, the client picker and the S4 alert.
+// Edit mode with Restricted and no clients: the toggle groups, the client picker and the S4 alert, the
+// metadata inputs with a changed-field marker, a refused value and "Unsaved changes" (Story 3.4).
 async function openEditMode(page: Page) {
   await openDetailsPanel(page, "fail-scan-edit.png");
   await page.getByRole("button", { name: "Edit" }).click();
   await page.locator("label", { hasText: /^Restricted$/ }).click();
   await expect(page.getByText("No clients are chosen, so this image behaves as internal only.", { exact: false })).toBeVisible();
+  const panel = page.locator(".details-panel");
+  await panel.getByLabel("Latitude").fill("91");
+  await panel.getByLabel("Longitude").fill("10");
+  await panel.getByRole("button", { name: "Save changes" }).click();
+  await expect(panel.getByText("Latitude must be between -90 and 90.", { exact: true })).toBeVisible();
+  await panel.getByLabel("Description").fill("A scan.");
+  await expect(page.getByText("Unsaved changes (3 fields)")).toBeVisible();
+}
+
+// The Unsaved-changes dialog, opened by choosing the Upload tab with a change in edit mode (Story 3.4).
+async function openUnsavedDialog(page: Page) {
+  await openDetailsPanel(page, "fail-scan-unsaved.png");
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.locator(".details-panel").getByLabel("Description").fill("A scan.");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Upload" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
 }
 
 // The missing-metadata confirm dialog.
@@ -120,6 +139,7 @@ const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; set
   { name: "Library with the Details panel", path: "/upload", h1: "Library", as: fixtureUsers.ida, setup: (page) => openDetailsPanel(page) },
   { name: "Library Details panel in edit mode", path: "/upload", h1: "Library", as: fixtureUsers.ida, setup: openEditMode },
   { name: "Library publish dialog", path: "/upload", h1: "Library", as: fixtureUsers.ida, setup: openPublishDialog },
+  { name: "Library unsaved-changes dialog", path: "/upload", h1: "Library", as: fixtureUsers.ida, setup: openUnsavedDialog },
   { name: "Upload", path: "/upload", h1: "New batch", as: fixtureUsers.ida },
   { name: "Upload with a file row", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: uploadOneFile },
   { name: "Upload with the Details panel", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: selectUploadedFile },

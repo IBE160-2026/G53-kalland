@@ -3,22 +3,40 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireStaff } from "@/modules/auth";
-import { publishImage, saveAccess } from "@/modules/images";
+import { DraftFieldInvalid, publishImage, saveImageEdits, type DraftFieldErrors } from "@/modules/images";
 import { toFormState, type FormState } from "@/modules/shared/errors";
 
 const publishInput = z.object({ imageId: z.uuid() });
 
 const clientIds = z.array(z.uuid()).max(500);
 
-const saveAccessInput = z.object({
+// Abuse guard only: no field the panel offers is near this long.
+const text = z.string().max(10_000);
+
+const saveImageEditsInput = z.object({
   imageId: z.uuid(),
   version: z.number().int().min(1),
-  visibility: z.enum(["internal", "restricted", "public"]),
-  priceTier: z.enum(["free", "paid"]),
-  clients: z.object({ added: clientIds, removed: clientIds }),
+  access: z.object({
+    visibility: z.enum(["internal", "restricted", "public"]),
+    priceTier: z.enum(["free", "paid"]),
+    clients: z.object({ added: clientIds, removed: clientIds }),
+  }).optional(),
+  fields: z
+    .array(
+      z.discriminatedUnion("name", [
+        z.object({ name: z.enum(["title", "description", "altText", "placeName", "dateTaken"]), value: text }),
+        z.object({ name: z.literal("position"), latitude: text, longitude: text }),
+      ]),
+    )
+    .max(6),
+  keywords: z.object({ added: z.array(text).max(500), removed: z.array(z.uuid()).max(500) }),
 });
 
-export type SaveAccessInput = z.input<typeof saveAccessInput>;
+export type SaveImageEditsInput = z.input<typeof saveImageEditsInput>;
+
+// The new version after a save; or the message key per refused input (`fieldErrors`), or one for the
+// whole save (`error`, e.g. "Your change was not saved. Try again.").
+export type SaveImageEditsResult = { ok: true; version: number } | { ok: false; error?: string; fieldErrors?: DraftFieldErrors };
 
 // "Publish this image" (FR-19a). Publishing an image that is already published changes nothing.
 export async function publishImageAction(input: { imageId: string }): Promise<FormState> {
@@ -34,18 +52,19 @@ export async function publishImageAction(input: { imageId: string }): Promise<Fo
   return {};
 }
 
-// Save changes in the Library Details panel: visibility, price and the restricted list as a diff, with
-// the version the panel loaded (AD-8). A stale version gives the NFR-7 failed-save message.
-export async function saveAccessAction(input: SaveAccessInput): Promise<FormState> {
+// Save changes in the Library Details panel (FR-17, FR-21, Story 3.4): the changed metadata fields, the
+// keyword diff, and visibility, price and the restricted list as a diff, with the version the panel
+// loaded (AD-8), in one call. A stale version gives the NFR-7 failed-save message.
+export async function saveImageEditsAction(input: SaveImageEditsInput): Promise<SaveImageEditsResult> {
   const actor = await requireStaff();
-  const parsed = saveAccessInput.safeParse(input);
-  if (!parsed.success) return { error: "errors.validation" };
-  const { imageId, ...access } = parsed.data;
+  const parsed = saveImageEditsInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "errors.validation" };
   try {
-    await saveAccess(actor, imageId, access);
+    const { version } = await saveImageEdits(actor, parsed.data);
+    revalidatePath("/library");
+    return { ok: true, version };
   } catch (error) {
-    return toFormState(error);
+    if (error instanceof DraftFieldInvalid) return { ok: false, fieldErrors: error.errors };
+    return { ok: false, error: toFormState(error).error };
   }
-  revalidatePath("/library");
-  return {};
 }

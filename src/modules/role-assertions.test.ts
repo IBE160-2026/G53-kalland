@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { getDb, type Tx } from "@/db/client";
 import { fixtureUsers } from "@/db/seed/fixture";
 import * as access from "@/modules/access";
+import * as ai from "@/modules/ai";
 import * as accounts from "@/modules/accounts";
 import * as auth from "@/modules/auth";
 import type { Actor } from "@/modules/auth";
@@ -68,9 +69,20 @@ const STAFF_ONLY: Lists = {
     getDraftFields: (_tx, actor) => images.getDraftFields(actor, none()),
     updateDraftField: (_tx, actor) =>
       images.updateDraftField(actor, { imageId: none(), version: 1, field: { name: "title", value: "Role test" } }),
+    saveImageEdits: (_tx, actor) =>
+      images.saveImageEdits(actor, {
+        imageId: none(),
+        version: 1,
+        access: { visibility: "public", priceTier: "free", clients: { added: [], removed: [] } },
+        fields: [{ name: "title", value: "Role test" }],
+        keywords: { added: [], removed: [] },
+      }),
   },
   licences: {
     listLicences: (_tx, actor) => licences.listLicences(actor),
+  },
+  ai: {
+    latestSuccessfulRun: (_tx, actor) => ai.latestSuccessfulRun(actor, none()),
   },
 };
 

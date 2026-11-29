@@ -4,8 +4,10 @@ import { getDb } from "@/db/client";
 import { metadataGenerations } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
 import { createUploadRows } from "@/modules/images";
+import { Forbidden } from "@/modules/shared/errors";
 import { loginAs } from "@/test/login-as";
-import { generate } from "./generate";
+import { DEFAULT_TENANT_ID } from "@/db/tenant";
+import { generate, latestSuccessfulRun } from "./generate";
 import { AiError, KEYWORD_CATEGORIES, type AiInput, type AiOutput } from "./port";
 import { OUTPUT_SCHEMA, parseOutput, PROMPT_VERSION, SYSTEM_PROMPT } from "./prompt";
 import { createMockProvider, PLACEHOLDER_OUTPUT, SLOW_EXTRA_MS } from "./providers/mock";
@@ -226,5 +228,46 @@ describe("generate", () => {
     process.env.AI_PROVIDER = "nonesuch";
     expect(await generate(imageId, input())).toEqual({ ok: false, category: "unavailable" });
     expect(await latestRun()).toMatchObject({ provider: "nonesuch", model: "unknown", outcome: "error", errorCategory: "unavailable" });
+  });
+});
+
+describe("latestSuccessfulRun", () => {
+  it("needs a staff Actor", async () => {
+    const { actor } = await loginAs(fixtureUsers.jonas);
+    await expect(latestSuccessfulRun(actor, crypto.randomUUID())).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("is null without a successful run, then gives the provider and prompt version of the latest success", async () => {
+    const { actor } = await loginAs(fixtureUsers.ida);
+    const {
+      images: [{ id: imageId }],
+    } = await createUploadRows(getDb(), actor, { filenames: ["ai-runs.jpg"] });
+    expect(await latestSuccessfulRun(actor, imageId)).toBeNull();
+
+    delete process.env.AI_PROVIDER;
+    process.env.MOCK_FAIL = "true";
+    await generate(imageId, input());
+    expect(await latestSuccessfulRun(actor, imageId)).toBeNull();
+
+    process.env.MOCK_FAIL = "false";
+    await generate(imageId, input());
+    process.env.MOCK_FAIL = "true";
+    await generate(imageId, input());
+    // A later error run does not hide the success.
+    expect(await latestSuccessfulRun(actor, imageId)).toEqual({ provider: "mock", promptVersion: PROMPT_VERSION });
+
+    await getDb()
+      .insert(metadataGenerations)
+      .values({
+        tenantId: DEFAULT_TENANT_ID,
+        imageId,
+        provider: "claude",
+        model: "claude-haiku-5-5",
+        promptVersion: "v4",
+        outcome: "success",
+        latencyMs: 1,
+        createdAt: new Date(Date.now() + 60_000),
+      });
+    expect(await latestSuccessfulRun(actor, imageId)).toEqual({ provider: "claude", promptVersion: "v4" });
   });
 });

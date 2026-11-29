@@ -28,7 +28,25 @@ function xmpChunk(title: string): Buffer {
   return chunk("iTXt", Buffer.concat([Buffer.from("XML:com.adobe.xmp\0\0\0\0\0", "latin1"), Buffer.from(xmp, "utf8")]));
 }
 
-export function makePng({ width = 32, height = 24, title }: { width?: number; height?: number; title?: string } = {}): Buffer {
+// An eXIf chunk with one EXIF tag, Make (the camera maker): a big-endian TIFF header, one IFD entry of
+// type ASCII pointing at the text after the IFD, and no next IFD.
+function exifMakeChunk(make: string): Buffer {
+  const text = Buffer.from(`${make}\0`, "latin1");
+  const ifd = Buffer.alloc(2 + 12 + 4);
+  ifd.writeUInt16BE(1, 0);
+  ifd.writeUInt16BE(0x010f, 2);
+  ifd.writeUInt16BE(2, 4);
+  ifd.writeUInt32BE(text.length, 6);
+  ifd.writeUInt32BE(8 + ifd.length, 10);
+  return chunk("eXIf", Buffer.concat([Buffer.from("MM\0*\0\0\0\x08", "latin1"), ifd, text]));
+}
+
+export function makePng({
+  width = 32,
+  height = 24,
+  title,
+  make,
+}: { width?: number; height?: number; title?: string; make?: string } = {}): Buffer {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
@@ -38,6 +56,7 @@ export function makePng({ width = 32, height = 24, title }: { width?: number; he
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk("IHDR", header),
+    ...(make ? [exifMakeChunk(make)] : []),
     ...(title ? [xmpChunk(title)] : []),
     chunk("IDAT", deflateSync(Buffer.concat(rows))),
     chunk("IEND", Buffer.alloc(0)),

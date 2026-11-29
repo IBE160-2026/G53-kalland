@@ -1,113 +1,289 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Alert, Button } from "@digdir/designsystemet-react";
 import { StatusTag } from "@/app/_components/status-tag";
-import type { LibraryImage } from "@/modules/images";
+import type { DraftFieldErrorKey, DraftFieldErrors, DraftFields, DraftKeyword, ImageEditField, LibraryImage } from "@/modules/images";
+import { CameraData } from "../upload/upload-details";
 import { AccessControls, type AccessValue } from "./access-controls";
-import { publishImageAction, saveAccessAction } from "./actions";
+import { publishImageAction, saveImageEditsAction, type SaveImageEditsResult } from "./actions";
+import { metadataValuesOf, MetadataFields, type MetadataValues, type TextName } from "./metadata-fields";
 import { PublishDialog } from "./publish-dialog";
+import { UnsavedDialog } from "./unsaved-dialog";
 
 const UNFINISHED: LibraryImage["processingState"][] = ["uploading", "queued", "generating"];
+const TEXT_NAMES: TextName[] = ["title", "description", "altText", "placeName", "dateTaken"];
 
-function sameClients(a: AccessValue["clients"], b: AccessValue["clients"]): boolean {
-  const ids = new Set(a.map((client) => client.id));
-  return a.length === b.length && b.every((client) => ids.has(client.id));
+type EditValue = { access: AccessValue; meta: MetadataValues; keywords: DraftKeyword[] };
+// What counts as one field in "Unsaved changes (n fields)": the position is latitude and longitude together.
+type Changed = Record<TextName | "position" | "keywords" | "visibility" | "clients" | "priceTier", boolean>;
+
+function sameIds(a: { id: string }[], b: { id: string }[]): boolean {
+  const ids = new Set(a.map((item) => item.id));
+  return a.length === b.length && b.every((item) => ids.has(item.id));
 }
 
-function changedFields(initial: AccessValue, current: AccessValue): number {
-  return (
-    Number(initial.visibility !== current.visibility) +
-    Number(initial.priceTier !== current.priceTier) +
-    Number(!sameClients(initial.clients, current.clients))
-  );
+function changesOf(initial: EditValue, value: EditValue): Changed {
+  const text = Object.fromEntries(TEXT_NAMES.map((name) => [name, initial.meta[name] !== value.meta[name]])) as Record<TextName, boolean>;
+  return {
+    ...text,
+    position: initial.meta.latitude !== value.meta.latitude || initial.meta.longitude !== value.meta.longitude,
+    keywords: !sameIds(initial.keywords, value.keywords),
+    visibility: initial.access.visibility !== value.access.visibility,
+    // Hidden chips (outside Restricted) are not a change: the list is not sent then.
+    clients: value.access.visibility === "restricted" && !sameIds(initial.access.clients, value.access.clients),
+    priceTier: initial.access.priceTier !== value.access.priceTier,
+  };
 }
 
-// The Library Details panel (UX-DR-18, Library variant; UX-DR-20, first cut). View mode is read-only;
-// Edit shows the access controls; Save changes sends the loaded version and the restricted list as a diff.
-// A failed save keeps edit mode and the values. Metadata fields join edit mode with FR-17 (Story 3.4).
+// The inputs whose errors a change of `name` answers.
+function errorKeysOf(name: keyof MetadataValues): DraftFieldErrorKey[] {
+  return name === "latitude" || name === "longitude" ? ["latitude", "longitude", "position"] : [name];
+}
+
+// The same-origin page a clicked link leaves to, or null when the click does not leave this image.
+function leavingHref(event: MouseEvent): string | null {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
+  const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
+  if (!(anchor instanceof HTMLAnchorElement) || (anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return null;
+  // The tile of the image being edited does not leave it.
+  if (anchor.getAttribute("aria-current") === "true") return null;
+  const url = new URL(anchor.href);
+  if (url.origin !== window.location.origin) return null;
+  if (url.pathname === window.location.pathname && url.search === window.location.search) return null;
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+// The Library Details panel (UX-DR-18, Library variant; UX-DR-20/21/23/24/25, FR-17, FR-21, Story 3.4).
+// View mode is read-only, with the place (staff only), the camera details and how the metadata was made.
+// Edit turns every FR-17 field and the access controls into inputs; each changed field has a marker and
+// the footer counts them. Save changes sends everything in one call with the loaded version; a refused
+// value keeps edit mode with its message, a failed save keeps edit mode and the values and refreshes, so a
+// retry uses the current version. There is no autosave: leaving with changes (another tile, a link, a main
+// tab) opens the Unsaved-changes dialog, and reload or close asks the browser's leave-page question.
 export function DetailsPanel({
   image,
+  fields,
+  latestRun,
   activeClients,
   paidPrice,
 }: {
   image: LibraryImage;
+  fields: DraftFields;
+  latestRun: { provider: string; promptVersion: string } | null;
   activeClients: { id: string; name: string }[];
   paidPrice: string | null;
 }) {
   const t = useTranslations("library");
+  const tUpload = useTranslations("upload.edit");
   const tRoot = useTranslations();
   const router = useRouter();
   const titleId = useId();
   const reasonId = useId();
   const editRef = useRef<HTMLButtonElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
   const visibilityRef = useRef<HTMLFieldSetElement>(null);
-  const [edit, setEdit] = useState<{ initial: AccessValue; value: AccessValue } | null>(null);
+  const lastEdited = useRef<HTMLElement | null>(null);
+  const newKeywordCount = useRef(0);
+  const [edit, setEdit] = useState<{ initial: EditValue; value: EditValue } | null>(null);
+  const [errors, setErrors] = useState<DraftFieldErrors>({});
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  // Where focus goes after the next render: Edit after Save changes or Cancel, Visibility after Edit.
-  const focusTarget = useRef<"edit" | "visibility" | null>(null);
+  // Where a guarded link was going, while the Unsaved-changes dialog is open.
+  const [leaveTo, setLeaveTo] = useState<string | null>(null);
+  // Where focus goes after the next render.
+  const focusTarget = useRef<"edit" | "first" | "lastEdited" | null>(null);
   const [pending, startTransition] = useTransition();
 
-  // Focus moves once the panel has re-rendered and no action is pending.
+  const metadataEditable = fields.processingState === "ready" || fields.processingState === "failed";
+  const changed = edit ? changesOf(edit.initial, edit.value) : null;
+  const changes = changed ? Object.values(changed).filter(Boolean).length : 0;
+  const dirty = changes > 0;
+
+  // Focus moves once the panel has re-rendered and no action is pending. "first" is Title, or Visibility
+  // while the metadata is read-only; "lastEdited" falls back to it when that input is gone.
   useEffect(() => {
-    if (!focusTarget.current || pending) return;
-    if (focusTarget.current === "edit") editRef.current?.focus();
-    else visibilityRef.current?.querySelector<HTMLInputElement>("input:checked")?.focus();
+    const target = focusTarget.current;
+    if (!target || pending) return;
     focusTarget.current = null;
+    if (target === "edit") editRef.current?.focus();
+    else if (target === "lastEdited" && lastEdited.current?.isConnected) lastEdited.current.focus();
+    else if (metadataEditable) titleInputRef.current?.focus();
+    else visibilityRef.current?.querySelector<HTMLInputElement>("input:checked")?.focus();
   });
 
-  const current: AccessValue = { visibility: image.visibility, priceTier: image.priceTier, clients: image.clients };
+  // While there are changes, a click on a same-origin link opens the dialog instead of leaving (in the
+  // capture phase, before Next.js's Link handles it), and reload or close asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    function onClick(event: MouseEvent) {
+      const href = leavingHref(event);
+      if (!href) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLeaveTo(href);
+    }
+    function onBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
+  }, [dirty]);
+
   const unfinished = UNFINISHED.includes(image.processingState);
   const canPublish = image.status === "draft";
 
   function startEdit() {
-    setEdit({ initial: current, value: current });
+    const initial: EditValue = {
+      access: { visibility: image.visibility, priceTier: image.priceTier, clients: image.clients },
+      meta: metadataValuesOf(fields),
+      keywords: fields.keywords,
+    };
+    setEdit({ initial, value: initial });
+    setErrors({});
     setSaved(false);
     setError(null);
-    focusTarget.current = "visibility";
+    lastEdited.current = null;
+    focusTarget.current = "first";
   }
 
+  function update(change: Partial<EditValue>) {
+    setEdit((current) => current && { ...current, value: { ...current.value, ...change } });
+  }
+
+  function forget(keys: DraftFieldErrorKey[]) {
+    setErrors((current) => {
+      const next = { ...current };
+      for (const key of keys) delete next[key];
+      return next;
+    });
+  }
+
+  function setMeta(name: keyof MetadataValues, value: string) {
+    if (!edit) return;
+    update({ meta: { ...edit.value.meta, [name]: value } });
+    forget(errorKeysOf(name));
+  }
+
+  // A new keyword lives in the panel until Save changes, with a temporary id.
+  function addKeyword(keyword: string) {
+    if (!edit) return;
+    newKeywordCount.current += 1;
+    const row: DraftKeyword = { id: `new-${newKeywordCount.current}`, keyword, source: "staff", category: null };
+    update({ keywords: [...edit.value.keywords, row] });
+    forget(["keyword"]);
+  }
+
+  function removeKeyword(keywordId: string) {
+    if (!edit) return;
+    update({ keywords: edit.value.keywords.filter((k) => k.id !== keywordId) });
+  }
+
+  // Cancel drops the changes without asking.
   function cancelEdit() {
     setEdit(null);
+    setErrors({});
     setError(null);
     focusTarget.current = "edit";
   }
 
-  function save() {
+  // Everything in one call: the changed metadata fields, the keyword diff, and the access settings (only
+  // when one of them changed, so a retry never overwrites another tab's access) with the restricted list
+  // as a diff. `then` runs after a successful save (the dialog's "Save changes"). With no changes it
+  // leaves edit mode as Cancel does, without saving.
+  function save(then?: () => void) {
     if (!edit) return;
-    const initialIds = new Set(edit.initial.clients.map((client) => client.id));
-    const valueIds = new Set(edit.value.clients.map((client) => client.id));
+    const { initial, value } = edit;
+    const diff = changesOf(initial, value);
+    if (!Object.values(diff).some(Boolean)) {
+      cancelEdit();
+      return;
+    }
+    const accessChanged = diff.visibility || diff.priceTier || diff.clients;
+    const sent: ImageEditField[] = TEXT_NAMES.filter((name) => diff[name]).map((name) => ({ name, value: value.meta[name] }));
+    if (diff.position) sent.push({ name: "position", latitude: value.meta.latitude, longitude: value.meta.longitude });
+    const initialKeywordIds = new Set(initial.keywords.map((k) => k.id));
+    const valueKeywordIds = new Set(value.keywords.map((k) => k.id));
+    const initialClientIds = new Set(initial.access.clients.map((client) => client.id));
+    const valueClientIds = new Set(value.access.clients.map((client) => client.id));
     startTransition(async () => {
-      const result = await saveAccessAction({
-        imageId: image.id,
-        version: image.version,
-        visibility: edit.value.visibility,
-        priceTier: edit.value.priceTier,
-        // Hidden chips are not sent: outside Restricted the module deletes the list.
-        clients:
-          edit.value.visibility === "restricted"
+      let result: SaveImageEditsResult;
+      try {
+        result = await saveImageEditsAction({
+          imageId: image.id,
+          version: image.version,
+          access: accessChanged
             ? {
-                added: [...valueIds].filter((id) => !initialIds.has(id)),
-                removed: [...initialIds].filter((id) => !valueIds.has(id)),
+                visibility: value.access.visibility,
+                priceTier: value.access.priceTier,
+                // Hidden chips are not sent: outside Restricted the module deletes the list.
+                clients:
+                  value.access.visibility === "restricted"
+                    ? {
+                        added: [...valueClientIds].filter((id) => !initialClientIds.has(id)),
+                        removed: [...initialClientIds].filter((id) => !valueClientIds.has(id)),
+                      }
+                    : { added: [], removed: [] },
               }
-            : { added: [], removed: [] },
-      });
-      if (result.error) {
-        setError(result.error);
+            : undefined,
+          fields: sent,
+          keywords: {
+            added: value.keywords.filter((k) => !initialKeywordIds.has(k.id)).map((k) => k.keyword),
+            removed: initial.keywords.filter((k) => !valueKeywordIds.has(k.id)).map((k) => k.id),
+          },
+        });
+      } catch {
+        result = { ok: false, error: "errors.saveFailed" };
+      }
+      setLeaveTo(null);
+      if (!result.ok) {
+        setErrors(result.fieldErrors ?? {});
+        setError(result.error ?? null);
         // A stale version: load the current one, so trying again can succeed.
         if (result.error === "errors.saveFailed") router.refresh();
+        focusTarget.current = "lastEdited";
         return;
       }
       setEdit(null);
+      setErrors({});
       setError(null);
       setSaved(true);
-      focusTarget.current = "edit";
+      if (then) then();
+      else focusTarget.current = "edit";
     });
+  }
+
+  function go(href: string) {
+    const samePage = new URL(href, window.location.href).pathname === window.location.pathname;
+    router.push(href, { scroll: !samePage });
+  }
+
+  function saveAndLeave() {
+    const href = leaveTo;
+    if (href) save(() => go(href));
+  }
+
+  function discardAndLeave() {
+    const href = leaveTo;
+    setLeaveTo(null);
+    setEdit(null);
+    setErrors({});
+    setError(null);
+    if (href) go(href);
+  }
+
+  function keepEditing() {
+    setLeaveTo(null);
+    focusTarget.current = "lastEdited";
   }
 
   function publish() {
@@ -120,9 +296,14 @@ export function DetailsPanel({
     });
   }
 
-  const changes = edit ? changedFields(edit.initial, edit.value) : 0;
+  // The last input staff changed, for "Keep editing".
+  function rememberEdited(event: FormEvent<HTMLDivElement>) {
+    if (event.target instanceof HTMLElement) lastEdited.current = event.target;
+  }
+
   const visibilityLabel = t(`visibility.${image.visibility}`);
   const priceLabel = image.priceTier === "free" ? t("free") : paidPrice ? t("access.pricePerLicence", { price: paidPrice }) : t("paid");
+  const hasPosition = fields.latitude !== null && fields.longitude !== null;
 
   return (
     <section className="details-panel" aria-labelledby={titleId}>
@@ -155,18 +336,39 @@ export function DetailsPanel({
         </Alert>
       )}
 
-      <section className="panel-section">
-        <h3 className="section-title">{t("panel.whoCanSeeIt")}</h3>
-        {edit ? (
-          <AccessControls
-            value={edit.value}
-            onChange={(value) => setEdit({ ...edit, value })}
-            activeClients={activeClients}
-            paidPrice={paidPrice}
-            visibilityRef={visibilityRef}
-          />
-        ) : (
-          <>
+      {edit && changed ? (
+        <div className="panel-edit" onChange={rememberEdited}>
+          <section className="panel-section">
+            <h3 className="section-title">{t("panel.whoCanSeeIt")}</h3>
+            <AccessControls
+              value={edit.value.access}
+              changed={changed}
+              onChange={(access) => update({ access })}
+              activeClients={activeClients}
+              paidPrice={paidPrice}
+              visibilityRef={visibilityRef}
+            />
+          </section>
+          <section className="panel-section">
+            <h3 className="section-title">{t("panel.metadata")}</h3>
+            <MetadataFields
+              values={edit.value.meta}
+              initial={edit.initial.meta}
+              keywords={edit.value.keywords}
+              keywordsChanged={changed.keywords}
+              editable={metadataEditable}
+              errors={errors}
+              titleRef={titleInputRef}
+              onChange={setMeta}
+              onAddKeyword={addKeyword}
+              onRemoveKeyword={removeKeyword}
+            />
+          </section>
+        </div>
+      ) : (
+        <>
+          <section className="panel-section">
+            <h3 className="section-title">{t("panel.whoCanSeeIt")}</h3>
             <dl className="key-values">
               <dt>{t("access.visibility")}</dt>
               <dd>{visibilityLabel}</dd>
@@ -184,33 +386,70 @@ export function DetailsPanel({
                 {t("access.noClients")}
               </Alert>
             )}
-          </>
-        )}
-      </section>
+          </section>
 
-      <section className="panel-section">
-        <h3 className="section-title">{t("panel.metadata")}</h3>
-        <dl className="key-values">
-          <dt>{t("panel.description")}</dt>
-          <dd>{image.description ?? t("panel.none")}</dd>
-          <dt>{t("panel.altText")}</dt>
-          <dd>{image.altText ?? t("panel.none")}</dd>
-          <dt>{t("panel.keywords")}</dt>
-          <dd>{image.keywords.length > 0 ? image.keywords.join(", ") : t("panel.none")}</dd>
-        </dl>
-      </section>
+          <section className="panel-section">
+            <h3 className="section-title">{t("panel.metadata")}</h3>
+            <dl className="key-values">
+              <dt>{t("panel.description")}</dt>
+              <dd>{image.description ?? t("panel.none")}</dd>
+              <dt>{t("panel.altText")}</dt>
+              <dd>{image.altText ?? t("panel.none")}</dd>
+              <dt>{t("panel.keywords")}</dt>
+              <dd>{image.keywords.length > 0 ? image.keywords.join(", ") : t("panel.none")}</dd>
+              <dt>{t("panel.dateTaken")}</dt>
+              <dd>{fields.dateTaken ?? t("panel.none")}</dd>
+            </dl>
+          </section>
+
+          {(fields.placeName !== null || hasPosition) && (
+            <section className="panel-section">
+              <h3 className="section-title">{t("panel.place")}</h3>
+              <p className="draft-editor-note">{tUpload("placeHint")}</p>
+              <dl className="key-values">
+                {fields.placeName !== null && (
+                  <>
+                    <dt>{t("panel.placeName")}</dt>
+                    <dd>{fields.placeName}</dd>
+                  </>
+                )}
+                {hasPosition && (
+                  <>
+                    <dt>{t("panel.position")}</dt>
+                    <dd>{t("panel.positionValue", { latitude: String(fields.latitude), longitude: String(fields.longitude) })}</dd>
+                  </>
+                )}
+              </dl>
+            </section>
+          )}
+        </>
+      )}
+
+      <CameraData draft={fields} heading={t("panel.cameraDetails")} />
+
+      {latestRun && (
+        <section className="panel-section">
+          <h3 className="section-title">{t("panel.howMade")}</h3>
+          <dl className="key-values">
+            <dt>{t("panel.provider")}</dt>
+            <dd>{latestRun.provider}</dd>
+            <dt>{t("panel.promptVersion")}</dt>
+            <dd>{latestRun.promptVersion}</dd>
+          </dl>
+        </section>
+      )}
 
       <footer className="panel-footer">
         {edit ? (
           <>
-            <Button onClick={save} loading={pending}>
+            <Button onClick={() => save()} loading={pending}>
               {t("panel.save")}
             </Button>
             <Button variant="secondary" onClick={cancelEdit} disabled={pending}>
               {t("panel.cancel")}
             </Button>
-            <span className="save-status" data-state={changes > 0 ? "unsaved" : undefined}>
-              {changes > 0 ? t("panel.unsaved", { n: changes }) : t("panel.noChanges")}
+            <span className="save-status" data-state={dirty ? "unsaved" : undefined}>
+              {dirty ? t("panel.unsaved", { n: changes }) : t("panel.noChanges")}
             </span>
           </>
         ) : (
@@ -241,6 +480,14 @@ export function DetailsPanel({
         missingFields={image.missingFields}
         onConfirm={publish}
         onCancel={() => setDialogOpen(false)}
+      />
+      <UnsavedDialog
+        open={leaveTo !== null}
+        title={image.title}
+        saving={pending}
+        onSave={saveAndLeave}
+        onDiscard={discardAndLeave}
+        onKeepEditing={keepEditing}
       />
     </section>
   );

@@ -229,8 +229,9 @@ export function UploadDetails({
   );
 }
 
-// Camera data from the file (FR-17): read-only.
-function CameraData({ draft }: { draft: DraftFields }) {
+// Camera data from the file (FR-17): read-only. With a `heading`, the Library's "Camera details" section
+// (Story 3.4), left out when the file has no camera data.
+export function CameraData({ draft, heading }: { draft: DraftFields; heading?: string }) {
   const t = useTranslations("upload.edit");
   const camera = [draft.cameraMake, draft.cameraModel].filter(Boolean).join(" ");
   const rows = [
@@ -241,21 +242,29 @@ function CameraData({ draft }: { draft: DraftFields }) {
     { key: "focalLength", value: draft.focalLength !== null ? t("cameraValue.focalLength", { value: draft.focalLength }) : null },
     { key: "iso", value: draft.iso !== null ? String(draft.iso) : null },
   ].filter((row) => row.value);
+  if (heading && rows.length === 0) return null;
+  const list = (
+    <dl className="key-values">
+      {rows.map((row) => (
+        <Fragment key={row.key}>
+          <dt>{t(`cameraField.${row.key}`)}</dt>
+          <dd>{row.value}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+  if (heading) {
+    return (
+      <section className="panel-section">
+        <h3 className="section-title">{heading}</h3>
+        {list}
+      </section>
+    );
+  }
   return (
     <div className="camera-data">
       <h4 className="camera-data-title">{t("camera")}</h4>
-      {rows.length > 0 ? (
-        <dl className="key-values">
-          {rows.map((row) => (
-            <Fragment key={row.key}>
-              <dt>{t(`cameraField.${row.key}`)}</dt>
-              <dd>{row.value}</dd>
-            </Fragment>
-          ))}
-        </dl>
-      ) : (
-        <p className="draft-editor-note">{t("noCamera")}</p>
-      )}
+      {rows.length > 0 ? list : <p className="draft-editor-note">{t("noCamera")}</p>}
     </div>
   );
 }

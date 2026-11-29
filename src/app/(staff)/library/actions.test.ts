@@ -4,7 +4,7 @@ import type { Actor } from "@/modules/auth";
 import { SESSION_COOKIE } from "@/modules/auth/cookies";
 import { createLibraryImage, imageRow } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
-import { publishImageAction, saveAccessAction } from "./actions";
+import { publishImageAction, saveImageEditsAction, type SaveImageEditsInput } from "./actions";
 
 // The request the guard sees, as in upload/actions.test.ts.
 const request = vi.hoisted(() => ({ cookies: new Map<string, string>() }));
@@ -32,33 +32,66 @@ beforeAll(async () => {
   request.cookies.set(SESSION_COOKIE, session.token);
 });
 
-const noClients = { added: [], removed: [] };
+const access: SaveImageEditsInput["access"] = { visibility: "internal", priceTier: "free", clients: { added: [], removed: [] } };
+const noKeywords = { added: [], removed: [] };
 
-describe("saveAccessAction", () => {
-  it("saves and returns no error", async () => {
+describe("saveImageEditsAction", () => {
+  it("saves the fields and the access in one call and returns the new version", async () => {
+    const imageId = await createLibraryImage(ida, { status: "published", publishedAt: new Date() });
+    const result = await saveImageEditsAction({
+      imageId,
+      version: 1,
+      access: { ...access, visibility: "public", priceTier: "paid" },
+      fields: [{ name: "title", value: "Boats at dawn" }],
+      keywords: { added: ["dawn"], removed: [] },
+    });
+    expect(result).toEqual({ ok: true, version: 2 });
+    expect(await imageRow(imageId)).toMatchObject({ title: "Boats at dawn", titleSource: "staff", visibility: "public", priceTier: "paid", version: 2 });
+  });
+
+  it("saves metadata alone without access, leaving visibility and price as they are", async () => {
+    const imageId = await createLibraryImage(ida, { visibility: "public", priceTier: "paid" });
+    const result = await saveImageEditsAction({ imageId, version: 1, fields: [{ name: "title", value: "Title only" }], keywords: noKeywords });
+    expect(result).toEqual({ ok: true, version: 2 });
+    expect(await imageRow(imageId)).toMatchObject({ title: "Title only", visibility: "public", priceTier: "paid" });
+  });
+
+  it("returns every refused value at once, and saves nothing", async () => {
     const imageId = await createLibraryImage(ida);
-    expect(await saveAccessAction({ imageId, version: 1, visibility: "public", priceTier: "paid", clients: noClients })).toEqual({});
-    expect(await imageRow(imageId)).toMatchObject({ visibility: "public", priceTier: "paid", version: 2 });
+    const result = await saveImageEditsAction({
+      imageId,
+      version: 1,
+      access: { ...access, visibility: "public" },
+      fields: [
+        { name: "altText", value: "a".repeat(251) },
+        { name: "position", latitude: "91", longitude: "10" },
+      ],
+      keywords: noKeywords,
+    });
+    expect(result).toEqual({ ok: false, fieldErrors: { altText: "errors.altTextTooLong", latitude: "errors.latRange" } });
+    expect(await imageRow(imageId)).toMatchObject({ visibility: "internal", version: 1 });
   });
 
   it("maps a stale version to the failed-save message", async () => {
     const imageId = await createLibraryImage(ida);
-    await saveAccessAction({ imageId, version: 1, visibility: "public", priceTier: "free", clients: noClients });
-    expect(await saveAccessAction({ imageId, version: 1, visibility: "internal", priceTier: "paid", clients: noClients })).toEqual({
-      error: "errors.saveFailed",
-    });
+    await saveImageEditsAction({ imageId, version: 1, access: { ...access, visibility: "public" }, fields: [], keywords: noKeywords });
+    expect(
+      await saveImageEditsAction({ imageId, version: 1, access: { ...access, priceTier: "paid" }, fields: [], keywords: noKeywords }),
+    ).toEqual({ ok: false, error: "errors.saveFailed" });
     expect(await imageRow(imageId)).toMatchObject({ visibility: "public", priceTier: "free", version: 2 });
   });
 
   it.each([
     ["a non-UUID image id", { imageId: "nope" }],
-    ["an unknown visibility", { visibility: "secret" }],
+    ["an unknown visibility", { access: { ...access, visibility: "secret" } }],
     ["a version below 1", { version: 0 }],
-    ["a non-UUID client id", { clients: { added: ["nope"], removed: [] } }],
+    ["a non-UUID client id", { access: { ...access, clients: { added: ["nope"], removed: [] } } }],
+    ["an unknown field", { fields: [{ name: "status", value: "archived" }] }],
+    ["a non-UUID keyword id", { keywords: { added: [], removed: ["nope"] } }],
   ])("refuses %s with errors.validation", async (_name, change) => {
     const imageId = await createLibraryImage(ida);
-    const input = { imageId, version: 1, visibility: "internal", priceTier: "free", clients: noClients, ...change };
-    expect(await saveAccessAction(input as Parameters<typeof saveAccessAction>[0])).toEqual({ error: "errors.validation" });
+    const input = { imageId, version: 1, access, fields: [], keywords: noKeywords, ...change };
+    expect(await saveImageEditsAction(input as Parameters<typeof saveImageEditsAction>[0])).toEqual({ ok: false, error: "errors.validation" });
     expect((await imageRow(imageId)).version).toBe(1);
   });
 });
