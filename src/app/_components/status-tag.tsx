@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Tag } from "@digdir/designsystemet-react";
 
 // Status tag colours (UX-DR-14): Neutral (Draft, Queued, Archived), Info (Uploading), Accent (In progress),
-// Success (Ready, Published), Danger (Failed), Warning (Rejected). Always text-labelled. Clients: Active
+// Success (Ready, Published), Danger (Failed), Warning (Rejected, Needs alt text). Always text-labelled. Clients: Active
 // (Success) and Inactive (Neutral).
 const TAG_COLOR = {
   draft: "neutral",
@@ -14,6 +14,7 @@ const TAG_COLOR = {
   published: "success",
   failed: "danger",
   rejected: "warning",
+  needsAltText: "warning",
   active: "success",
   inactive: "neutral",
 } as const;

@@ -11,7 +11,6 @@ const S4_WARNING = "No clients are chosen, so this image behaves as internal onl
 async function uploadAndOpenLibrary(page: Page, filename: string, title: string) {
   await loginAs(page, fixtureUsers.ida);
   await page.goto("/upload");
-  await page.getByRole("button", { name: "New batch" }).click();
   await page.getByLabel("Choose files").setInputFiles({ name: filename, mimeType: "image/png", buffer: makePng({ title }) });
   const row = page.getByRole("list", { name: "Files in this batch" }).getByRole("listitem").filter({ hasText: filename });
   await expect(row.getByText("Failed", { exact: true })).toBeVisible();

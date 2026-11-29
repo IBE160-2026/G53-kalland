@@ -64,6 +64,7 @@ const STAFF_ONLY: Lists = {
     completeUpload: (_tx, actor) => images.completeUpload(actor, none(), emptyBody, 0),
     getDerivedFile: (_tx, actor) => images.getDerivedFile(actor, none(), "thumbnail"),
     listBatchUploads: (_tx, actor) => images.listBatchUploads(actor, none()),
+    listBatches: (_tx, actor) => images.listBatches(actor),
   },
   licences: {
     listLicences: (_tx, actor) => licences.listLicences(actor),

@@ -39,7 +39,6 @@ export async function publishPaidImage(browser: Browser, filename: string, title
   const page = await browser.newPage();
   await loginAs(page, fixtureUsers.ida);
   await page.goto("/upload");
-  await page.getByRole("button", { name: "New batch" }).click();
   await page.getByLabel("Choose files").setInputFiles({ name: filename, mimeType: "image/png", buffer: makePng({ title }) });
   const row = page.getByRole("list", { name: "Files in this batch" }).getByRole("listitem").filter({ hasText: filename });
   await expect(row.getByText(/^(Ready|Failed)$/)).toBeVisible();

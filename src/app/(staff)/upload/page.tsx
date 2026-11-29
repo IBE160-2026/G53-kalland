@@ -2,23 +2,70 @@ import { Heading } from "@digdir/designsystemet-react";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { PageMain } from "@/app/_components/shell/shell";
+import { getDb } from "@/db/client";
 import { requireStaff } from "@/modules/auth";
-import { listBatchUploads } from "@/modules/images";
+import { getLibraryImage, listBatches, listBatchUploads, type BatchListItem } from "@/modules/images";
+import { currentLicenceType, formatPrice } from "@/modules/licences";
+import { BatchSidebar, type BatchLink } from "./batch-sidebar";
+import { batchNameParts, batchWhen, countStates, whatIsLeft } from "./batch-progress";
 import { UploadWorkspace } from "./upload-workspace";
 
-// Upload (FR-8). `?batch=<id>` reopens one of the user's own batches with its stored rows; any other
-// value gives a fresh page.
+// Upload (FR-8, Story 3.1). `?batch=<id>` opens any staff user's batch with its stored rows; any other
+// value gives a fresh page ("New batch"). `?image=<id>` selects a stored file of that batch for the
+// Details panel. Only the batch owner adds files to it.
 export default async function UploadPage({ searchParams }: PageProps<"/upload">) {
   const actor = await requireStaff();
   const t = await getTranslations("upload");
-  const batchId = z.uuid().safeParse((await searchParams).batch);
+  const params = await searchParams;
+  const batchId = z.uuid().safeParse(params.batch);
+  const imageId = z.uuid().safeParse(params.image);
   const batch = batchId.success ? await listBatchUploads(actor, batchId.data) : null;
+  const batches = await listBatches(actor);
+  const stored = batch?.rows.find((row) => imageId.success && row.id === imageId.data && row.processingState !== "uploading");
+  const selected = stored ? await getLibraryImage(actor, stored.id) : null;
+  const licenceType = selected ? await currentLicenceType(getDb()) : null;
+  const paidPrice = licenceType ? formatPrice(licenceType.priceMinor, licenceType.currency) : null;
+
+  // A batch has no stored name until batch settings (Story 3.7): "Batch from 29 Nov, 10:31", prefixed with
+  // the owner's name for other staff's batches (decided 2026-11-29).
+  const nameOf = (item: { ownerId: string; ownerName: string; createdAt: Date }) => {
+    const parts = batchNameParts(item.createdAt);
+    return item.ownerId === actor.userId ? t("batchName", parts) : t("otherBatchName", { ...parts, owner: item.ownerName });
+  };
+  const now = new Date();
+  const linkOf = (item: BatchListItem): BatchLink => {
+    const when = batchWhen(item.createdAt, now);
+    const left = whatIsLeft(countStates(item.states));
+    return {
+      id: item.id,
+      name: nameOf(item),
+      sub: t("batches.sub", {
+        when: when.key === "date" ? when.date : t(`batches.when.${when.key}`),
+        left: left.key === "needYou" || left.key === "readyToPublish" ? t(`batches.left.${left.key}`, { n: left.n }) : t(`batches.left.${left.key}`),
+      }),
+      fileCount: item.fileCount,
+    };
+  };
+
+  const own = batch ? batch.ownerId === actor.userId : true;
+  const open = batch ? { id: batch.batchId, own, rows: batch.rows } : null;
+
   return (
-    <PageMain>
-      <Heading level={1} className="page-title">
-        {t("title")}
-      </Heading>
-      <UploadWorkspace key={batch?.batchId ?? "new"} batch={batch} />
-    </PageMain>
+    <>
+      <BatchSidebar batch={open} own={batches.own.map(linkOf)} other={batches.other.map(linkOf)} />
+      <PageMain>
+        <header className="batch-head">
+          <Heading level={1} className="page-title">
+            {batch ? nameOf(batch) : t("newBatch")}
+          </Heading>
+          {batch && (
+            <p className="muted">
+              {own ? t("startedBy", { owner: batch.ownerName }) : t("notOwner", { owner: batch.ownerName })}
+            </p>
+          )}
+        </header>
+        <UploadWorkspace key={batch?.batchId ?? "new"} batch={open} canAdd={own} selected={selected} paidPrice={paidPrice} />
+      </PageMain>
+    </>
   );
 }

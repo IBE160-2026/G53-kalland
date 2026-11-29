@@ -6,9 +6,15 @@ import { makePng } from "./png.ts";
 
 // Starts a batch and uploads one PNG, so the scan covers the bar and a file row.
 async function uploadOneFile(page: Page) {
-  await page.getByRole("button", { name: "New batch" }).click();
   await page.getByLabel("Choose files").setInputFiles({ name: "scan.png", mimeType: "image/png", buffer: makePng() });
   await expect(page.getByText("Ready", { exact: true })).toBeVisible();
+}
+
+// Uploads one PNG and selects its row, so the scan covers the Upload Details panel.
+async function selectUploadedFile(page: Page) {
+  await uploadOneFile(page);
+  await page.getByRole("list", { name: "Files in this batch" }).getByRole("link").first().click();
+  await expect(page.getByRole("button", { name: "Publish this image" })).toBeVisible();
 }
 
 // Uploads one PNG with a unique title, opens the Library and selects that tile, so the scan covers the
@@ -16,7 +22,6 @@ async function uploadOneFile(page: Page) {
 // tile can be found by it) and the other metadata is missing.
 async function openDetailsPanel(page: Page, filename = "fail-scan.png") {
   const title = `Scan ${crypto.randomUUID()}`;
-  await page.getByRole("button", { name: "New batch" }).click();
   await page.getByLabel("Choose files").setInputFiles({ name: filename, mimeType: "image/png", buffer: makePng({ title }) });
   await expect(page.getByText("Failed", { exact: true })).toBeVisible();
   await page.goto("/library");
@@ -84,8 +89,9 @@ const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; set
   { name: "Library with the Details panel", path: "/upload", h1: "Library", as: fixtureUsers.ida, setup: (page) => openDetailsPanel(page) },
   { name: "Library Details panel in edit mode", path: "/upload", h1: "Library", as: fixtureUsers.ida, setup: openEditMode },
   { name: "Library publish dialog", path: "/upload", h1: "Library", as: fixtureUsers.ida, setup: openPublishDialog },
-  { name: "Upload", path: "/upload", h1: "Upload", as: fixtureUsers.ida },
-  { name: "Upload with a file row", path: "/upload", h1: "Upload", as: fixtureUsers.ida, setup: uploadOneFile },
+  { name: "Upload", path: "/upload", h1: "New batch", as: fixtureUsers.ida },
+  { name: "Upload with a file row", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: uploadOneFile },
+  { name: "Upload with the Details panel", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: selectUploadedFile },
   { name: "Overview", path: "/overview", h1: "Overview", as: fixtureUsers.jonas },
   { name: "Find images", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas },
   { name: "Find images with the Details panel", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas, setup: openClientPanel },

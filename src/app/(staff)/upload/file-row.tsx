@@ -1,42 +1,59 @@
 "use client";
 
 import Image from "next/image";
+import NextLink from "next/link";
 import { useTranslations } from "next-intl";
 import { StatusTag } from "@/app/_components/status-tag";
+import type { BatchRow, RowKind } from "./batch-progress";
 
-export type FileRowState = "uploading" | "ready" | "failed" | "rejected";
+// Rows whose title (or "Untitled image") leads, with the file name on the meta line.
+const STORED: RowKind[] = ["ready", "needsAltText", "failed", "published", "archived"];
 
-export type FileRowData = {
-  key: string;
-  filename: string;
-  state: FileRowState;
-  title?: string | null;
-  thumbnailUrl?: string | null;
-  // A key in messages/en.json; rejection messages take the file name as {name}.
-  messageKey?: string;
-};
-
-// A file row (UX-DR-28, first cut): 52 px thumb, title or file name, sub-line, message line and status
-// tag. A stored file (Ready or Failed) shows its title, or "Untitled image", over the file name. Every
-// text is rendered as escaped React text: file names, embedded titles and AI output are untrusted.
-export function FileRow({ row }: { row: FileRowData }) {
+// A file row (UX-DR-28): 52 px thumb, title or file name, meta line, message line and a text status tag.
+// A stored file is a link that selects it (`?image=`); the selected row's link deselects it. Every text
+// is rendered as escaped React text: file names, embedded titles and AI output are untrusted.
+export function FileRow({ row, href, selected }: { row: BatchRow; href: string | null; selected: boolean }) {
   const t = useTranslations();
-  const stored = row.state === "ready" || row.state === "failed";
+  const stored = STORED.includes(row.kind);
   const primary = stored ? (row.title ?? t("upload.untitled")) : row.filename;
-  const sub = stored ? row.filename : row.state === "rejected" ? t("upload.notAdded") : null;
-  return (
-    <li className="file-row" data-state={row.state}>
+  let meta: string;
+  if (stored) meta = row.filename;
+  else if (row.kind === "rejected") meta = t("upload.notAdded");
+  else if (row.kind === "uploading") {
+    meta = row.percent === null ? t("upload.meta.notSentYet") : t("upload.meta.uploaded", { percent: row.percent });
+  } else meta = t(`upload.meta.${row.kind}`);
+  let message: string | null = null;
+  if (row.messageKey) message = t(row.messageKey, { name: row.filename });
+  else if (row.kind === "needsAltText") message = t("upload.meta.altTextMissing");
+
+  const content = (
+    <>
       <span className="file-row-thumb">
         {row.thumbnailUrl && <Image src={row.thumbnailUrl} alt="" width={52} height={52} unoptimized />}
       </span>
       <span className="file-row-text">
         <span className="file-row-title">{primary}</span>
-        {sub && <span className="file-row-meta">{sub}</span>}
-        {row.messageKey && <span className="file-row-message">{t(row.messageKey, { name: row.filename })}</span>}
+        {/* The file list is a live region: each % step is not announced, only state changes. */}
+        <span className="file-row-meta" aria-hidden={row.percent !== null || undefined}>
+          {meta}
+        </span>
+        {message && <span className="file-row-message">{message}</span>}
       </span>
-      <StatusTag className="file-row-tag" state={row.state}>
-        {t(`upload.tag.${row.state}`)}
+      <StatusTag className="file-row-tag" state={row.kind}>
+        {t(`upload.tag.${row.kind}`)}
       </StatusTag>
+    </>
+  );
+
+  return (
+    <li className="file-row" data-kind={row.kind} data-selected={selected || undefined}>
+      {href ? (
+        <NextLink className="file-row-body" href={href} scroll={false} aria-current={selected ? "true" : undefined}>
+          {content}
+        </NextLink>
+      ) : (
+        <div className="file-row-body">{content}</div>
+      )}
     </li>
   );
 }

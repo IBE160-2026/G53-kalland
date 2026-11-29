@@ -164,10 +164,10 @@ test.describe("sidebar drawer at 900 px and below", () => {
 
   test("leaving for a page without a sidebar closes it and unlocks scrolling", async ({ page }) => {
     await openDrawer(page);
-    // The scrim covers the tabs, so follow Upload with the keyboard.
-    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Upload" }).focus();
+    // The scrim covers the tabs, so follow Licences with the keyboard.
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Licences" }).focus();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/upload$/);
+    await expect(page).toHaveURL(/\/licences$/);
     await expect(page.getByRole("button", { name: FILTERS_TOGGLE })).toHaveCount(0);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe("hidden");
   });

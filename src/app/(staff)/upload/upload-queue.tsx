@@ -1,0 +1,216 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import type { UploadRow } from "@/modules/images";
+import { startUpload, type StartUploadResult } from "./actions";
+import { mergeRows, type BatchRow, type LocalRow } from "./batch-progress";
+
+// The server refuses larger files too; checking here first spares sending them.
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
+// The most rows one Server Action call creates; larger selections go in groups.
+const GROUP_SIZE = 500;
+
+type UploadResponse =
+  | { status: "ready" | "failed"; title: string | null; thumbnailUrl: string }
+  | { status: "rejected"; reason: string }
+  | { error?: string };
+
+// A file sent from this browser. `run` is the batch id, or for a new batch the fresh run that creates it;
+// `batchId` is set once the batch exists.
+export type QueueEntry = LocalRow & { run: string; batchId: string | null };
+
+type UploadQueue = {
+  entries: QueueEntry[];
+  // The run of the fresh Upload page ("New batch"); null until a file is added there.
+  freshRun: string | null;
+  addFiles: (batchId: string | null, files: File[]) => void;
+  // Called when the fresh page closes: files added on the next fresh page start another batch.
+  endFreshRun: () => void;
+};
+
+const Context = createContext<UploadQueue | null>(null);
+
+export function useUploadQueue(): UploadQueue {
+  const context = useContext(Context);
+  if (!context) throw new Error("useUploadQueue must be inside <UploadQueueProvider>.");
+  return context;
+}
+
+// Sends one file as the raw body of a PUT to the upload Route Handler, reporting the share sent, and
+// turns the answer into the row's new state. A request that never gets an answer is a lost connection.
+function sendFile(
+  imageId: string,
+  file: File,
+  onProgress: (percent: number) => void,
+  onSent: () => void,
+): Promise<Partial<LocalRow>> {
+  return new Promise((resolve) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", `/api/images/${imageId}/file`);
+    request.setRequestHeader("Content-Type", "application/octet-stream");
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) onProgress(Math.floor((event.loaded / event.total) * 100));
+    };
+    // Every byte is sent: the server now stores the file and generates its metadata before answering.
+    request.upload.onload = () => onSent();
+    request.onload = () => {
+      let body: UploadResponse | null = null;
+      try {
+        body = JSON.parse(request.responseText) as UploadResponse;
+      } catch {
+        body = null;
+      }
+      if (body && "status" in body && (body.status === "ready" || body.status === "failed")) {
+        const { title, thumbnailUrl } = body;
+        resolve({ phase: "done", result: { processingState: body.status, title, thumbnailUrl } });
+      } else if (body && "status" in body && body.status === "rejected") {
+        resolve({ phase: "rejected", messageKey: `upload.rejected.${body.reason}` });
+      } else {
+        resolve({ phase: "rejected", messageKey: (body && "error" in body && body.error) || "errors.unexpected" });
+      }
+    };
+    request.onerror = request.onabort = request.ontimeout = () =>
+      resolve({ phase: "rejected", messageKey: "upload.rejected.connectionLost" });
+    request.send(file);
+  });
+}
+
+// The upload queue (AD-11, Story 3.1). It lives in the staff layout, so leaving Upload does not stop it:
+// the rows are created on the server first (Server Action), then the files upload one at a time, each
+// with its % (browser-local). The page refreshes after each file, so server rows catch up. While a file
+// is waiting or sending, closing or reloading the tab asks first.
+export function UploadQueueProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const [entries, setEntries] = useState<QueueEntry[]>([]);
+  const [freshRun, setFreshRun] = useState<string | null>(null);
+  const freshRunRef = useRef<string | null>(null);
+  // The batch each run created, and its additions, which run one after another so two quick drops
+  // never create two batches.
+  const runBatch = useRef(new Map<string, string>());
+  const additions = useRef(new Map<string, Promise<void>>());
+  const queue = useRef<{ key: string; imageId: string; file: File }[]>([]);
+  const pumping = useRef(false);
+  // Row and run keys. Not crypto.randomUUID(): that needs a secure context.
+  const nextKey = useRef(0);
+
+  const update = useCallback((match: (entry: QueueEntry) => boolean, change: Partial<QueueEntry>) => {
+    setEntries((current) => current.map((entry) => (match(entry) ? { ...entry, ...change } : entry)));
+  }, []);
+
+  const pump = useCallback(async () => {
+    if (pumping.current) return;
+    pumping.current = true;
+    for (let next = queue.current.shift(); next; next = queue.current.shift()) {
+      const { key } = next;
+      update((entry) => entry.key === key, { phase: "sending" });
+      let shown = 0;
+      const change = await sendFile(next.imageId, next.file, (percent) => {
+        if (percent === shown) return;
+        shown = percent;
+        update((entry) => entry.key === key, { percent });
+      }, () => update((entry) => entry.key === key, { phase: "processing" }));
+      update((entry) => entry.key === key, change);
+      router.refresh();
+    }
+    pumping.current = false;
+  }, [router, update]);
+
+  const add = useCallback(
+    async (run: string, files: File[]) => {
+      const added = files.map((file) => ({ key: `file-${nextKey.current++}`, file, tooLarge: file.size > MAX_FILE_BYTES }));
+      const batchId = runBatch.current.get(run) ?? null;
+      setEntries((current) => [
+        ...current,
+        ...added.map(({ key, file, tooLarge }): QueueEntry => ({
+          key,
+          run,
+          batchId,
+          imageId: null,
+          filename: file.name,
+          phase: tooLarge ? "rejected" : "waiting",
+          percent: 0,
+          messageKey: tooLarge ? "upload.rejected.tooLarge" : undefined,
+        })),
+      ]);
+      const toSend = added.filter((entry) => !entry.tooLarge);
+      if (toSend.length === 0) return;
+
+      const result = await startUpload({ batchId: batchId ?? undefined, filenames: toSend.map((entry) => entry.file.name) }).catch(
+        (): StartUploadResult => ({ ok: false, error: "upload.rejected.connectionLost" }),
+      );
+      const keys = new Set(toSend.map((entry) => entry.key));
+      if (!result.ok) {
+        update((entry) => keys.has(entry.key), { phase: "rejected", messageKey: result.error });
+        return;
+      }
+      const ids = new Map(toSend.map((entry, i) => [entry.key, result.images[i].id]));
+      setEntries((current) =>
+        current.map((entry) =>
+          entry.run === run ? { ...entry, batchId: result.batchId, imageId: ids.get(entry.key) ?? entry.imageId } : entry,
+        ),
+      );
+      if (!batchId) {
+        runBatch.current.set(run, result.batchId);
+        // Still on the fresh page that started the batch: open the batch there.
+        if (freshRunRef.current === run) router.replace(`/upload?batch=${result.batchId}`, { scroll: false });
+      }
+      toSend.forEach((entry) => queue.current.push({ key: entry.key, imageId: ids.get(entry.key)!, file: entry.file }));
+      void pump();
+    },
+    [pump, router, update],
+  );
+
+  const addFiles = useCallback(
+    (batchId: string | null, files: File[]) => {
+      let run = batchId;
+      if (run) runBatch.current.set(run, run);
+      else {
+        run = freshRunRef.current ?? `new-${nextKey.current++}`;
+        freshRunRef.current = run;
+        setFreshRun(run);
+      }
+      for (let start = 0; start < files.length; start += GROUP_SIZE) {
+        const group = files.slice(start, start + GROUP_SIZE);
+        const runKey = run;
+        additions.current.set(runKey, (additions.current.get(runKey) ?? Promise.resolve()).then(() => add(runKey, group)));
+      }
+    },
+    [add],
+  );
+
+  const endFreshRun = useCallback(() => {
+    freshRunRef.current = null;
+    setFreshRun(null);
+  }, []);
+
+  // Closing or reloading the tab while files upload asks first (FR-15).
+  const uploading = entries.some((entry) => entry.phase === "waiting" || entry.phase === "sending");
+  useEffect(() => {
+    if (!uploading) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [uploading]);
+
+  const value = useMemo(() => ({ entries, freshRun, addFiles, endFreshRun }), [entries, freshRun, addFiles, endFreshRun]);
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+// The open batch as the page loaded it; null on the fresh page ("New batch").
+export type OpenBatch = { id: string; own: boolean; rows: UploadRow[] };
+
+// The rows of the open batch: its server rows merged with this browser's rows for it. The sidebar and the
+// file list both call this, so the to-do list and the legend count the same rows.
+export function useBatchRows(batch: OpenBatch | null): { rows: BatchRow[]; local: QueueEntry[] } {
+  const { entries, freshRun } = useUploadQueue();
+  const local = useMemo(
+    () => entries.filter((entry) => (batch ? entry.batchId === batch.id : freshRun !== null && entry.run === freshRun)),
+    [entries, freshRun, batch],
+  );
+  const rows = useMemo(() => mergeRows(batch?.rows ?? [], local, batch?.own ?? true), [batch, local]);
+  return { rows, local };
+}

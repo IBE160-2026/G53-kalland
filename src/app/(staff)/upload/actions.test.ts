@@ -3,9 +3,11 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
 import { images } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
+import type { Actor } from "@/modules/auth";
 import { SESSION_COOKIE } from "@/modules/auth/cookies";
+import { createLibraryImage, imageRow } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
-import { startUpload } from "./actions";
+import { publishUploadAction, startUpload } from "./actions";
 
 // The request the guard sees, as in images-routes.test.ts.
 const request = vi.hoisted(() => ({ cookies: new Map<string, string>() }));
@@ -23,11 +25,15 @@ vi.mock("next/navigation", () => ({
     throw new Error("forbidden");
   },
 }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 const db = getDb();
+let ida: Actor;
 
 beforeAll(async () => {
-  request.cookies.set(SESSION_COOKIE, (await loginAs(fixtureUsers.ida)).token);
+  const session = await loginAs(fixtureUsers.ida);
+  ida = session.actor;
+  request.cookies.set(SESSION_COOKIE, session.token);
 });
 
 function unique(prefix: string): string {
@@ -68,5 +74,32 @@ describe("startUpload", () => {
     const filenames = Array.from({ length: 501 }, (_, i) => `${prefix}-${i}.jpg`);
     expect(await startUpload({ filenames })).toEqual({ ok: false, error: "errors.validation" });
     expect(await db.select().from(images).where(like(images.filename, `${prefix}-%`))).toEqual([]);
+  });
+});
+
+describe("publishUploadAction", () => {
+  it("publishes a ready draft, and publishing it again changes nothing", async () => {
+    const imageId = await createLibraryImage(ida);
+    expect(await publishUploadAction({ imageId })).toEqual({});
+    const published = await imageRow(imageId);
+    expect(published.status).toBe("published");
+    expect(await publishUploadAction({ imageId })).toEqual({});
+    expect(await imageRow(imageId)).toMatchObject({ status: "published", publishedAt: published.publishedAt, version: published.version });
+  });
+
+  it("publishes a failed draft, whose metadata may be missing (FR-19a)", async () => {
+    const imageId = await createLibraryImage(ida, { processingState: "failed", altText: null, keywords: [] });
+    expect(await publishUploadAction({ imageId })).toEqual({});
+    expect((await imageRow(imageId)).status).toBe("published");
+  });
+
+  it.each(["queued", "generating"] as const)("refuses a draft that is still %s with the reason", async (processingState) => {
+    const imageId = await createLibraryImage(ida, { processingState });
+    expect(await publishUploadAction({ imageId })).toEqual({ error: "errors.publishNotReady" });
+    expect((await imageRow(imageId)).status).toBe("draft");
+  });
+
+  it("refuses a non-UUID id with errors.validation", async () => {
+    expect(await publishUploadAction({ imageId: "nope" })).toEqual({ error: "errors.validation" });
   });
 });

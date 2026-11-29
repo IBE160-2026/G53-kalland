@@ -1,136 +1,59 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useEffectEvent, useState, type ChangeEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Button, EXPERIMENTAL_FileUpload as FileUpload } from "@digdir/designsystemet-react";
-import type { UploadRow } from "@/modules/images";
-import { startUpload, type StartUploadResult } from "./actions";
-import { FileRow, type FileRowData } from "./file-row";
+import type { LibraryImage } from "@/modules/images";
+import { COUNT_ORDER, countRows, kindOf } from "./batch-progress";
+import { FileRow } from "./file-row";
+import { UploadDetails } from "./upload-details";
+import { useBatchRows, useUploadQueue, type OpenBatch } from "./upload-queue";
 
-// The server refuses larger files too; checking here first spares sending them.
-const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const ACCEPT = "image/jpeg,image/png";
-// The most rows one Server Action call creates; larger selections go in groups.
-const GROUP_SIZE = 500;
 
-type UploadResponse =
-  | { status: "ready" | "failed"; title: string | null; thumbnailUrl: string }
-  | { status: "rejected"; reason: string }
-  | { error?: string };
-
-// A stored row still `uploading` after a reload has lost its file: nothing will send it any more. A row
-// still `queued` or `generating` cannot follow a completed upload (generation runs inside it), so after a
-// reload it shows as Failed, as it will be once the app restarts (AD-12).
-function fromStored(row: UploadRow): FileRowData {
-  if (row.processingState === "uploading") {
-    return { key: row.id, filename: row.filename, state: "rejected", messageKey: "upload.rejected.connectionLost" };
-  }
-  const state = row.processingState === "ready" ? "ready" : "failed";
-  return { key: row.id, filename: row.filename, state, title: row.title, thumbnailUrl: row.thumbnailUrl };
-}
-
-// Sends one file as the raw body of a PUT to the upload Route Handler, and turns the answer into the
-// row's new state. A request that never gets an answer is a lost connection.
-async function sendFile(imageId: string, file: File): Promise<Partial<FileRowData>> {
-  let body: UploadResponse | null;
-  try {
-    const response = await fetch(`/api/images/${imageId}/file`, {
-      method: "PUT",
-      body: file,
-      headers: { "Content-Type": "application/octet-stream" },
-    });
-    body = await response.json().catch(() => null);
-  } catch {
-    return { state: "rejected", messageKey: "upload.rejected.connectionLost" };
-  }
-  if (body && "status" in body && (body.status === "ready" || body.status === "failed")) {
-    return { state: body.status, title: body.title, thumbnailUrl: body.thumbnailUrl };
-  }
-  if (body && "status" in body && body.status === "rejected") {
-    return { state: "rejected", messageKey: `upload.rejected.${body.reason}` };
-  }
-  return { state: "rejected", messageKey: (body && "error" in body && body.error) || "errors.unexpected" };
-}
-
-// Upload (UX-DR-26/27, first cut): "New batch" opens the drop zone. Each added file shows a row at once;
-// the rows are created on the server first (Server Action), then the files upload one at a time.
-export function UploadWorkspace({ batch }: { batch: { batchId: string; rows: UploadRow[] } | null }) {
+// The batch view on Upload (UX-DR-26 to UX-DR-33): drop zone or drop bar (the owner only), progress legend
+// and meter, the file rows, and the Details panel of the selected file. Rows are derived on every render
+// from the server rows and the upload queue, so a refresh after an upload or a publish shows at once.
+export function UploadWorkspace({
+  batch,
+  canAdd,
+  selected,
+  paidPrice,
+}: {
+  batch: OpenBatch | null;
+  canAdd: boolean;
+  selected: LibraryImage | null;
+  paidPrice: string | null;
+}) {
   const t = useTranslations("upload");
-  const [started, setStarted] = useState(batch !== null);
-  const [rows, setRows] = useState<FileRowData[]>(() => batch?.rows.map(fromStored) ?? []);
-  const [sending, setSending] = useState(0);
+  const { addFiles, endFreshRun } = useUploadQueue();
+  const { rows, local } = useBatchRows(batch);
   const [dragging, setDragging] = useState(false);
-  const batchId = useRef(batch?.batchId);
-  // Additions run one after another, so two quick drops never create two batches.
-  const additions = useRef<Promise<void>>(Promise.resolve());
-  const queue = useRef<{ key: string; imageId: string; file: File }[]>([]);
-  const pumping = useRef(false);
-  // Row keys for files added in this page. Not crypto.randomUUID(): that needs a secure context.
-  const nextKey = useRef(0);
+  const batchId = batch?.id ?? null;
 
-  function update(key: string, change: Partial<FileRowData>) {
-    setRows((current) => current.map((row) => (row.key === key ? { ...row, ...change } : row)));
-  }
+  // Files added on a later fresh page start another batch.
+  useEffect(() => {
+    if (batchId) return;
+    return endFreshRun;
+  }, [batchId, endFreshRun]);
 
-  async function pump() {
-    if (pumping.current) return;
-    pumping.current = true;
-    for (let next = queue.current.shift(); next; next = queue.current.shift()) {
-      update(next.key, await sendFile(next.imageId, next.file));
-      setSending((count) => count - 1);
-    }
-    pumping.current = false;
-  }
-
-  async function add(files: File[]) {
-    const entries = files.map((file) => ({ key: `added-${nextKey.current++}`, file, tooLarge: file.size > MAX_FILE_BYTES }));
-    setRows((current) => [
-      ...current,
-      ...entries.map(({ key, file, tooLarge }): FileRowData => ({
-        key,
-        filename: file.name,
-        state: tooLarge ? "rejected" : "uploading",
-        messageKey: tooLarge ? "upload.rejected.tooLarge" : undefined,
-      })),
-    ]);
-    const toSend = entries.filter((entry) => !entry.tooLarge);
-    if (toSend.length === 0) return;
-
-    const result = await startUpload({ batchId: batchId.current, filenames: toSend.map((entry) => entry.file.name) }).catch(
-      (): StartUploadResult => ({ ok: false, error: "upload.rejected.connectionLost" }),
-    );
-    if (!result.ok) {
-      for (const entry of toSend) update(entry.key, { state: "rejected", messageKey: result.error });
-      return;
-    }
-    if (batchId.current !== result.batchId) {
-      batchId.current = result.batchId;
-      window.history.replaceState(null, "", `/upload?batch=${result.batchId}`);
-    }
-    toSend.forEach((entry, i) => queue.current.push({ key: entry.key, imageId: result.images[i].id, file: entry.file }));
-    setSending((count) => count + toSend.length);
-    void pump();
-  }
-
-  function addFiles(list: FileList | null) {
+  function add(list: FileList | null) {
     const files = Array.from(list ?? []);
-    for (let start = 0; start < files.length; start += GROUP_SIZE) {
-      const group = files.slice(start, start + GROUP_SIZE);
-      additions.current = additions.current.then(() => add(group));
-    }
+    if (files.length > 0) addFiles(batchId, files);
   }
 
   function onChoose(event: ChangeEvent<HTMLInputElement>) {
-    addFiles(event.target.files);
+    add(event.target.files);
     // Lets the same file be chosen again.
     event.target.value = "";
   }
 
   // Once the batch has files, the whole page accepts dropped files (UX-DR-27).
   const hasRows = rows.length > 0;
-  const onPageDrop = useEffectEvent((files: FileList | null) => addFiles(files));
+  const acceptsPageDrops = canAdd && hasRows;
+  const onPageDrop = useEffectEvent((files: FileList | null) => add(files));
   useEffect(() => {
-    if (!hasRows) return;
+    if (!acceptsPageDrops) return;
     const isFileDrag = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
     const over = (event: DragEvent) => {
       if (!isFileDrag(event)) return;
@@ -154,54 +77,84 @@ export function UploadWorkspace({ batch }: { batch: { batchId: string; rows: Upl
       window.removeEventListener("dragleave", leave);
       window.removeEventListener("drop", drop);
     };
-  }, [hasRows]);
+  }, [acceptsPageDrops]);
 
-  if (!started) {
-    return (
-      <div className="empty-state">
-        <p>{t("start")}</p>
-        <Button onClick={() => setStarted(true)}>{t("newBatch")}</Button>
-      </div>
-    );
-  }
+  const counts = countRows(rows);
+  const legend = COUNT_ORDER.filter((key) => counts[key] > 0);
+  const sending = local.some((entry) => entry.phase === "waiting" || entry.phase === "sending");
+  // On the fresh page a stored row links to the batch its upload created.
+  const rowBatch = (key: string) => batchId ?? local.find((entry) => entry.key === key)?.batchId ?? null;
+  const selectedRow = selected ? rows.find((row) => row.imageId === selected.id) : undefined;
+  const selectedKind = selected ? (selectedRow?.kind ?? kindOf({ ...selected, hasAltText: !selected.missingFields.includes("altText") })) : null;
 
   return (
-    <div className="upload-workspace">
-      {hasRows ? (
-        <div className="drop-bar" data-dragging={dragging || undefined}>
-          <Button asChild variant="secondary" data-size="sm">
-            <label>
-              {t("addMore")}
-              <input type="file" className="visually-hidden" multiple accept={ACCEPT} onChange={onChoose} />
-            </label>
-          </Button>
-          <span className="muted">{t("dropAnywhere")}</span>
-        </div>
-      ) : (
-        // The native file input covers the whole zone (Designsystemet CSS), so a dropped file reaches
-        // `onChange`. No drop handler here: one would add every dropped file a second time.
-        <FileUpload className="drop-zone">
-          <p id="drop-zone-text">{t("dropZone")}</p>
-          <Button asChild variant="secondary">
-            <span>{t("chooseFiles")}</span>
-          </Button>
-          <input
-            type="file"
-            multiple
-            accept={ACCEPT}
-            aria-label={t("chooseFiles")}
-            aria-describedby="drop-zone-text"
-            onChange={onChoose}
-          />
-        </FileUpload>
+    <div className="upload" data-panel={selected ? "open" : undefined}>
+      <div className="upload-main">
+        {canAdd &&
+          (hasRows ? (
+            <div className="drop-bar" data-dragging={dragging || undefined}>
+              <Button asChild variant="secondary" data-size="sm">
+                <label>
+                  {t("addMore")}
+                  <input type="file" className="visually-hidden" multiple accept={ACCEPT} onChange={onChoose} />
+                </label>
+              </Button>
+              <span className="muted">{t("dropAnywhere")}</span>
+            </div>
+          ) : (
+            // The native file input covers the whole zone (Designsystemet CSS), so a dropped file reaches
+            // `onChange`. No drop handler here: one would add every dropped file a second time.
+            <FileUpload className="drop-zone">
+              <p id="drop-zone-text">{t("dropZone")}</p>
+              <Button asChild variant="secondary">
+                <span>{t("chooseFiles")}</span>
+              </Button>
+              <input
+                type="file"
+                multiple
+                accept={ACCEPT}
+                aria-label={t("chooseFiles")}
+                aria-describedby="drop-zone-text"
+                onChange={onChoose}
+              />
+            </FileUpload>
+          ))}
+        {sending && <p className="upload-keep-open">{t("keepOpen")}</p>}
+
+        {hasRows && (
+          <div className="batch-progress">
+            <ul className="batch-legend" aria-label={t("progress")}>
+              {legend.map((key) => (
+                <li key={key} data-count={key}>
+                  <span className="batch-dot" aria-hidden="true" />
+                  <b>{counts[key]}</b> {t(`count.${key}`, { n: counts[key] })}
+                </li>
+              ))}
+            </ul>
+            {/* Decorative: the legend carries the meaning (UX-DR-31). */}
+            <div className="batch-meter" aria-hidden="true">
+              {legend.map((key) => (
+                <i key={key} data-count={key} style={{ width: `${(counts[key] / counts.total) * 100}%` }} />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Always present, so screen readers announce rows as they are added and change state. */}
+        <ul className="file-list" aria-label={t("files")} aria-live="polite" hidden={!hasRows}>
+          {rows.map((row) => {
+            const base = rowBatch(row.key);
+            const isSelected = !!selected && row.imageId === selected.id;
+            let href: string | null = null;
+            if (row.imageId && base) href = isSelected ? `/upload?batch=${base}` : `/upload?batch=${base}&image=${row.imageId}`;
+            return <FileRow key={row.key} row={row} href={href} selected={isSelected} />;
+          })}
+        </ul>
+      </div>
+
+      {selected && selectedKind && (
+        <UploadDetails key={selected.id} image={selected} kind={selectedKind} paidPrice={paidPrice} />
       )}
-      {sending > 0 && <p className="upload-keep-open">{t("keepOpen")}</p>}
-      {/* Always present, so screen readers announce rows as they are added and change state. */}
-      <ul className="file-list" aria-label={t("files")} aria-live="polite" hidden={!hasRows}>
-        {rows.map((row) => (
-          <FileRow key={row.key} row={row} />
-        ))}
-      </ul>
     </div>
   );
 }
