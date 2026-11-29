@@ -15,6 +15,7 @@ export function assertContact(actor: Actor): asserts actor is Extract<Actor, { r
 
 export const LOGIN_PATH = "/login";
 
-export function landingPathFor(actor: Actor): string {
-  return actor.role === "staff" ? "/library" : "/overview";
+// Reads only the role: it picks a path and asserts nothing, so it takes no whole Actor (Story 2.4).
+export function landingPathFor({ role }: Pick<Actor, "role">): string {
+  return role === "staff" ? "/library" : "/overview";
 }

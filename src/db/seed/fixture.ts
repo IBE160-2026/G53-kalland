@@ -4,10 +4,32 @@
 export const DEMO_PASSWORD = "crm-dam-demo-2026";
 
 // Each client has a valid (made-up) org number, a billing email and Ida as account manager (Story 2.1).
+// The staff notes are distinctive on purpose: the role tests look for them in contact responses (Story 2.4).
 export const fixtureClients = {
-  fjordkaffe: { name: "Fjordkaffe AS", status: "active", orgNumber: "921456786", billingEmail: "faktura@fjordkaffe.example", accountManager: "ida" },
-  nordlys: { name: "Nordlys Sykkel AS", status: "active", orgNumber: "923609016", billingEmail: "faktura@nordlys.example", accountManager: "ida" },
-  gammelKunde: { name: "Gammel Kunde AS", status: "inactive", orgNumber: "889640782", billingEmail: "faktura@gammelkunde.example", accountManager: "ida" },
+  fjordkaffe: {
+    name: "Fjordkaffe AS",
+    status: "active",
+    orgNumber: "921456786",
+    billingEmail: "faktura@fjordkaffe.example",
+    accountManager: "ida",
+    staffNotes: "Staff only: Fjordkaffe asks for a discount at every renewal.",
+  },
+  nordlys: {
+    name: "Nordlys Sykkel AS",
+    status: "active",
+    orgNumber: "923609016",
+    billingEmail: "faktura@nordlys.example",
+    accountManager: "ida",
+    staffNotes: "Staff only: Nordlys pays invoices late, remind them in week two.",
+  },
+  gammelKunde: {
+    name: "Gammel Kunde AS",
+    status: "inactive",
+    orgNumber: "889640782",
+    billingEmail: "faktura@gammelkunde.example",
+    accountManager: "ida",
+    staffNotes: "Staff only: Gammel Kunde ended the contract after the 2025 dispute.",
+  },
 } as const;
 
 export type FixtureClientKey = keyof typeof fixtureClients;

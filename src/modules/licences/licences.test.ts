@@ -326,3 +326,26 @@ describe("getClientLicence", () => {
     await expect(getClientLicence(ida, result.licenceId)).rejects.toThrow(Forbidden);
   });
 });
+
+// Story 2.4: a contact's client and user come only from the Actor (AD-5).
+describe("another client's ids in a contact's input", () => {
+  it("are ignored by checkOut: the licence is the Actor's client's and contact's", async () => {
+    const contact = await newContact();
+    const emil = (await loginAs(fixtureUsers.emil)).actor;
+    const imageId = await newImage();
+    const title = await titleOf(imageId);
+    const input = { ...line(imageId, title), clientId: emil.clientId, contactId: emil.userId } as Parameters<typeof checkOut>[1];
+    expect(await checkOut(contact, input)).toEqual({ ok: true, licenceId: expect.any(String) });
+    expect(await licenceRows(emil.clientId!, imageId)).toHaveLength(0);
+    expect(await licenceRows(contact.clientId, imageId)).toMatchObject([{ clientId: contact.clientId, contactId: contact.userId }]);
+  });
+
+  it("reach nothing through getClientLicence: Jonas gets null for Emil's licence", async () => {
+    const jonas = (await loginAs(fixtureUsers.jonas)).actor;
+    const emil = (await loginAs(fixtureUsers.emil)).actor;
+    const imageId = await newImage();
+    const result = (await checkOut(emil, line(imageId, await titleOf(imageId)))) as { licenceId: string };
+    expect(await getClientLicence(emil, result.licenceId)).toMatchObject({ id: result.licenceId });
+    expect(await getClientLicence(jonas, result.licenceId)).toBeNull();
+  });
+});
