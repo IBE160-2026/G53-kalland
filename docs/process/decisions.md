@@ -724,3 +724,92 @@ Template:
 - **Rationale:** The token only ever leaves the server in the action response, so no cookie or redirect carries it. Path tokens match the mockup and keep the page a plain server-rendered form. The row lock and conditional update are tested under parallel calls.
 - **Consequences:** Story 2.6 reuses `issueSetupLink` for staff users. Used, cancelled and expired rows are kept. A check that Next's request log hides `/setup/` paths is deferred (deferred-work.md).
 - **Trace:** Story 2.3, PR #70, `_bmad-output/implementation-artifacts/spec-2-3-contacts-set-their-password-from-a-setup-link.md`, session log `sessions/2026-11-25-story-2-3-contacts-set-password-from-setup-link.md`
+
+## D-073: Role-separation guard tests discover routes and exports from the source
+- **Date:** 2026-11-29
+- **Status:** Accepted
+- **Context:** Story 2.4 must prove that no contact reaches a staff route, action or module function, and keep catching new ones in later epics (AD-5, AD-7, S6). Story 2.1 left `accounts.createClient` exported with no Actor (deferred-work.md).
+- **Alternatives:** A hand-kept list of staff URLs and functions (silently misses new ones); moving the seed-only functions out of the modules' public API (seed and test factories would reach into module internals); requiring client pages to hold none of the staff data names (cannot pass: the root layout sends the whole messages file, where they are keys); sending client pages only their own messages (a layout change outside the story).
+- **Decision:**
+  - The e2e test reads `src/app` and calls every staff page and staff Route Handler method as a contact (403, no data), with an Ida control. It checks every client page for staff data.
+  - A Vitest test classifies every module export as staff-only, contact-only or exempt with a reason, and calls the role-checked ones with the wrong role.
+  - Static tests require every Server Action and Route Handler method to start with its route group's guard.
+  - `createClient`, `createUser`, `setPassword` and `ensureStandardLicenceType` stay exported as seed/test-only and exempt. A test fails if `src/app` imports them or any module's internal files (except `shared`).
+  - Client pages may hold a staff data name only as often as the public Login page does (the user's choice in review).
+- **Rationale:** Discovery from source makes a new unguarded route, action or export fail by name without anyone remembering to list it. The exemptions are checked, not trusted.
+- **Consequences:**
+  - New module exports must be classified, and new dynamic segments and client pages need a test value.
+  - The e2e image copies `src/app`.
+  - The seed clients carry staff notes.
+  - The open item to send client pages only their own messages is in `issues.md`.
+- **Trace:** Story 2.4, PR #73, `_bmad-output/implementation-artifacts/spec-2-4-contacts-can-never-reach-staff-routes-or-data.md`, session log `sessions/2026-11-29-2-4-contacts-never-reach-staff-routes.md`
+
+## D-074: Upload batch workspace: derived batch names, any staff opens any batch, the upload queue in the staff layout
+- **Date:** 2026-11-29
+- **Status:** Accepted
+- **Context:** Story 3.1 turns Upload into a batch workspace. Batches have no stored name until batch settings (Story 3.7, planned). The AC lets any staff user open any batch, while Story 1.4 only let the owner open their own. Uploads must keep going while staff visit other pages, and leaving the app while files upload must ask first.
+- **Alternatives:**
+  - Batch name:
+    - A: derive it from the start time;
+    - B: add a nullable `name` column now (a migration);
+    - C: use the first file's name.
+  - Adding files to another staff user's batch: allow it, or keep the owner rule.
+  - Logging out during an upload, which the review found does not ask (a Server Action, so no `beforeunload`):
+    - revert and replan with a browser confirm or a Designsystemet dialog;
+    - or defer it.
+- **Decision:**
+  - Batches are named "Batch from 29 Nov, 10:31" in Oslo time, with the owner's name in front for other staff's batches. Nothing is stored (option A, the user's choice); Story 3.7 keeps this as the fallback.
+  - Any staff user opens any batch, but only the owner adds files: other staff get no drop bar, and `createUploadRows`/`completeUpload` still refuse them.
+  - The upload queue (`UploadQueueProvider`) lives in the staff layout and uploads with XHR to show a percentage per file. Closing or reloading the tab mid-upload asks first.
+  - The to-do list, the progress legend and the batch list count with one pure function.
+  - The logout prompt is deferred (the user's choice).
+- **Rationale:**
+  - A derived name needs no migration and changes nothing for 3.7.
+  - Keeping the owner rule is the smallest change that meets the AC.
+  - A layout-level provider is the only place where client state survives moving between staff pages.
+  - The logout gap is narrow, and fixing it means replanning the shared shell, so it was deferred rather than reverting a passing implementation.
+- **Consequences:**
+  - `images.listBatches` is a new staff-only export.
+  - `router.refresh()` runs after each uploaded file, on whichever staff page is open.
+  - In `deferred-work.md`: the logout prompt, an upload timeout, an own upload running in a second tab, and an e2e test of the disabled Publish button.
+- **Trace:** Story 3.1, PR #74, `_bmad-output/implementation-artifacts/spec-3-1-staff-follow-a-batch-on-the-upload-page.md`, session log `sessions/2026-11-29-3-1-follow-a-batch-on-upload-page.md`
+
+## D-075: Story 3.2 scope and wording: failed drafts, failure reasons, duplicate selection
+- **Date:** 2026-11-29
+- **Status:** Accepted
+- **Context:** Story 3.2's AC says a failed image's fields "can be filled in by hand", but field editing is Story 3.3. The AC also asks for "one plain reason per error category", without wording. The planning docs left both open. A rejected duplicate row exists only in the uploader's browser, so it cannot be selected through `?image=`.
+- **Alternatives:** Hand-filling: (a) leave it to 3.3 and only prove that a failed draft can be published, or (b) build a minimal editor in 3.2. Duplicate selection: a URL key for the local row, or client-only state beside the URL selection.
+- **Decision:** (a), chosen by the user; the 3.3 spec gets a failed-draft case. The seven reasons as proposed and accepted by the user: `auth` "the AI service did not accept the API key", `rate_limit` "the AI service is busy right now", `timeout` "the AI service took too long to answer", `unavailable` "the AI service could not be reached", `refused` "the AI service declined to describe this image", `invalid_output` "the AI service gave an answer that could not be used", `interrupted` "the app restarted before it finished". A duplicate row is selected with a browser-local `?duplicate=<row key>`.
+- **Rationale:** A separate editor would duplicate 3.3's autosave and validation, roughly doubling a ~1.5 h story. A URL key keeps one selection model (the row link toggles it), and the key has no meaning after a reload, just like the rejected row itself (AD-11).
+- **Consequences:** Story 3.3 must cover filling in a failed draft. The reasons are tested word for word in `uploads.test.ts`. Row keys carry a per-mount prefix, so a stale `?duplicate=` never matches a newer row.
+- **Trace:** PR #75, [spec 3.2](https://github.com/IBE160-2026/G53-kalland/blob/main/_bmad-output/implementation-artifacts/spec-3-2-problem-files-are-explained-identical-files-and-ai-failures.md), [session log](sessions/2026-11-29-3-2-problem-files-explained.md)
+
+## D-076: Place name as one `images.place_name` column, added in Story 3.3; a `slow` mock hook for tests
+- **Date:** 2026-11-29
+- **Status:** Accepted
+- **Context:** Story 3.3's AC makes place name editable on Upload, but `images` had no place-name column. The architecture plans separate place, municipality, county and country columns for bonus Story 3.10 (GeoNames), which may be cut. Separately, the read-only state of a queued or generating draft could not be tested end to end, because the mock AI finishes at once and e2e tests have no database access.
+- **Alternatives:** (1) Add one nullable `place_name` text column now. (2) Leave place name out of 3.3 until 3.10. For the test: a component test setup (none exists), or a mock hook.
+- **Decision:** (1): migration `0010_place-name` adds a nullable `images.place_name`, edited by staff via `updateDraftField`; Story 3.10 later fills the same column and adds the other columns. `ClientImage` is unchanged, so clients never get it. The mock provider waits 4.5 s longer (`SLOW_EXTRA_MS`) when the file name contains `slow`, like the existing `fail` hook.
+- **Rationale:** The user chose (1) so 3.3 meets its AC in full whether or not 3.10 is built. The hook is the smallest way to make the "Not ready" matrix row testable.
+- **Consequences:** 3.10 must write `place_name` rather than add a competing column. A file named `*slow*` is slower with the mock in development too (documented in the README). Coordinates and place name stay staff-only.
+- **Trace:** Story 3.3, spec `spec-3-3-staff-review-drafts-with-autosave.md`, commit `3d988d3`, PR #76, session log `sessions/2026-11-29-3-3-review-drafts-with-autosave.md`
+
+## D-077: Library Save changes is one `saveImageEdits` call; access is sent only when it changed
+- **Date:** 2026-11-29
+- **Status:** Accepted
+- **Context:** Story 3.4 adds the FR-17 metadata fields to the Library's Edit mode next to visibility, clients and price, which `saveAccess` already saved with the loaded `version`. Two saves with one version would conflict with each other, and the story asks for all changed fields in one call (AD-10).
+- **Alternatives:** (1) Keep `saveAccess` and add a separate metadata save. (2) One `images.saveImageEdits` call that saves metadata and access in one transaction, always sending the access settings. (3) As (2), but sending access only when visibility, price or clients changed.
+- **Decision:** (3). `saveImageEdits` runs one conditional UPDATE on `version` (metadata also requires processing ready or failed), then the shared internal `applyAccess`, keyword removals and adds. `saveAccess` stays as a thin wrapper for the seed. `saveAccessAction` is replaced by `saveImageEditsAction`. Save changes with nothing changed leaves edit mode without a write.
+- **Rationale:** One call and one version per Save changes. Review found that (2) let a retry after a stale save write back another tab's visibility and price; sending access only when changed stops that, and skipping empty saves avoids needless version conflicts in other tabs, including Upload autosave.
+- **Consequences:** Story 3.13 (edit locks) adds its lock check to `saveImageEdits` and `updateDraftField`. Browser back/forward is not guarded by the Unsaved-changes dialog (review, rejected as low).
+- **Trace:** Story 3.4, spec `spec-3-4-staff-edit-any-image-in-the-library.md`, commits `73043bb`, `95ce1c4`, PR #77, session log `sessions/2026-11-29-3-4-edit-any-image-in-library.md`
+
+## D-078: Claude adapter on the Anthropic SDK with max_tokens 16,000; prompt stays v3 after the hand run
+- **Date:** 2026-11-29
+- **Status:** Accepted
+- **Context:** Story 3.5 adds the Claude provider behind the AD-21 port. The spec fixed the model, effort, timeout and retries (D-021, AD-21) but left the SDK version and `max_tokens` open, and the story asked for a hand run of prompt v3 on the pilot images (PRD Open Question 3).
+- **Alternatives:** `max_tokens` 4,000 as in the pilot, or 16,000; a runner script or the app itself for the hand run; changing the prompt to v4 after the run, or keeping v3.
+- **Decision:** `@anthropic-ai/sdk` pinned at 1.14.0, a new client per call with the key passed explicitly, 30 s timeout, `maxRetries: 0`, structured output with the app's schema, `max_tokens` 16,000. The hand run goes through the app (user's choice). The prompt stays v3.
+- **Rationale:** Review showed that 4,000 tokens can be used up by thinking at `high`/`xhigh`/`max`; 16,000 leaves room while the 30 s timeout still bounds each call. The hand run (18 of 20 images) gave valid answers for all 18, kept the people rule on 07–09 and named no place from coordinates; the keyword and alt-text overruns are left to Story 3.8's output checks, which apply to every provider.
+- **Consequences:** `AI_EFFORT` above `medium` works without cut-off answers but costs more per image. A prompt change later bumps `PROMPT_VERSION` to v4. Images 11 and 12 are run after the location-check fix (#78).
+- **Trace:** PR #79, story 3.5 spec, session log [2026-11-29-3-5-claude-prompt-v3](sessions/2026-11-29-3-5-claude-prompt-v3.md)
