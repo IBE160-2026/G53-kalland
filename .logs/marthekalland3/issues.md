@@ -98,5 +98,8 @@
 - [ ] 2026-11-29 [3-1-follow-a-batch-on-upload-page](965-2026-11-29-18-28-28-3-1-follow-a-batch-on-upload-page.md) — no browser test of the disabled Publish button with its "still being processed" reason (deferred-work.md)
 - [ ] 2026-11-29 [3-2-problem-files-explained](964-2026-11-29-19-01-59-3-2-problem-files-explained.md) — check story 3.2 by hand with `docker compose up`: upload the same file twice (link, card, Remove) and a `fail-*.png` (reason, publish)
 - [ ] 2026-11-29 [3-2-problem-files-explained](964-2026-11-29-19-01-59-3-2-problem-files-explained.md) — no test of a failed twin lookup (`existing: null` path) (deferred-work.md)
-- [ ] 2026-11-29 [3-2-problem-files-explained](964-2026-11-29-19-01-59-3-2-problem-files-explained.md) — Story 3.3 spec must include filling in a failed draft's fields by hand (3.2 AC 3)
+- [x] 2026-11-29 [3-2-problem-files-explained](964-2026-11-29-19-01-59-3-2-problem-files-explained.md) — Story 3.3 spec must include filling in a failed draft's fields by hand (3.2 AC 3) (løst 2026-11-29)
 - [ ] 2026-11-29 [3-2-problem-files-explained](964-2026-11-29-19-01-59-3-2-problem-files-explained.md) — accessibility pass (7.1/7.4): focus after "Remove from this list"; repeated "Open the existing image" link text
+- [ ] 2026-11-29 [3-3-review-drafts-with-autosave](963-2026-11-29-19-46-57-3-3-review-drafts-with-autosave.md) — check story 3.3 by hand with `docker compose up`: edit a ready and a `fail-*.png` draft, refused values, keywords, Next image, ≤ 1240 px accordion
+- [ ] 2026-11-29 [3-3-review-drafts-with-autosave](963-2026-11-29-19-46-57-3-3-review-drafts-with-autosave.md) — send client pages only their own message namespaces, then restore the bare latitude/longitude check in client-access.spec.ts (deferred-work.md)
+- [ ] 2026-11-29 [3-3-review-drafts-with-autosave](963-2026-11-29-19-46-57-3-3-review-drafts-with-autosave.md) — a save failing as the panel closes is not shown; no leave-page warning for pending saves
