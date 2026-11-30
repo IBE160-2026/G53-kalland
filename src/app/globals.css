@@ -917,7 +917,8 @@ a.file-row-body:hover {
   display: grid;
   gap: 2px;
 }
-/* View mode: the more-actions menu right of the title and file name (Story 4.2). */
+/* The open-page link (Story 4.3) and, in view mode, the more-actions menu (Story 4.2), right of the
+   title and file name. */
 .panel-header[data-actions] {
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 8px;
@@ -929,6 +930,8 @@ a.file-row-body:hover {
   grid-column: 2;
   grid-row: 1 / span 2;
   align-self: start;
+  display: flex;
+  gap: 4px;
 }
 .panel-title {
   margin: 0;
@@ -951,6 +954,31 @@ a.file-row-body:hover {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+/* The staff image page (Story 4.3): the Details panel at page width with the larger preview. */
+.image-page {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  max-width: 960px;
+}
+.details-panel[data-variant="page"] {
+  position: static;
+  justify-self: stretch;
+}
+.details-panel[data-variant="page"] .panel-title {
+  font-size: 1.5rem;
+}
+.details-panel[data-variant="page"] .panel-loupe {
+  height: auto;
+  min-height: 236px;
+}
+.details-panel[data-variant="page"] .panel-loupe img {
+  width: auto;
+  max-width: 100%;
+  margin-inline: auto;
+  height: auto;
+  max-height: min(800px, 75vh);
 }
 .panel-status {
   display: flex;

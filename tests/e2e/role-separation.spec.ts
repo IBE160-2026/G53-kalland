@@ -7,7 +7,7 @@ import { clientPages, fill, segmentNames, staffPages, staffRouteHandlers } from 
 // staff Route Handlers and client pages are discovered from src/app (route-tree.ts), never listed by hand.
 // Runs in the "app" project: it publishes and licenses images of its own.
 
-const KNOWN_STAFF_PAGES = ["/library", "/upload", "/licences", "/clients"];
+const KNOWN_STAFF_PAGES = ["/library", "/library/[imageId]", "/upload", "/licences", "/clients"];
 
 // What a contact must never see: other clients, their contact, staff, and every client's staff notes.
 const LEAKS = [
@@ -24,8 +24,9 @@ const DATA_NAMES = ["staffNotes", "accountManager", "clientNames", "visibility"]
 
 const origin = () => process.env.APP_ORIGIN ?? "http://localhost:3000";
 
-// Test values for dynamic segments: real ids of another client (Nordlys Sykkel AS) and its contact (Emil
-// Strand), so a leak would show real data. A new segment fails the tests by name until it is added here.
+// Test values for dynamic segments: real ids of another client (Nordlys Sykkel AS), its contact (Emil
+// Strand) and the image Emil licenses, so a leak would show real data. A new segment fails the tests by
+// name until it is added here.
 const segments: Record<string, string> = {};
 
 // One URL for each client page, by pattern; a new client page fails the HTML test by name until added.
@@ -78,6 +79,7 @@ test.beforeAll(async ({ browser }) => {
   const jonasImage = await publishPaidImage(browser, "fail-role-jonas.png", `Role Jonas ${crypto.randomUUID()}`);
   emilImageTitle = `Role Emil ${crypto.randomUUID()}`;
   const emilImage = await publishPaidImage(browser, "fail-role-emil.png", emilImageTitle);
+  segments.imageId = emilImage;
 
   const emil = await browser.newPage();
   await loginAs(emil, fixtureUsers.emil);
@@ -114,6 +116,7 @@ test("every staff page answers a contact 403 with no staff data (S6)", async () 
     expect(response.status(), `${page.file} as Jonas`).toBe(403);
     const html = await response.text();
     expect(html, url).toContain("No access");
+    expect(html, url).not.toContain(emilImageTitle);
     expectNoLeak(html, url);
   }
 });
@@ -149,6 +152,8 @@ test("the same staff pages give Ida 200 and the data a contact must not see", as
   for (const shown of [fixtureClients.nordlys.name, fixtureClients.nordlys.staffNotes, fixtureUsers.emil.email, fixtureUsers.ida.name]) {
     expect(client).toContain(shown);
   }
+  const image = await (await send(ida.request, "GET", fill("/library/[imageId]", segments))).text();
+  expect(image).toContain(emilImageTitle);
   await ida.close();
 });
 

@@ -48,7 +48,9 @@ export async function publishImageAction(input: { imageId: string }): Promise<Fo
   } catch (error) {
     return toFormState(error);
   }
-  revalidatePath("/library");
+  // Every action here revalidates /library with the "layout" scope, so the image pages under it
+  // (/library/<id>, Story 4.3) are refreshed too.
+  revalidatePath("/library", "layout");
   return {};
 }
 
@@ -63,7 +65,7 @@ export async function archiveImageAction(input: { imageId: string }): Promise<Fo
   } catch (error) {
     return toFormState(error);
   }
-  revalidatePath("/library");
+  revalidatePath("/library", "layout");
   return {};
 }
 
@@ -77,7 +79,7 @@ export async function restoreImageAction(input: { imageId: string }): Promise<Fo
   } catch (error) {
     return toFormState(error);
   }
-  revalidatePath("/library");
+  revalidatePath("/library", "layout");
   return {};
 }
 
@@ -90,7 +92,7 @@ export async function saveImageEditsAction(input: SaveImageEditsInput): Promise<
   if (!parsed.success) return { ok: false, error: "errors.validation" };
   try {
     const { version } = await saveImageEdits(actor, parsed.data);
-    revalidatePath("/library");
+    revalidatePath("/library", "layout");
     return { ok: true, version };
   } catch (error) {
     if (error instanceof DraftFieldInvalid) return { ok: false, fieldErrors: error.errors };

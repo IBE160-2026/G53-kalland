@@ -4,13 +4,9 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { ContextSidebar } from "@/app/_components/shell/sidebar";
 import { EmptyState, PageMain } from "@/app/_components/shell/shell";
-import { getDb } from "@/db/client";
-import { listActiveClients, listClientsForStaff } from "@/modules/accounts";
+import { listClientsForStaff } from "@/modules/accounts";
 import { requireStaff } from "@/modules/auth";
-import { latestSuccessfulRun } from "@/modules/ai";
 import {
-  getDraftFields,
-  getLibraryImage,
   LIBRARY_PRICE_TIERS,
   LIBRARY_PROCESSING_STATES,
   LIBRARY_STATUSES,
@@ -20,13 +16,11 @@ import {
   type LibraryFilters,
   type LibraryQuery,
 } from "@/modules/images";
-import { activeLicenceCount, currentLicenceType, formatPrice } from "@/modules/licences";
 import { DetailsPanel } from "./details-panel";
 import { FilterSidebar, type FilterClient, type FilterGroup } from "./filters";
 import { ActiveFilters, ImageWall, type ActiveFilterChip } from "./image-wall";
-import { libraryHref } from "./library-href";
-
-const pageParam = z.coerce.number().int().min(1).catch(1);
+import { imagePageHref, libraryHref, libraryPageParam } from "./library-href";
+import { loadImageDetails, loadPaidPrice } from "./load-image";
 
 // "1 Jan 2025" for a calendar day (YYYY-MM-DD), whatever the server's time zone.
 const dayFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
@@ -83,17 +77,9 @@ export default async function LibraryPage({ searchParams }: PageProps<"/library"
   const params = await searchParams;
   const imageId = z.uuid().safeParse(params.image);
   const query = parseLibraryQuery(params);
-  const library = await listLibrary(actor, { page: pageParam.parse(params.page), q: query.q, filters: query.filters });
-  const [image, fields, latestRun] = imageId.success
-    ? await Promise.all([getLibraryImage(actor, imageId.data), getDraftFields(actor, imageId.data), latestSuccessfulRun(actor, imageId.data)])
-    : [null, null, null];
-  // The panel needs both reads; an image deleted between them is not selected.
-  const selected = image && fields ? { image, fields, latestRun } : null;
-  const licenceType = await currentLicenceType(getDb());
-  const paidPrice = licenceType ? formatPrice(licenceType.priceMinor, licenceType.currency) : null;
-  const activeClients = selected ? await listActiveClients() : [];
-  // For the consequence line when staff change a licensed image's visibility or price (FR-24).
-  const activeLicences = selected ? await activeLicenceCount(actor, selected.image.id) : 0;
+  const library = await listLibrary(actor, { page: libraryPageParam.parse(params.page), q: query.q, filters: query.filters });
+  const selected = imageId.success ? await loadImageDetails(actor, imageId.data) : null;
+  const paidPrice = selected ? selected.paidPrice : await loadPaidPrice();
   // Every client for the Client filter, inactive ones marked, by name.
   const clients: FilterClient[] = (await listClientsForStaff(actor))
     .toSorted((a, b) => a.name.localeCompare(b.name, "nb"))
@@ -157,9 +143,11 @@ export default async function LibraryPage({ searchParams }: PageProps<"/library"
                 image={selected.image}
                 fields={selected.fields}
                 latestRun={selected.latestRun}
-                activeClients={activeClients}
-                activeLicences={activeLicences}
-                paidPrice={paidPrice}
+                activeClients={selected.activeClients}
+                activeLicences={selected.activeLicences}
+                paidPrice={selected.paidPrice}
+                // The page param only when the Library has one, so a plain selection opens a plain address.
+                openHref={imagePageHref(selected.image.id, query, params.page !== undefined ? library.page : undefined)}
               />
             )}
           </div>

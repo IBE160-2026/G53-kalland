@@ -118,6 +118,13 @@ async function openCheckout(page: Page) {
   await page.getByRole("link", { name: "License this image" }).click();
 }
 
+// The full page of a sample image (A5), opened from its Library Details panel (Story 4.3).
+async function openImagePage(page: Page) {
+  await page.getByRole("list", { name: "Images" }).getByRole("link").filter({ hasText: "Painting of a mountain farm" }).click();
+  await page.getByRole("link", { name: "Open full image page" }).click();
+  await expect(page).toHaveURL(/\/library\/[0-9a-f-]{36}\?q=mountain\+farm&page=1$/);
+}
+
 // The confirmation of a checkout of an image published here, so the seeded rows stay as they are.
 async function openConfirmation(page: Page) {
   const imageId = await publishPaidImage(page.context().browser()!, "fail-scan-checkout.png", `Scan ${crypto.randomUUID()}`);
@@ -143,6 +150,8 @@ const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; set
   { name: "Library Details panel in edit mode", path: "/upload", h1: "Library", as: fixtureUsers.ida, setup: openEditMode },
   { name: "Library publish dialog", path: "/upload", h1: "Library", as: fixtureUsers.ida, setup: openPublishDialog },
   { name: "Library unsaved-changes dialog", path: "/upload", h1: "Library", as: fixtureUsers.ida, setup: openUnsavedDialog },
+  // Searched, so the sample image is on the first page among the other tests' uploads.
+  { name: "Image page", path: "/library?q=mountain%20farm", h1: "Painting of a mountain farm", as: fixtureUsers.ida, setup: openImagePage },
   { name: "Upload", path: "/upload", h1: "New batch", as: fixtureUsers.ida },
   { name: "Upload with a file row", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: uploadOneFile },
   { name: "Upload with the Details panel", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: selectUploadedFile },
