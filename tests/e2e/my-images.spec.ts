@@ -34,7 +34,7 @@ test("My images lists exactly the client's own images, each with the tick and Yo
   await expect(page.getByRole("heading", { level: 1, name: "My images" })).toBeAttached();
   await expect(page.getByText("6 images, newest first")).toBeVisible();
   expect(await tileTitles(page)).toEqual(OWN.toSorted());
-  const tiles = wall(page).getByRole("link");
+  const tiles = wall(page).getByRole("button");
   for (let i = 0; i < 6; i += 1) {
     await expect(tiles.nth(i)).toContainText("Yours to download");
     await expect(tiles.nth(i).locator(".own-tick")).toBeVisible();
@@ -76,14 +76,14 @@ test("Price on My images filters by tier: own paid images are Paid", async ({ pa
   expect(await tileTitles(page)).toEqual(OWN_FREE);
 
   // Selecting keeps the filter.
-  await wall(page).getByRole("link").first().click();
+  await wall(page).getByRole("button").first().click();
   await expect(page).toHaveURL(/\/my-images\?price=free&image=[0-9a-f-]{36}&page=1$/);
   await expect(page.getByRole("region", { name: OWN_FREE[0] })).toBeVisible();
 });
 
 test("a visible image that is not own gives Not found on My images", async ({ page }) => {
   await page.goto("/find-images?q=jellyfish");
-  const href = await wall(page).getByRole("link").filter({ hasText: "Moon jellyfish close up" }).getAttribute("href");
+  const href = await wall(page).getByRole("button").filter({ hasText: "Moon jellyfish close up" }).getAttribute("href");
   const imageId = new URL(href ?? "", "http://x").searchParams.get("image");
   expect((await page.goto(`/find-images?image=${imageId}`))?.status()).toBe(200);
   expect((await page.goto(`/my-images?image=${imageId}`))?.status()).toBe(404);

@@ -119,6 +119,8 @@ const EXEMPT: Record<string, Record<string, string>> = {
     createUser: "seed, test factories and accounts' own staff functions only; never imported under src/app",
     getClient: "display read of a client's name and status, called after a guard",
     getUser: "display read of the signed-in user for the shell, called after a guard",
+    getShowCaptions: "the caller's own display choice, read with the guard's actor.userId",
+    setShowCaptions: "the caller's own display choice, written with the guard's actor.userId",
     listActiveClients: "display read for staff forms and the seed, called after a guard",
     listActiveStaff: "display read for the account-manager choice, called after a guard",
     isValidPhone: "pure input check",

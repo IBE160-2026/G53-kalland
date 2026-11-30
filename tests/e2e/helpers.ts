@@ -67,6 +67,9 @@ export type FactoryContact = {
   clientName: string;
   clientUrl: string;
   contactName: string;
+  // To log the contact in again elsewhere, e.g. as another device.
+  email: string;
+  password: string;
   // The contact's own browser context, logged in on Overview. The caller closes it.
   context: BrowserContext;
   page: Page;
@@ -82,16 +85,18 @@ export async function createClientWithContact(browser: Browser, prefix: string):
   await loginAs(ida, fixtureUsers.ida);
   await addClient(ida, clientName);
   const clientUrl = new URL(ida.url()).pathname;
-  const link = await addContact(ida, contactName, `contact-${unique}@factory.example`);
+  const email = `contact-${unique}@factory.example`;
+  const password = `factory-password-${unique}`;
+  const link = await addContact(ida, contactName, email);
   await ida.close();
 
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(link);
-  await page.getByLabel("New password").fill(`factory-password-${unique}`);
+  await page.getByLabel("New password").fill(password);
   await page.getByRole("button", { name: "Set password" }).click();
   await expect(page).toHaveURL(/\/overview$/);
-  return { clientName, clientUrl, contactName, context, page };
+  return { clientName, clientUrl, contactName, email, password, context, page };
 }
 
 export type ImageAccess = {

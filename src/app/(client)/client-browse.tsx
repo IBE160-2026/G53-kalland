@@ -18,6 +18,7 @@ import {
   type ClientImage,
   type ClientQuery,
 } from "@/modules/access";
+import { getShowCaptions } from "@/modules/accounts";
 import type { Actor } from "@/modules/auth";
 import { currentLicenceText, currentLicenceType, formatPrice, getActiveImageLicence } from "@/modules/licences";
 import { altFor } from "@/modules/images";
@@ -113,13 +114,14 @@ export async function ClientBrowse({
     selected = imageId.success ? await getClientImage(actor, imageId.data) : null;
     if (!selected || (mine && !selected.own)) notFound();
   }
-  const [list, ownCount] = await Promise.all([
+  const [list, ownCount, showCaptions] = await Promise.all([
     listClientImages(actor, {
       page: clientPageParam.parse(params.page),
       q: query.q,
       filters: mine ? { ...query.filters, own: true } : query.filters,
     }),
     countOwnImages(actor),
+    getShowCaptions(actor.userId),
   ]);
   const free = t("findImages.free");
   const tiles: ClientTile[] = list.items.map((image) => ({
@@ -174,19 +176,18 @@ export async function ClientBrowse({
         ) : list.total === 0 ? (
           <EmptyState text={t("findImages.empty")} />
         ) : (
-          <div className="library" data-panel={selected ? "open" : undefined}>
-            <ClientWall
-              base={base}
-              query={query}
-              chips={chips}
-              tiles={tiles}
-              total={list.total}
-              page={list.page}
-              pageCount={list.pageCount}
-              selectedId={selected?.id}
-            />
-            {selected && licence && <ClientDetailsPanel key={selected.id} image={selected} licence={licence} />}
-          </div>
+          <ClientWall
+            base={base}
+            query={query}
+            chips={chips}
+            tiles={tiles}
+            total={list.total}
+            page={list.page}
+            pageCount={list.pageCount}
+            selectedId={selected?.id}
+            details={selected && licence ? <ClientDetailsPanel key={selected.id} image={selected} licence={licence} /> : undefined}
+            showCaptions={showCaptions}
+          />
         )}
       </PageMain>
     </>

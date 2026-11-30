@@ -51,7 +51,10 @@
     "next": "Next",
     "pageLabel": "Page {n}",
     "activeFilters": "Active filters",
-    "removeFilter": "Remove filter: {label}"
+    "removeFilter": "Remove filter: {label}",
+    "showCaptions": "Show captions",
+    "captionsNotSaved": "Your caption choice was not saved. Try again.",
+    "closeDetails": "Close details"
   },
   "library": {
     "title": "Library",

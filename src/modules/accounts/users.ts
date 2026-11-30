@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb, type Tx } from "@/db/client";
 import { users } from "@/db/schema";
 import { DEFAULT_TENANT_ID } from "@/db/tenant";
@@ -73,4 +73,22 @@ export async function listActiveStaff(): Promise<{ id: string; name: string }[]>
     .from(users)
     .where(and(eq(users.role, "staff"), eq(users.status, "active")))
     .orderBy(asc(users.name), asc(users.id));
+}
+
+// The user's "Show captions" choice for the image walls (UX-DR-17); true until they turn it off. Takes
+// the caller's own user id from the guard's Actor: a user only ever reads and writes their own choice.
+export async function getShowCaptions(userId: string): Promise<boolean> {
+  const [row] = await getDb().select({ preferences: users.preferences }).from(users).where(eq(users.id, userId));
+  if (!row) throw new NotFound();
+  return row.preferences.showCaptions ?? true;
+}
+
+// Stores the choice with the account, so it holds across visits and devices. Other preferences are kept.
+export async function setShowCaptions(userId: string, showCaptions: boolean): Promise<void> {
+  const updated = await getDb()
+    .update(users)
+    .set({ preferences: sql`${users.preferences} || ${JSON.stringify({ showCaptions })}::jsonb` })
+    .where(eq(users.id, userId))
+    .returning({ id: users.id });
+  if (updated.length === 0) throw new NotFound();
 }

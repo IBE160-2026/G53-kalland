@@ -13,11 +13,13 @@ import {
   createUser,
   getClient,
   getClientDetails,
+  getShowCaptions,
   getUser,
   listActiveClients,
   listActiveStaff,
   listClientsForStaff,
   setClientStatus,
+  setShowCaptions,
   setUserStatus,
   updateClient,
   type ClientInput,
@@ -332,4 +334,30 @@ describe("setting a client inactive (S2)", () => {
 
 it("no accounts function deletes or removes anything (S10)", () => {
   expect(Object.keys(accounts).filter((name) => /delete|remove/i.test(name))).toEqual([]);
+});
+
+describe("the Show captions preference (Story 4.7)", () => {
+  it("is on for a new user, holds what they set, and keeps their other preferences", async () => {
+    const { userId } = await createTestContact();
+    expect(await getShowCaptions(userId)).toBe(true);
+    await db.update(users).set({ preferences: { showCaptions: true, other: 1 } as never }).where(eq(users.id, userId));
+    await setShowCaptions(userId, false);
+    expect(await getShowCaptions(userId)).toBe(false);
+    const [row] = await db.select({ preferences: users.preferences }).from(users).where(eq(users.id, userId));
+    expect(row.preferences).toEqual({ showCaptions: false, other: 1 });
+    await setShowCaptions(userId, true);
+    expect(await getShowCaptions(userId)).toBe(true);
+  });
+
+  it("changes only the given user's choice", async () => {
+    const [first, second] = [await createTestContact(), await createTestContact()];
+    await setShowCaptions(first.userId, false);
+    expect(await getShowCaptions(second.userId)).toBe(true);
+  });
+
+  it("throws NotFound for an unknown user", async () => {
+    const unknown = "019ab0c0-0000-7000-8000-00000000dead";
+    await expect(getShowCaptions(unknown)).rejects.toBeInstanceOf(NotFound);
+    await expect(setShowCaptions(unknown, false)).rejects.toBeInstanceOf(NotFound);
+  });
 });

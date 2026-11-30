@@ -56,7 +56,7 @@ async function openDetailsPanel(page: Page, filename = "fail-scan.png") {
   await page.getByLabel("Choose files").setInputFiles({ name: filename, mimeType: "image/png", buffer: makePng({ title }) });
   await expect(page.getByText("Failed", { exact: true })).toBeVisible();
   await page.goto("/library");
-  await page.getByRole("list", { name: "Images" }).getByRole("link").filter({ hasText: title }).click();
+  await page.getByRole("list", { name: "Images" }).getByRole("button").filter({ hasText: title }).click();
   await expect(page.getByRole("heading", { name: "Who can see it" })).toBeVisible();
 }
 
@@ -100,7 +100,7 @@ async function openPublishDialog(page: Page) {
 
 // Find images with the client Details panel of a paid image (A5) and its licence terms dialog open.
 async function openLicenceTerms(page: Page) {
-  await page.getByRole("list", { name: "Images" }).getByRole("link").filter({ hasText: "Painting of a mountain farm" }).click();
+  await page.getByRole("list", { name: "Images" }).getByRole("button").filter({ hasText: "Painting of a mountain farm" }).click();
   await page.getByRole("button", { name: "Read the licence terms" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
@@ -109,18 +109,32 @@ async function openLicenceTerms(page: Page) {
 
 // The client Details panel of an own image (A3, licensed) and a free one (A1), Story 4.5.
 async function openOwnPanel(page: Page) {
-  await page.getByRole("list", { name: "Images" }).getByRole("link").filter({ hasText: "Coastline from a plane window" }).click();
-  await expect(page.getByRole("button", { name: "Download" })).toBeVisible();
+  await page.getByRole("list", { name: "Images" }).getByRole("button").filter({ hasText: "Coastline from a plane window" }).click();
+  // Exact: own tiles' names hold "Yours to download".
+  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
 }
 
 async function openFreePanel(page: Page) {
-  await page.getByRole("list", { name: "Images" }).getByRole("link").filter({ hasText: "Moon jellyfish close up" }).click();
+  await page.getByRole("list", { name: "Images" }).getByRole("button").filter({ hasText: "Moon jellyfish close up" }).click();
   await expect(page.getByText("Downloading accepts the licence terms.")).toBeVisible();
 }
 
 async function openClientPanel(page: Page) {
-  await page.getByRole("list", { name: "Images" }).getByRole("link").filter({ hasText: "Painting of a mountain farm" }).click();
+  await page.getByRole("list", { name: "Images" }).getByRole("button").filter({ hasText: "Painting of a mountain farm" }).click();
   await expect(page.getByRole("heading", { name: "About the image" })).toBeVisible();
+}
+
+// At 1000 px a wall's details open inline under the selected full-row tile (Story 4.7).
+async function inlineLibraryDetails(page: Page) {
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.getByRole("list", { name: "Images" }).getByRole("button").first().click();
+  await expect(page.locator(".wall-details").getByRole("heading", { name: "Who can see it" })).toBeVisible();
+}
+
+async function inlineClientDetails(page: Page) {
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await openOwnPanel(page);
+  await expect(page.locator(".wall-details").getByRole("link", { name: "Close details" })).toBeVisible();
 }
 
 // Checkout of a paid image (A5), from its Details panel. Nothing is checked out.
@@ -131,7 +145,7 @@ async function openCheckout(page: Page) {
 
 // The full page of a sample image (A5), opened from its Library Details panel (Story 4.3).
 async function openImagePage(page: Page) {
-  await page.getByRole("list", { name: "Images" }).getByRole("link").filter({ hasText: "Painting of a mountain farm" }).click();
+  await page.getByRole("list", { name: "Images" }).getByRole("button").filter({ hasText: "Painting of a mountain farm" }).click();
   await page.getByRole("link", { name: "Open full image page" }).click();
   await expect(page).toHaveURL(/\/library\/[0-9a-f-]{36}\?q=mountain\+farm&page=1$/);
 }
@@ -162,6 +176,7 @@ const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; set
   { name: "Library publish dialog", path: "/upload", h1: "Library", as: fixtureUsers.ida, setup: openPublishDialog },
   { name: "Library unsaved-changes dialog", path: "/upload", h1: "Library", as: fixtureUsers.ida, setup: openUnsavedDialog },
   // Searched, so the sample image is on the first page among the other tests' uploads.
+  { name: "Library inline details at 1000 px", path: "/library?q=jellyfish", h1: "Library", as: fixtureUsers.ida, setup: inlineLibraryDetails },
   { name: "Image page", path: "/library?q=mountain%20farm", h1: "Painting of a mountain farm", as: fixtureUsers.ida, setup: openImagePage },
   { name: "Upload", path: "/upload", h1: "New batch", as: fixtureUsers.ida },
   { name: "Upload with a file row", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: uploadOneFile },
@@ -178,6 +193,7 @@ const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; set
   { name: "Find images with the Details panel", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas, setup: openClientPanel },
   { name: "Find images with an own image's panel", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas, setup: openOwnPanel },
   { name: "Find images with a free image's panel", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas, setup: openFreePanel },
+  { name: "Find images inline details at 1000 px", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas, setup: inlineClientDetails },
   { name: "Find images licence terms dialog", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas, setup: openLicenceTerms },
   { name: "Checkout", path: "/find-images", h1: "Check out", as: fixtureUsers.jonas, setup: openCheckout },
   { name: "Checkout confirmation", path: "/find-images", h1: "Licence recorded", as: fixtureUsers.jonas, setup: openConfirmation },

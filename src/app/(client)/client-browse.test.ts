@@ -15,6 +15,11 @@ vi.mock("@/modules/access", async (importOriginal) => ({
   countOwnImages: vi.fn(),
   getClientImage: vi.fn(),
 }));
+// The test actor is not a stored user, so its captions choice is the default.
+vi.mock("@/modules/accounts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/accounts")>()),
+  getShowCaptions: vi.fn(async () => true),
+}));
 vi.mock("next-intl/server", () => ({
   getTranslations: async (namespace?: string) => createTranslator({ locale: "en", messages, namespace: namespace as never }),
 }));

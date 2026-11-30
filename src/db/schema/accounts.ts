@@ -1,5 +1,8 @@
 import { sql } from "drizzle-orm";
-import { check, index, pgTable, text, timestamp, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { check, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+
+// A key left out means its default (`showCaptions`: true).
+export type UserPreferences = { showCaptions?: boolean };
 
 // Owned by the accounts module (AD-3).
 export const tenants = pgTable("tenants", {
@@ -52,6 +55,8 @@ export const users = pgTable(
     // Optional, stored trimmed by accounts; null when none was given (Story 2.2).
     phone: text("phone"),
     status: text("status", { enum: ["active", "inactive"] }).notNull().default("active"),
+    // The user's own display choices, read and written by accounts (AD-3). v1: `showCaptions` (Story 4.7).
+    preferences: jsonb("preferences").$type<UserPreferences>().notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

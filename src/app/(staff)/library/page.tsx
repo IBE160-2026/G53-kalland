@@ -6,7 +6,7 @@ import { ContextSidebar } from "@/app/_components/shell/sidebar";
 import { EmptyState, PageMain } from "@/app/_components/shell/shell";
 import { ActiveFilters, type ActiveFilterChip } from "@/app/_components/wall/active-filters";
 import { formatDay } from "@/app/_components/wall/format-day";
-import { listClientsForStaff } from "@/modules/accounts";
+import { getShowCaptions, listClientsForStaff } from "@/modules/accounts";
 import { requireStaff } from "@/modules/auth";
 import {
   LIBRARY_PRICE_TIERS,
@@ -74,7 +74,10 @@ export default async function LibraryPage({ searchParams }: PageProps<"/library"
   const imageId = z.uuid().safeParse(params.image);
   const query = parseLibraryQuery(params);
   const library = await listLibrary(actor, { page: libraryPageParam.parse(params.page), q: query.q, filters: query.filters });
-  const selected = imageId.success ? await loadImageDetails(actor, imageId.data) : null;
+  const [selected, showCaptions] = await Promise.all([
+    imageId.success ? loadImageDetails(actor, imageId.data) : null,
+    getShowCaptions(actor.userId),
+  ]);
   const paidPrice = selected ? selected.paidPrice : await loadPaidPrice();
   // Every client for the Client filter, inactive ones marked, by name.
   const clients: FilterClient[] = (await listClientsForStaff(actor))
@@ -122,31 +125,32 @@ export default async function LibraryPage({ searchParams }: PageProps<"/library"
             }
           />
         ) : (
-          <div className="library" data-panel={selected ? "open" : undefined}>
-            <ImageWall
-              items={library.items}
-              total={library.total}
-              page={library.page}
-              pageCount={library.pageCount}
-              selectedId={selected?.image.id}
-              paidPrice={paidPrice}
-              query={query}
-              chips={chips}
-            />
-            {selected && (
-              <DetailsPanel
-                key={selected.image.id}
-                image={selected.image}
-                fields={selected.fields}
-                latestRun={selected.latestRun}
-                activeClients={selected.activeClients}
-                activeLicences={selected.activeLicences}
-                paidPrice={selected.paidPrice}
-                // The page param only when the Library has one, so a plain selection opens a plain address.
-                openHref={imagePageHref(selected.image.id, query, params.page !== undefined ? library.page : undefined)}
-              />
-            )}
-          </div>
+          <ImageWall
+            items={library.items}
+            total={library.total}
+            page={library.page}
+            pageCount={library.pageCount}
+            selectedId={selected?.image.id}
+            paidPrice={paidPrice}
+            query={query}
+            chips={chips}
+            showCaptions={showCaptions}
+            details={
+              selected ? (
+                <DetailsPanel
+                  key={selected.image.id}
+                  image={selected.image}
+                  fields={selected.fields}
+                  latestRun={selected.latestRun}
+                  activeClients={selected.activeClients}
+                  activeLicences={selected.activeLicences}
+                  paidPrice={selected.paidPrice}
+                  // The page param only when the Library has one, so a plain selection opens a plain address.
+                  openHref={imagePageHref(selected.image.id, query, params.page !== undefined ? library.page : undefined)}
+                />
+              ) : undefined
+            }
+          />
         )}
       </PageMain>
     </>
