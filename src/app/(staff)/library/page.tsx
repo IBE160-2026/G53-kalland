@@ -20,7 +20,7 @@ import {
   type LibraryFilters,
   type LibraryQuery,
 } from "@/modules/images";
-import { currentLicenceType, formatPrice } from "@/modules/licences";
+import { activeLicenceCount, currentLicenceType, formatPrice } from "@/modules/licences";
 import { DetailsPanel } from "./details-panel";
 import { FilterSidebar, type FilterClient, type FilterGroup } from "./filters";
 import { ActiveFilters, ImageWall, type ActiveFilterChip } from "./image-wall";
@@ -92,6 +92,8 @@ export default async function LibraryPage({ searchParams }: PageProps<"/library"
   const licenceType = await currentLicenceType(getDb());
   const paidPrice = licenceType ? formatPrice(licenceType.priceMinor, licenceType.currency) : null;
   const activeClients = selected ? await listActiveClients() : [];
+  // For the consequence line when staff change a licensed image's visibility or price (FR-24).
+  const activeLicences = selected ? await activeLicenceCount(actor, selected.image.id) : 0;
   // Every client for the Client filter, inactive ones marked, by name.
   const clients: FilterClient[] = (await listClientsForStaff(actor))
     .toSorted((a, b) => a.name.localeCompare(b.name, "nb"))
@@ -156,6 +158,7 @@ export default async function LibraryPage({ searchParams }: PageProps<"/library"
                 fields={selected.fields}
                 latestRun={selected.latestRun}
                 activeClients={activeClients}
+                activeLicences={activeLicences}
                 paidPrice={paidPrice}
               />
             )}

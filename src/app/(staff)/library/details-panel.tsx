@@ -4,12 +4,13 @@ import { useEffect, useId, useRef, useState, useTransition, type FormEvent } fro
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Alert, Button } from "@digdir/designsystemet-react";
+import { Alert, Button, Dropdown } from "@digdir/designsystemet-react";
+import { MoreIcon } from "@/app/_components/shell/icons";
 import { StatusTag } from "@/app/_components/status-tag";
 import type { DraftFieldErrorKey, DraftFieldErrors, DraftFields, DraftKeyword, ImageEditField, LibraryImage } from "@/modules/images";
 import { CameraData } from "../upload/upload-details";
 import { AccessControls, type AccessValue } from "./access-controls";
-import { publishImageAction, saveImageEditsAction, type SaveImageEditsResult } from "./actions";
+import { archiveImageAction, publishImageAction, restoreImageAction, saveImageEditsAction, type SaveImageEditsResult } from "./actions";
 import { LIBRARY_LEAVE_EVENT } from "./library-href";
 import { metadataValuesOf, MetadataFields, type MetadataValues, type TextName } from "./metadata-fields";
 import { PublishDialog } from "./publish-dialog";
@@ -65,17 +66,21 @@ function leavingHref(event: MouseEvent): string | null {
 // value keeps edit mode with its message, a failed save keeps edit mode and the values and refreshes, so a
 // retry uses the current version. There is no autosave: leaving with changes (another tile, a link, a main
 // tab) opens the Unsaved-changes dialog, and reload or close asks the browser's leave-page question.
+// In view mode the header's more-actions menu archives or restores the image (FR-26, Story 4.2), with no
+// confirmation since both are reversible; the panel stays on the image and focus returns to the menu.
 export function DetailsPanel({
   image,
   fields,
   latestRun,
   activeClients,
+  activeLicences,
   paidPrice,
 }: {
   image: LibraryImage;
   fields: DraftFields;
   latestRun: { provider: string; promptVersion: string } | null;
   activeClients: { id: string; name: string }[];
+  activeLicences: number;
   paidPrice: string | null;
 }) {
   const t = useTranslations("library");
@@ -84,20 +89,24 @@ export function DetailsPanel({
   const router = useRouter();
   const titleId = useId();
   const reasonId = useId();
+  const menuId = useId();
   const editRef = useRef<HTMLButtonElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const visibilityRef = useRef<HTMLFieldSetElement>(null);
   const lastEdited = useRef<HTMLElement | null>(null);
   const newKeywordCount = useRef(0);
   const [edit, setEdit] = useState<{ initial: EditValue; value: EditValue } | null>(null);
   const [errors, setErrors] = useState<DraftFieldErrors>({});
-  const [saved, setSaved] = useState(false);
+  // What the status line announces after the last action.
+  const [saved, setSaved] = useState<"saved" | "archived" | "restored" | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   // Where a guarded link was going, while the Unsaved-changes dialog is open.
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
   // Where focus goes after the next render.
-  const focusTarget = useRef<"edit" | "first" | "lastEdited" | null>(null);
+  const focusTarget = useRef<"edit" | "more" | "first" | "lastEdited" | null>(null);
   const [pending, startTransition] = useTransition();
 
   const metadataEditable = fields.processingState === "ready" || fields.processingState === "failed";
@@ -112,6 +121,7 @@ export function DetailsPanel({
     if (!target || pending) return;
     focusTarget.current = null;
     if (target === "edit") editRef.current?.focus();
+    else if (target === "more") moreRef.current?.focus();
     else if (target === "lastEdited" && lastEdited.current?.isConnected) lastEdited.current.focus();
     else if (metadataEditable) titleInputRef.current?.focus();
     else visibilityRef.current?.querySelector<HTMLInputElement>("input:checked")?.focus();
@@ -148,6 +158,7 @@ export function DetailsPanel({
 
   const unfinished = UNFINISHED.includes(image.processingState);
   const canPublish = image.status === "draft";
+  const archived = image.status === "archived";
 
   function startEdit() {
     const initial: EditValue = {
@@ -157,7 +168,7 @@ export function DetailsPanel({
     };
     setEdit({ initial, value: initial });
     setErrors({});
-    setSaved(false);
+    setSaved(null);
     setError(null);
     lastEdited.current = null;
     focusTarget.current = "first";
@@ -263,7 +274,7 @@ export function DetailsPanel({
       setEdit(null);
       setErrors({});
       setError(null);
-      setSaved(true);
+      setSaved("saved");
       if (then) then();
       else focusTarget.current = "edit";
     });
@@ -295,11 +306,25 @@ export function DetailsPanel({
 
   function publish() {
     setDialogOpen(false);
-    setSaved(false);
+    setSaved(null);
     startTransition(async () => {
       const result = await publishImageAction({ imageId: image.id });
       setError(result.error ?? null);
       if (!result.error) focusTarget.current = "edit";
+    });
+  }
+
+  // Archive or Restore from the more-actions menu. The panel stays on the image, which comes back with
+  // its new status; a Conflict (someone else changed it first) loads the current state.
+  function changeStatus(action: "archive" | "restore") {
+    setMenuOpen(false);
+    setSaved(null);
+    startTransition(async () => {
+      const result = await (action === "archive" ? archiveImageAction : restoreImageAction)({ imageId: image.id });
+      setError(result.error ?? null);
+      if (result.error === "errors.conflict") router.refresh();
+      if (!result.error) setSaved(action === "archive" ? "archived" : "restored");
+      focusTarget.current = "more";
     });
   }
 
@@ -314,11 +339,35 @@ export function DetailsPanel({
 
   return (
     <section className="details-panel" aria-labelledby={titleId}>
-      <header className="panel-header">
+      <header className="panel-header" data-actions={edit ? undefined : true}>
         <h2 id={titleId} className="panel-title">
           {image.title}
         </h2>
         <p className="panel-file">{image.filename}</p>
+        {!edit && (
+          <div className="panel-actions">
+            <Button
+              ref={moreRef}
+              variant="tertiary"
+              data-size="sm"
+              icon
+              popoverTarget={menuId}
+              aria-label={t(archived ? "panel.moreActionsRestore" : "panel.moreActionsArchive")}
+              disabled={pending}
+            >
+              <MoreIcon />
+            </Button>
+            <Dropdown id={menuId} data-size="sm" placement="bottom-end" open={menuOpen} onOpen={() => setMenuOpen(true)} onClose={() => setMenuOpen(false)}>
+              <Dropdown.List>
+                <Dropdown.Item>
+                  <Dropdown.Button onClick={() => changeStatus(archived ? "restore" : "archive")}>
+                    {t(archived ? "panel.restore" : "panel.archive")}
+                  </Dropdown.Button>
+                </Dropdown.Item>
+              </Dropdown.List>
+            </Dropdown>
+          </div>
+        )}
       </header>
 
       <div className="panel-loupe">
@@ -333,7 +382,7 @@ export function DetailsPanel({
           <StatusTag state={image.processingState}>{t(`tag.${image.processingState}`)}</StatusTag>
         )}
         <span role="status" className="save-status" data-state={saved ? "saved" : undefined}>
-          {saved ? t("panel.saved") : ""}
+          {saved ? t(`panel.${saved}`) : ""}
         </span>
       </div>
 
@@ -352,6 +401,7 @@ export function DetailsPanel({
               changed={changed}
               onChange={(access) => update({ access })}
               activeClients={activeClients}
+              activeLicences={activeLicences}
               paidPrice={paidPrice}
               visibilityRef={visibilityRef}
             />
@@ -470,7 +520,7 @@ export function DetailsPanel({
                 {t("panel.publish")}
               </Button>
             )}
-            <Button ref={editRef} variant="secondary" onClick={startEdit}>
+            <Button ref={editRef} variant="secondary" onClick={startEdit} disabled={pending}>
               {t("panel.edit")}
             </Button>
             {canPublish && unfinished && (

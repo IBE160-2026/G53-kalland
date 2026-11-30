@@ -4,7 +4,7 @@ import type { Actor } from "@/modules/auth";
 import { SESSION_COOKIE } from "@/modules/auth/cookies";
 import { createLibraryImage, imageRow } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
-import { publishImageAction, saveImageEditsAction, type SaveImageEditsInput } from "./actions";
+import { archiveImageAction, publishImageAction, restoreImageAction, saveImageEditsAction, type SaveImageEditsInput } from "./actions";
 
 // The request the guard sees, as in upload/actions.test.ts.
 const request = vi.hoisted(() => ({ cookies: new Map<string, string>() }));
@@ -25,10 +25,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 let ida: Actor;
+let idaToken: string;
 
 beforeAll(async () => {
   const session = await loginAs(fixtureUsers.ida);
   ida = session.actor;
+  idaToken = session.token;
   request.cookies.set(SESSION_COOKIE, session.token);
 });
 
@@ -110,5 +112,47 @@ describe("publishImageAction", () => {
 
   it("refuses a non-UUID id with errors.validation", async () => {
     expect(await publishImageAction({ imageId: "nope" })).toEqual({ error: "errors.validation" });
+  });
+});
+
+describe("archiveImageAction and restoreImageAction", () => {
+  it("archive a published image, then restore it to published", async () => {
+    const imageId = await createLibraryImage(ida, { status: "published", publishedAt: new Date() });
+    expect(await archiveImageAction({ imageId })).toEqual({});
+    expect((await imageRow(imageId)).status).toBe("archived");
+    expect(await restoreImageAction({ imageId })).toEqual({});
+    expect((await imageRow(imageId)).status).toBe("published");
+  });
+
+  it("map a second archive and a restore of a non-archived image to errors.conflict", async () => {
+    const imageId = await createLibraryImage(ida, { status: "archived" });
+    expect(await archiveImageAction({ imageId })).toEqual({ error: "errors.conflict" });
+    const draftId = await createLibraryImage(ida);
+    expect(await restoreImageAction({ imageId: draftId })).toEqual({ error: "errors.conflict" });
+  });
+
+  it("refuse a draft that is still uploading with the reason", async () => {
+    const imageId = await createLibraryImage(ida, { processingState: "uploading" });
+    expect(await archiveImageAction({ imageId })).toEqual({ error: "errors.archiveNotReady" });
+  });
+
+  it("refuse a non-UUID id with errors.validation", async () => {
+    expect(await archiveImageAction({ imageId: "nope" })).toEqual({ error: "errors.validation" });
+    expect(await restoreImageAction({ imageId: "nope" })).toEqual({ error: "errors.validation" });
+  });
+
+  it("are refused to a contact, and write nothing", async () => {
+    const imageId = await createLibraryImage(ida, { status: "published", publishedAt: new Date() });
+    const archivedId = await createLibraryImage(ida, { status: "archived", publishedAt: new Date() });
+    const contact = await loginAs(fixtureUsers.jonas);
+    request.cookies.set(SESSION_COOKIE, contact.token);
+    try {
+      await expect(archiveImageAction({ imageId })).rejects.toThrow("forbidden");
+      await expect(restoreImageAction({ imageId: archivedId })).rejects.toThrow("forbidden");
+    } finally {
+      request.cookies.set(SESSION_COOKIE, idaToken);
+    }
+    expect(await imageRow(imageId)).toMatchObject({ status: "published", version: 1 });
+    expect(await imageRow(archivedId)).toMatchObject({ status: "archived", version: 1 });
   });
 });

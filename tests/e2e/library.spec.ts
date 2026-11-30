@@ -530,3 +530,91 @@ test("a filter change with unsaved edits asks first, keeps the edits on Keep edi
   await expect(page).toHaveURL(/\/library\?status=draft$/);
   await expect(draft).toBeChecked();
 });
+
+test("Ida archives a published image from the more-actions menu, finds it under Archived, and restores it", async ({ page, browser }) => {
+  const word = uniqueWord("dune");
+  const imageId = await publishPaidImage(browser, "fail-archive.png", `${word} archive`);
+  await loginAs(page, fixtureUsers.ida);
+  await page.goto(`/library?image=${imageId}`);
+  const panel = details(page);
+  await expect(panel.getByText("Published", { exact: true })).toBeVisible();
+
+  // No confirmation: Archive is reversible. The panel stays on the image and focus returns to the menu.
+  await panel.getByRole("button", { name: "More actions: archive" }).click();
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(panel.getByRole("status")).toHaveText("Image archived");
+  await expect(panel.getByText("Archived", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "More actions: restore" })).toBeFocused();
+  await expect(panel.getByRole("button", { name: "Publish this image" })).toHaveCount(0);
+
+  await page.goto(`/library?q=${word}`);
+  await page.getByRole("complementary", { name: "Filters" }).getByRole("checkbox", { name: "Archived" }).check();
+  await expect(page).toHaveURL(/status=archived/);
+  await expect(page.getByText("1 image, newest first")).toBeVisible();
+  const tile = page.getByRole("list", { name: "Images" }).getByRole("link").filter({ hasText: `${word} archive` });
+  await expect(tile).toContainText("Archived");
+
+  // Restore returns an image that was published to Published.
+  await page.goto(`/library?image=${imageId}`);
+  await panel.getByRole("button", { name: "More actions: restore" }).click();
+  await page.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(panel.getByRole("status")).toHaveText("Image restored");
+  await expect(panel.getByText("Published", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "More actions: archive" })).toBeFocused();
+
+  // The menu belongs to view mode only.
+  await panel.getByRole("button", { name: "Edit" }).click();
+  await expect(panel.getByRole("button", { name: /^More actions/ })).toHaveCount(0);
+});
+
+test("archiving in a stale panel after another tab archived the image shows the conflict and loads the current state", async ({ page, browser }) => {
+  const imageId = await publishPaidImage(browser, "fail-archive-conflict.png", `Conflict ${crypto.randomUUID()}`);
+  await loginAs(page, fixtureUsers.ida);
+  await page.goto(`/library?image=${imageId}`);
+  const panel = details(page);
+  await expect(panel.getByText("Published", { exact: true })).toBeVisible();
+
+  // Another tab archives the same image first.
+  const other = await browser.newPage();
+  await loginAs(other, fixtureUsers.ida);
+  await other.goto(`/library?image=${imageId}`);
+  await details(other).getByRole("button", { name: "More actions: archive" }).click();
+  await other.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(details(other).getByRole("status")).toHaveText("Image archived");
+  await other.close();
+
+  await panel.getByRole("button", { name: "More actions: archive" }).click();
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(panel.getByText("Someone changed this at the same time. Reload the page and try again.")).toBeVisible();
+  await expect(panel.getByText("Archived", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "More actions: restore" })).toBeVisible();
+});
+
+test("on a licensed image, edit mode says that changing price or visibility does not affect the licences sold", async ({ page, browser }) => {
+  const title = `Licensed ${crypto.randomUUID()}`;
+  const imageId = await publishPaidImage(browser, "fail-licensed.png", title);
+  const contact = await browser.newPage();
+  await loginAs(contact, fixtureUsers.jonas);
+  await contact.goto(`/checkout?image=${imageId}`);
+  await contact.getByLabel("I accept the licence terms for this image on behalf of my organisation").check();
+  await contact.getByRole("button", { name: "Check out" }).click();
+  await expect(contact.getByRole("heading", { level: 1, name: "Licence recorded" })).toBeVisible();
+  await contact.close();
+
+  await loginAs(page, fixtureUsers.ida);
+  await page.goto(`/library?image=${imageId}`);
+  const panel = details(page);
+  await panel.getByRole("button", { name: "Edit" }).click();
+  const priceLine = panel.getByText("Changing the price does not affect the 1 licence already sold.");
+  const visibilityLine = panel.getByText("Changing who can see it does not affect the 1 licence already sold; those clients keep the image.");
+  await expect(priceLine).toHaveCount(0);
+  await expect(visibilityLine).toHaveCount(0);
+  await choose(panel, "Free");
+  await expect(priceLine).toBeVisible();
+  await expect(visibilityLine).toHaveCount(0);
+  await choose(panel, "Internal");
+  await expect(visibilityLine).toBeVisible();
+  await choose(panel, "Paid");
+  await expect(priceLine).toHaveCount(0);
+  await panel.getByRole("button", { name: "Cancel" }).click();
+});

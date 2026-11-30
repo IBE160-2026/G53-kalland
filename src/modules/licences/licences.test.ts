@@ -10,6 +10,7 @@ import { createTestClient, createTestContact } from "@/test/factories";
 import { createLibraryImage } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
 import {
+  activeLicenceCount,
   checkOut,
   currentLicenceText,
   currentLicenceType,
@@ -266,6 +267,20 @@ describe("checkOut", () => {
 
   it("is refused to staff", async () => {
     await expect(checkOut(ida, line(crypto.randomUUID(), "x"))).rejects.toThrow(Forbidden);
+  });
+});
+
+describe("activeLicenceCount", () => {
+  it("counts the image's licences that are not revoked, and is refused to a contact", async () => {
+    const imageId = await newImage();
+    expect(await activeLicenceCount(ida, imageId)).toBe(0);
+    const input = { imageId, source: "purchase" as const, licenceTypeId: type.id, priceMinor: 9000, currency: "USD" };
+    const grants = [];
+    for (let n = 0; n < 3; n += 1) grants.push(await grantLicence(db, await newContact(), input));
+    expect(await activeLicenceCount(ida, imageId)).toBe(3);
+    await db.update(licences).set({ revokedAt: new Date() }).where(eq(licences.id, grants[0].licence.id));
+    expect(await activeLicenceCount(ida, imageId)).toBe(2);
+    await expect(activeLicenceCount(await newContact(), imageId)).rejects.toThrow(Forbidden);
   });
 });
 

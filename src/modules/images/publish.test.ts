@@ -9,7 +9,7 @@ import { Conflict, Forbidden, NotFound, Validation } from "@/modules/shared/erro
 import { createTestClient } from "@/test/factories";
 import { createLibraryImage, imageRow } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
-import { archiveImage, getLibraryImage, publishImage, saveAccess, type AccessInput } from ".";
+import { archiveImage, getLibraryImage, publishImage, restoreImage, saveAccess, type AccessInput } from ".";
 
 const db = getDb();
 let ida: Actor;
@@ -98,17 +98,38 @@ describe("publishImage", () => {
 });
 
 describe("archiveImage", () => {
-  it("archives a published image and bumps the version", async () => {
+  it("archives a published image, bumps the version and keeps publishedAt", async () => {
     const id = await createLibraryImage(ida);
     await publishImage(ida, id);
+    const { publishedAt } = await imageRow(id);
     await archiveImage(ida, id);
-    expect(await imageRow(id)).toMatchObject({ status: "archived", version: 3 });
+    expect(await imageRow(id)).toMatchObject({ status: "archived", version: 3, publishedAt });
   });
 
-  it.each(["draft", "archived"] as const)("refuses a %s image with Conflict and changes nothing", async (status) => {
-    const id = await createLibraryImage(ida, { status });
+  it.each(["ready", "failed"] as const)("archives a draft whose processing is %s, leaving publishedAt null", async (processingState) => {
+    const id = await createLibraryImage(ida, { processingState });
+    await archiveImage(ida, id);
+    expect(await imageRow(id)).toMatchObject({ status: "archived", version: 2, publishedAt: null });
+  });
+
+  // `queued` takes the same path; it is left out for the reason given under publishImage. The generating
+  // draft holds a live lease, as a running generation does.
+  it.each([
+    ["uploading", {}],
+    ["generating", { generationToken: crypto.randomUUID(), leaseUntil: new Date(Date.now() + 3_600_000) }],
+  ] as const)("refuses a draft that is still %s with a reason, and changes nothing", async (processingState, lease) => {
+    const id = await createLibraryImage(ida, { processingState });
+    if (Object.keys(lease).length > 0) await db.update(images).set(lease).where(eq(images.id, id));
+    const error = await errorOf(archiveImage(ida, id));
+    expect(error).toBeInstanceOf(Validation);
+    expect((error as Validation).messageKey).toBe("errors.archiveNotReady");
+    expect(await imageRow(id)).toMatchObject({ status: "draft", processingState, version: 1 });
+  });
+
+  it("refuses an archived image with Conflict and changes nothing", async () => {
+    const id = await createLibraryImage(ida, { status: "archived" });
     await expect(archiveImage(ida, id)).rejects.toBeInstanceOf(Conflict);
-    expect(await imageRow(id)).toMatchObject({ status, version: 1 });
+    expect(await imageRow(id)).toMatchObject({ status: "archived", version: 1 });
   });
 
   it("refuses an unknown image with NotFound", async () => {
@@ -120,7 +141,51 @@ describe("archiveImage", () => {
     await publishImage(ida, id);
     const results = await Promise.allSettled(Array.from({ length: 5 }, () => archiveImage(ida, id)));
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((r) => r.status === "rejected").every((r) => r.reason instanceof Conflict)).toBe(true);
     expect(await imageRow(id)).toMatchObject({ status: "archived", version: 3 });
+  });
+});
+
+describe("restoreImage", () => {
+  it("restores an image that was published to published, keeping publishedAt", async () => {
+    const id = await createLibraryImage(ida);
+    await publishImage(ida, id);
+    const { publishedAt } = await imageRow(id);
+    await archiveImage(ida, id);
+    await restoreImage(ida, id);
+    const row = await imageRow(id);
+    expect(row).toMatchObject({ status: "published", version: 4 });
+    expect(row.publishedAt).toEqual(publishedAt);
+  });
+
+  it("restores an image that was never published to draft, with publishedAt still null", async () => {
+    const id = await createLibraryImage(ida);
+    await archiveImage(ida, id);
+    await restoreImage(ida, id);
+    expect(await imageRow(id)).toMatchObject({ status: "draft", publishedAt: null, version: 3 });
+  });
+
+  it.each([
+    ["draft", null],
+    ["published", new Date()],
+  ] as const)("refuses a %s image with Conflict and changes nothing", async (status, publishedAt) => {
+    const id = await createLibraryImage(ida, { status, publishedAt });
+    await expect(restoreImage(ida, id)).rejects.toBeInstanceOf(Conflict);
+    expect(await imageRow(id)).toMatchObject({ status, version: 1 });
+  });
+
+  it("refuses an unknown image with NotFound", async () => {
+    await expect(restoreImage(ida, "019ab0c0-0000-7000-8000-00000000dead")).rejects.toBeInstanceOf(NotFound);
+  });
+
+  it("restores once when called in parallel", async () => {
+    const id = await createLibraryImage(ida);
+    await publishImage(ida, id);
+    await archiveImage(ida, id);
+    const results = await Promise.allSettled(Array.from({ length: 5 }, () => restoreImage(ida, id)));
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((r) => r.status === "rejected").every((r) => r.reason instanceof Conflict)).toBe(true);
+    expect(await imageRow(id)).toMatchObject({ status: "published", version: 4 });
   });
 });
 
@@ -224,6 +289,9 @@ describe("the publish and access writes need a staff Actor", () => {
     await publishImage(ida, id);
     await expect(archiveImage(jonas, id)).rejects.toBeInstanceOf(Forbidden);
     expect((await imageRow(id)).status).toBe("published");
+    await archiveImage(ida, id);
+    await expect(restoreImage(jonas, id)).rejects.toBeInstanceOf(Forbidden);
+    expect((await imageRow(id)).status).toBe("archived");
   });
 });
 

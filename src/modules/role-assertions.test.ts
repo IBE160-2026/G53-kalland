@@ -59,6 +59,7 @@ const STAFF_ONLY: Lists = {
     getLibraryImage: (_tx, actor) => images.getLibraryImage(actor, none()),
     publishImage: (_tx, actor) => images.publishImage(actor, none()),
     archiveImage: (_tx, actor) => images.archiveImage(actor, none()),
+    restoreImage: (_tx, actor) => images.restoreImage(actor, none()),
     saveAccess: (_tx, actor) =>
       images.saveAccess(actor, none(), { version: 1, visibility: "public", priceTier: "free", clients: { added: [], removed: [] } }),
     createUploadRows: (tx, actor) => images.createUploadRows(tx, actor, { filenames: ["role-test.jpg"] }),
@@ -80,6 +81,7 @@ const STAFF_ONLY: Lists = {
   },
   licences: {
     listLicences: (_tx, actor) => licences.listLicences(actor),
+    activeLicenceCount: (_tx, actor) => licences.activeLicenceCount(actor, none()),
   },
   ai: {
     latestSuccessfulRun: (_tx, actor) => ai.latestSuccessfulRun(actor, none()),

@@ -1,15 +1,16 @@
-import { eq, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import messages from "../../../messages/en.json";
 import { getDb } from "@/db/client";
-import { imageClients, imageKeywords, images } from "@/db/schema";
+import { imageClients, imageKeywords, images, licences } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
 import type { AiResult } from "@/modules/ai";
 import type { Actor } from "@/modules/auth";
 import { setClientStatus } from "@/modules/accounts";
 import { Conflict, Forbidden, Validation } from "@/modules/shared/errors";
 import { ALT_TEXT_MAX } from "@/modules/shared/text";
-import { createTestClient } from "@/test/factories";
+import { currentLicenceType, grantLicence } from "@/modules/licences";
+import { createTestClient, createTestContact } from "@/test/factories";
 import { createLibraryImage, imageRow } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
 import {
@@ -467,6 +468,26 @@ describe("saveImageEdits", () => {
     const before = await imageRow(imageId);
     await expect(saveImageEdits(jonas, await edits(imageId, { fields: [{ name: "title", value: "Contact" }] }))).rejects.toBeInstanceOf(Forbidden);
     expect(await imageRow(imageId)).toEqual(before);
+  });
+});
+
+describe("saveImageEdits on a licensed image (FR-24)", () => {
+  it("changes price and visibility without touching any licence row", async () => {
+    const imageId = await createLibraryImage(ida, { status: "published", publishedAt: new Date(), visibility: "public", priceTier: "paid" });
+    const type = (await currentLicenceType(db))!;
+    for (let n = 0; n < 2; n += 1) {
+      const { userId, clientId } = await createTestContact();
+      await grantLicence(db, { userId, role: "contact", clientId }, { imageId, source: "purchase", licenceTypeId: type.id, priceMinor: type.priceMinor, currency: type.currency });
+    }
+    const licenceRows = () => db.select().from(licences).where(eq(licences.imageId, imageId)).orderBy(asc(licences.id));
+    const before = await licenceRows();
+    expect(before).toHaveLength(2);
+
+    await saveImageEdits(ida, await edits(imageId, { access: { visibility: "public", priceTier: "free", clients: { added: [], removed: [] } } }));
+    await saveImageEdits(ida, await edits(imageId, { access: { visibility: "internal", priceTier: "free", clients: { added: [], removed: [] } } }));
+
+    expect(await imageRow(imageId)).toMatchObject({ visibility: "internal", priceTier: "free" });
+    expect(await licenceRows()).toEqual(before);
   });
 });
 
