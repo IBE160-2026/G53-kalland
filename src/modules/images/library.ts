@@ -1,8 +1,10 @@
-import { asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { clients, fileVersions, imageClients, imageKeywords, images } from "@/db/schema";
 import { assertStaff, type Actor } from "@/modules/auth";
 import { displayTitle } from "./display";
+import { libraryFilterCondition, NO_LIBRARY_FILTERS, type LibraryFilters } from "./library-filters";
+import { buildSearchCondition, parseTerms, STAFF_SEARCH_FIELDS } from "./search";
 
 export const LIBRARY_PAGE_SIZE = 48;
 
@@ -65,19 +67,22 @@ const itemColumns = {
   clientNames: sql<string[]>`array(select c.name from ${imageClients} ic join ${clients} c on c.id = ic.client_id where ic.image_id = ${images}.id order by c.name)`,
 };
 
-// The Library wall (FR-29, staff): every image, drafts included, newest first, 48 a page. A page past the
-// end gives the last page.
+// The Library wall (FR-27, FR-29, staff): every image, drafts and archived included, newest first, 48 a
+// page, narrowed by the search (title, description, keywords, place name) and the filters. The total and
+// the page come from the same condition. A page past the end gives the last page.
 export async function listLibrary(
   actor: Actor,
-  page: number,
+  { page, q = "", filters = NO_LIBRARY_FILTERS }: { page: number; q?: string; filters?: LibraryFilters },
 ): Promise<{ items: LibraryItem[]; total: number; page: number; pageCount: number }> {
   assertStaff(actor);
   const db = getDb();
-  const [{ total }] = await db.select({ total: count() }).from(images);
+  const where = and(buildSearchCondition(parseTerms(q), STAFF_SEARCH_FIELDS), libraryFilterCondition(filters));
+  const [{ total }] = await db.select({ total: count() }).from(images).where(where);
   const { page: current, pageCount, offset } = pageWindow(page, total);
   const rows = await db
     .select(itemColumns)
     .from(images)
+    .where(where)
     .orderBy(desc(images.createdAt), desc(images.id))
     .limit(LIBRARY_PAGE_SIZE)
     .offset(offset);

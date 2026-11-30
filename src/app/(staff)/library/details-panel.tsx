@@ -10,6 +10,7 @@ import type { DraftFieldErrorKey, DraftFieldErrors, DraftFields, DraftKeyword, I
 import { CameraData } from "../upload/upload-details";
 import { AccessControls, type AccessValue } from "./access-controls";
 import { publishImageAction, saveImageEditsAction, type SaveImageEditsResult } from "./actions";
+import { LIBRARY_LEAVE_EVENT } from "./library-href";
 import { metadataValuesOf, MetadataFields, type MetadataValues, type TextName } from "./metadata-fields";
 import { PublishDialog } from "./publish-dialog";
 import { UnsavedDialog } from "./unsaved-dialog";
@@ -116,8 +117,8 @@ export function DetailsPanel({
     else visibilityRef.current?.querySelector<HTMLInputElement>("input:checked")?.focus();
   });
 
-  // While there are changes, a click on a same-origin link opens the dialog instead of leaving (in the
-  // capture phase, before Next.js's Link handles it), and reload or close asks first.
+  // While there are changes, a click on a same-origin link or a filter change opens the dialog instead of
+  // leaving (links in the capture phase, before Next.js's Link handles them), and reload or close asks first.
   useEffect(() => {
     if (!dirty) return;
     function onClick(event: MouseEvent) {
@@ -131,10 +132,16 @@ export function DetailsPanel({
       event.preventDefault();
       event.returnValue = "";
     }
+    function onLeave(event: Event) {
+      event.preventDefault();
+      setLeaveTo((event as CustomEvent<{ href: string }>).detail.href);
+    }
     document.addEventListener("click", onClick, true);
+    window.addEventListener(LIBRARY_LEAVE_EVENT, onLeave);
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => {
       document.removeEventListener("click", onClick, true);
+      window.removeEventListener(LIBRARY_LEAVE_EVENT, onLeave);
       window.removeEventListener("beforeunload", onBeforeUnload);
     };
   }, [dirty]);

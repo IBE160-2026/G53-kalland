@@ -55,7 +55,7 @@ const STAFF_ONLY: Lists = {
     assertStaff: async (_tx, actor) => auth.assertStaff(actor),
   },
   images: {
-    listLibrary: (_tx, actor) => images.listLibrary(actor, 1),
+    listLibrary: (_tx, actor) => images.listLibrary(actor, { page: 1 }),
     getLibraryImage: (_tx, actor) => images.getLibraryImage(actor, none()),
     publishImage: (_tx, actor) => images.publishImage(actor, none()),
     archiveImage: (_tx, actor) => images.archiveImage(actor, none()),
@@ -143,6 +143,10 @@ const EXEMPT: Record<string, Record<string, string>> = {
   images: {
     displayTitle: "pure display helper",
     pageWindow: "pure paging helper",
+    parseTerms: "pure: splits a search query into terms",
+    buildSearchCondition: "pure: builds a SQL condition, reads nothing",
+    parseLibraryQuery: "pure input check of the Library's search params",
+    libraryFilterCondition: "pure: builds a SQL condition, reads nothing",
     generateMetadata: "system job: runs after an upload completes, never from user input",
     failInterruptedGenerations: "system job at app start",
     sweepStaleUploads: "system job at app start",

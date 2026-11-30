@@ -385,3 +385,148 @@ test("a generating image: access is editable, the metadata read-only; a ready on
   await expect(made).toContainText("v3");
   await library.close();
 });
+
+// A word no seed image or other test uses, so a search for it finds only this test's uploads.
+function uniqueWord(prefix: string): string {
+  return `${prefix}${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+}
+
+test("Ida searches from the header, narrows with filter chips, removes one, and Clear filters resets everything", async ({ page }) => {
+  const word = uniqueWord("kelp");
+  await loginAs(page, fixtureUsers.ida);
+  // `fail-` files keep their embedded title and end Failed: internal, free drafts.
+  await uploadImage(page, "fail-search-one.png", "Failed", `${word} one`);
+  await uploadImage(page, "fail-search-two.png", "Failed", `${word} two`);
+  await page.goto("/library");
+
+  const search = page.getByRole("searchbox", { name: "Search title, description, keywords and places" });
+  await search.fill(word);
+  await search.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/library\\?q=${word}$`));
+  await expect(page.getByText("2 images, newest first")).toBeVisible();
+  await expect(search).toHaveValue(word);
+  const wall = page.getByRole("list", { name: "Images" });
+  await expect(wall.getByRole("link")).toHaveCount(2);
+  await expect(wall.getByRole("link").first()).toContainText(`${word} two`);
+  const chips = page.getByRole("list", { name: "Active filters" });
+  await expect(chips.getByRole("link", { name: `Remove filter: Search: ${word}` })).toBeVisible();
+
+  // Filters apply at once and are ORed within a group.
+  const filters = page.getByRole("complementary", { name: "Filters" });
+  await filters.getByRole("checkbox", { name: "Draft" }).check();
+  await expect(page).toHaveURL(/status=draft/);
+  await expect(page).toHaveURL(new RegExp(`q=${word}`));
+  await expect(chips.getByRole("link", { name: "Remove filter: Draft" })).toBeVisible();
+  await filters.getByRole("checkbox", { name: "Published" }).check();
+  await expect(page).toHaveURL(/status=draft&status=published/);
+  await expect(page.getByText("2 images, newest first")).toBeVisible();
+
+  // Filters are ANDed: none of them is paid, so nothing matches.
+  await filters.getByRole("checkbox", { name: "Paid" }).check();
+  await expect(page.getByText("No images match your search and filters.")).toBeVisible();
+  await expect(filters.getByRole("checkbox", { name: "Paid" })).toBeChecked();
+  await filters.getByRole("checkbox", { name: "Paid" }).uncheck();
+  await expect(page.getByText("2 images, newest first")).toBeVisible();
+  await expect(page).not.toHaveURL(/price=/);
+
+  // The client select and the date range, each with its chip, which stays above the no-match state.
+  await filters.getByLabel("Client").selectOption({ label: "Fjordkaffe AS" });
+  await expect(page).toHaveURL(/client=[0-9a-f-]{36}/);
+  await expect(page.getByText("No images match your search and filters.")).toBeVisible();
+  await chips.getByRole("link", { name: "Remove filter: Client: Fjordkaffe AS" }).click();
+  await expect(page).not.toHaveURL(/client=/);
+  await expect(filters.getByLabel("Client")).toHaveValue("");
+  await filters.getByLabel("From").fill("2025-01-01");
+  await expect(page).toHaveURL(/from=2025-01-01/);
+  // Uploads without a date taken never match a date filter.
+  await expect(page.getByText("No images match your search and filters.")).toBeVisible();
+  await chips.getByRole("link", { name: "Remove filter: Taken from 1 Jan 2025" }).click();
+  await expect(page.getByText("2 images, newest first")).toBeVisible();
+
+  // Removing a chip clears that filter alone.
+  await chips.getByRole("link", { name: "Remove filter: Published" }).click();
+  await expect(page).not.toHaveURL(/status=published/);
+  await expect(page).toHaveURL(/status=draft/);
+  await expect(chips.getByRole("link", { name: "Remove filter: Draft" })).toBeVisible();
+  await expect(filters.getByRole("checkbox", { name: "Published" })).not.toBeChecked();
+
+  // A new header search keeps the filters and starts on page 1.
+  await search.fill(`${word} one`);
+  await search.press("Enter");
+  await expect(page).toHaveURL(/status=draft/);
+  await expect(page).toHaveURL(new RegExp(`q=${word}\\+one`));
+  await expect(page.getByText("1 image, newest first")).toBeVisible();
+
+  // The search chip removes the search alone; the filters stay.
+  await filters.getByRole("checkbox", { name: "Ready" }).check();
+  await expect(page.getByText("No images match your search and filters.")).toBeVisible();
+  await chips.getByRole("link", { name: `Remove filter: Search: ${word} one` }).click();
+  await expect(page).not.toHaveURL(/q=/);
+  await expect(page).toHaveURL(/status=draft&processing=ready/);
+  await expect(search).toHaveValue("");
+
+  // Clear filters resets the search and every filter.
+  await page.goto(`/library?q=${word}&processing=ready`);
+  await expect(page.getByText("No images match your search and filters.")).toBeVisible();
+  await page.getByRole("link", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(page.getByRole("list", { name: "Active filters" })).toHaveCount(0);
+  await expect(page.getByRole("searchbox", { name: "Search title, description, keywords and places" })).toHaveValue("");
+});
+
+test("a filtered result over two pages keeps the search and filters on page 2 and when an image is selected", async ({ page }) => {
+  test.setTimeout(120_000);
+  const word = uniqueWord("page");
+  await loginAs(page, fixtureUsers.ida);
+  await page.goto("/upload");
+  const files = Array.from({ length: 49 }, (_, i) => ({
+    name: `fail-page-${i}.png`,
+    mimeType: "image/png",
+    buffer: makePng({ title: `${word} ${i}` }),
+  }));
+  await page.getByLabel("Choose files").setInputFiles(files);
+  await expect(page.getByRole("list", { name: "Files in this batch" }).getByText("Failed", { exact: true })).toHaveCount(49, { timeout: 90_000 });
+
+  await page.goto(`/library?q=${word}&processing=failed`);
+  await expect(page.getByText("49 images, newest first")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Images" }).getByRole("link")).toHaveCount(48);
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Page 2" }).click();
+  await expect(page).toHaveURL(new RegExp(`q=${word}&processing=failed&page=2$`));
+  await expect(page.getByText("49 images, newest first")).toBeVisible();
+  const tile = page.getByRole("list", { name: "Images" }).getByRole("link");
+  await expect(tile).toHaveCount(1);
+  await expect(tile).toContainText(word);
+  await tile.click();
+  await expect(page).toHaveURL(new RegExp(`q=${word}&processing=failed&image=[0-9a-f-]{36}&page=2$`));
+  await expect(tile).toHaveAttribute("aria-current", "true");
+
+  // A filter change starts on page 1 with no image selected.
+  await page.getByRole("complementary", { name: "Filters" }).getByRole("checkbox", { name: "Draft" }).check();
+  await expect(page).toHaveURL(new RegExp(`q=${word}&status=draft&processing=failed$`));
+  await expect(page.getByText("49 images, newest first")).toBeVisible();
+});
+
+test("a filter change with unsaved edits asks first, keeps the edits on Keep editing, and leaves on Discard", async ({ page }) => {
+  const title = `Guard ${crypto.randomUUID()}`;
+  await loginAs(page, fixtureUsers.ida);
+  const imageId = await uploadImage(page, "fail-filter-guard.png", "Failed", title);
+  await page.goto(`/library?image=${imageId}`);
+  const panel = details(page);
+  await panel.getByRole("button", { name: "Edit" }).click();
+  await panel.getByLabel("Description").fill("Kept while filtering.");
+
+  const draft = page.getByRole("complementary", { name: "Filters" }).getByRole("checkbox", { name: "Draft" });
+  const dialog = page.getByRole("dialog");
+  await draft.click();
+  await expect(dialog.getByRole("heading", { name: "You have unsaved changes" })).toBeVisible();
+  await expect(draft).not.toBeChecked();
+  await expect(page).toHaveURL(new RegExp(`/library\\?image=${imageId}$`));
+  await dialog.getByRole("button", { name: "Keep editing" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(panel.getByLabel("Description")).toHaveValue("Kept while filtering.");
+
+  await draft.click();
+  await dialog.getByRole("button", { name: "Discard" }).click();
+  await expect(page).toHaveURL(/\/library\?status=draft$/);
+  await expect(draft).toBeChecked();
+});

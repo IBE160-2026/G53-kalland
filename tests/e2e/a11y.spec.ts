@@ -65,7 +65,8 @@ async function openDetailsPanel(page: Page, filename = "fail-scan.png") {
 async function openEditMode(page: Page) {
   await openDetailsPanel(page, "fail-scan-edit.png");
   await page.getByRole("button", { name: "Edit" }).click();
-  await page.locator("label", { hasText: /^Restricted$/ }).click();
+  // In the panel: the Library's Filters sidebar has a Restricted chip too.
+  await page.locator(".details-panel label", { hasText: /^Restricted$/ }).click();
   await expect(page.getByText("No clients are chosen, so this image behaves as internal only.", { exact: false })).toBeVisible();
   const panel = page.locator(".details-panel");
   await panel.getByLabel("Latitude").fill("91");
@@ -135,6 +136,8 @@ const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; set
   { name: "403", path: "/library", h1: "No access", as: fixtureUsers.jonas },
   // The empty Library is checked in src/app/_components/shell/empty-state.test.ts (no axe scan); here the wall holds the sample library and other tests' uploads.
   { name: "Library wall", path: "/library", h1: "Library", as: fixtureUsers.ida },
+  // A search and filters that match nothing: the chips, the sidebar filters and "Clear filters" stay.
+  { name: "Library with no match", path: "/library?q=no-such-image&status=archived&from=2025-01-01", h1: "Library", as: fixtureUsers.ida },
   // These start on Upload: setup uploads a file first, then opens the Library.
   { name: "Library with the Details panel", path: "/upload", h1: "Library", as: fixtureUsers.ida, setup: (page) => openDetailsPanel(page) },
   { name: "Library Details panel in edit mode", path: "/upload", h1: "Library", as: fixtureUsers.ida, setup: openEditMode },

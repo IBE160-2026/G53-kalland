@@ -1,19 +1,37 @@
 "use client";
 
+import NextLink from "next/link";
 import { useTranslations } from "next-intl";
+import { Chip } from "@digdir/designsystemet-react";
 import { StatusTag } from "@/app/_components/status-tag";
 import { Wall, WallTile } from "@/app/_components/wall/wall";
-import type { LibraryItem } from "@/modules/images";
+import type { LibraryItem, LibraryQuery } from "@/modules/images";
+import { libraryHref } from "./library-href";
 
-function libraryHref(page: number, imageId?: string): string {
-  const params = new URLSearchParams();
-  if (imageId) params.set("image", imageId);
-  params.set("page", String(page));
-  return `/library?${params}`;
+// One active search or filter on the toolbar, with the address that clears it alone.
+export type ActiveFilterChip = { key: string; label: string; href: string };
+
+// The active search and filters as removable chips (UX-DR-11), on the wall's toolbar or above the
+// no-match state. Each is a link, so leaving unsaved edits in the Details panel asks first.
+export function ActiveFilters({ chips }: { chips: ActiveFilterChip[] }) {
+  const t = useTranslations("library.filter");
+  return (
+    <ul className="filter-chips active-filters" aria-label={t("active")}>
+      {chips.map((chip) => (
+        <li key={chip.key}>
+          <Chip.Removable asChild aria-label={t("remove", { label: chip.label })}>
+            <NextLink href={chip.href} scroll={false}>
+              {chip.label}
+            </NextLink>
+          </Chip.Removable>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 // One Library tile (UX-DR-13): status tags on the image, and the meta line (visibility and price).
-function Tile({ item, page, selected, paidPrice }: { item: LibraryItem; page: number; selected: boolean; paidPrice: string | null }) {
+function Tile({ item, href, selected, paidPrice }: { item: LibraryItem; href: string; selected: boolean; paidPrice: string | null }) {
   const t = useTranslations("library");
   // Public, the restricted list's client names, or Internal only (restricted without clients behaves as
   // internal, S4); then the price.
@@ -27,7 +45,7 @@ function Tile({ item, page, selected, paidPrice }: { item: LibraryItem; page: nu
   return (
     <WallTile
       imageId={item.id}
-      href={libraryHref(page, item.id)}
+      href={href}
       selected={selected}
       width={item.width}
       height={item.height}
@@ -51,7 +69,8 @@ function Tile({ item, page, selected, paidPrice }: { item: LibraryItem; page: nu
   );
 }
 
-// The Library wall (UX-DR-11, first cut): count, justified rows newest first, pagination below.
+// The Library wall (UX-DR-11): count and active-filter chips, justified rows newest first, pagination
+// below. Every link keeps the search and the filters.
 export function ImageWall({
   items,
   total,
@@ -59,6 +78,8 @@ export function ImageWall({
   pageCount,
   selectedId,
   paidPrice,
+  query,
+  chips,
 }: {
   items: LibraryItem[];
   total: number;
@@ -66,11 +87,21 @@ export function ImageWall({
   pageCount: number;
   selectedId?: string;
   paidPrice: string | null;
+  query: LibraryQuery;
+  chips: ActiveFilterChip[];
 }) {
+  const hrefFor = (to: number, image?: string) => libraryHref(query, { page: to, image });
   return (
-    <Wall total={total} page={page} pageCount={pageCount} selectedId={selectedId} hrefFor={libraryHref}>
+    <Wall
+      total={total}
+      page={page}
+      pageCount={pageCount}
+      selectedId={selectedId}
+      hrefFor={hrefFor}
+      toolbar={chips.length > 0 ? <ActiveFilters chips={chips} /> : undefined}
+    >
       {items.map((item) => (
-        <Tile key={item.id} item={item} page={page} selected={item.id === selectedId} paidPrice={paidPrice} />
+        <Tile key={item.id} item={item} href={hrefFor(page, item.id)} selected={item.id === selectedId} paidPrice={paidPrice} />
       ))}
     </Wall>
   );

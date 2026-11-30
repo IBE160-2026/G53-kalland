@@ -91,12 +91,14 @@ function WallPagination({ page, pageCount, selectedId, hrefFor }: { page: number
 }
 
 // An image wall (UX-DR-11, first cut): count, justified rows of <WallTile>s newest first, pagination below.
+// A `toolbar` (the Library's active-filter chips) goes beside the count.
 export function Wall({
   total,
   page,
   pageCount,
   selectedId,
   hrefFor,
+  toolbar,
   children,
 }: {
   total: number;
@@ -104,12 +106,26 @@ export function Wall({
   pageCount: number;
   selectedId?: string;
   hrefFor: WallHref;
+  toolbar?: ReactNode;
   children: ReactNode;
 }) {
   const t = useTranslations("wall");
+  // A status, so a new count after a search or filter change is announced.
+  const count = (
+    <p className="wall-count" role="status">
+      {t("count", { n: total })}
+    </p>
+  );
   return (
     <div className="wall">
-      <p className="wall-count">{t("count", { n: total })}</p>
+      {toolbar ? (
+        <div className="wall-toolbar">
+          {count}
+          {toolbar}
+        </div>
+      ) : (
+        count
+      )}
       <ul className="wall-tiles" aria-label={t("label")}>
         {children}
       </ul>

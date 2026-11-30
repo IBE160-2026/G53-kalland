@@ -5,7 +5,7 @@ import type { Actor } from "@/modules/auth";
 import { AccountMenu } from "./account-menu";
 import { HeaderSearch } from "./header-search";
 import { MainNav } from "./main-nav";
-import { landingPath, searchTarget, tabs, type Surface } from "./nav";
+import { landingPath, LIBRARY_FILTER_PARAMS, searchTarget, tabs, type Surface } from "./nav";
 import { SidebarToggle } from "./sidebar";
 
 // Display only: the layout passes the Actor its guard returned; pages still run their own guard (AD-5).
@@ -36,7 +36,12 @@ export async function TopBar({ actor }: { actor: Actor }) {
         label={t("shell.mainNav")}
         items={tabs[surface].map((tab) => ({ href: tab.href, label: t(`nav.${tab.labelKey}`) }))}
       />
-      <HeaderSearch action={searchTarget[surface]} label={t(`search.${surface}`)} />
+      {/* A new staff search keeps the Library's filters; the client search has none yet. */}
+      <HeaderSearch
+        action={searchTarget[surface]}
+        label={t(`search.${surface}`)}
+        keep={surface === "staff" ? LIBRARY_FILTER_PARAMS : undefined}
+      />
       <div className="top-bar-end">
         <AccountMenu firstName={firstName} logoutLabel={t("session.logout")} />
       </div>
