@@ -19,10 +19,11 @@ import {
   type ClientQuery,
 } from "@/modules/access";
 import type { Actor } from "@/modules/auth";
-import { currentLicenceText, currentLicenceType, formatPrice } from "@/modules/licences";
+import { currentLicenceText, currentLicenceType, formatPrice, getActiveImageLicence } from "@/modules/licences";
+import { altFor } from "@/modules/images";
 import { clientHref, clientPageParam, type ClientWallBase } from "./client-href";
 import { ClientFilterSidebar } from "./client-filters";
-import { ClientDetailsPanel, type LicenceOffer } from "./find-images/client-details-panel";
+import { ClientDetailsPanel, type PanelLicence } from "./find-images/client-details-panel";
 import { ClientWall, type ClientTile } from "./find-images/client-wall";
 
 type Translate = Awaited<ReturnType<typeof getTranslations>>;
@@ -31,17 +32,33 @@ function priceLabel(image: ClientImage, free: string): string {
   return image.price === "free" ? free : formatPrice(image.price.priceMinor, image.price.currency);
 }
 
-// The licence option for a buyable image: its licence type's name, price and current text.
-async function licenceOffer(image: ClientImage): Promise<LicenceOffer | null> {
-  if (!image.canBuy || image.price === "free") return null;
+const licenceDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
+
+// What the panel offers for the selected image, by its access layout (UX-DR-34): the licence option of a
+// buyable image, the licence card of an own image (the client's active licence, or "Made for you" for an
+// own image with no licence, A4), or the free card of a public free image (A1). Name and terms of a free
+// or buyable image are the current licence type's, the same type access prices paid images by; an own
+// image's come from the client's licence. Nothing comes from the request.
+async function panelLicence(t: Translate, actor: Actor, image: ClientImage): Promise<PanelLicence> {
   const db = getDb();
   const type = await currentLicenceType(db);
-  if (!type || type.id !== image.price.licenceTypeId) return null;
-  return {
-    name: type.name,
-    priceLabel: formatPrice(image.price.priceMinor, image.price.currency),
-    text: (await currentLicenceText(db, type.id))?.body ?? null,
-  };
+  const free = t("findImages.free");
+  if (image.own) {
+    const held = await getActiveImageLicence(actor, image.id);
+    if (held) {
+      return {
+        kind: "own",
+        name: held.licenceTypeName,
+        priceLabel: held.priceMinor === 0 ? free : formatPrice(held.priceMinor, held.currency),
+        line: t("findImages.licence.licensedOn", { date: licenceDate.format(held.createdAt) }),
+        text: held.text,
+      };
+    }
+    return { kind: "own", name: type?.name ?? "", priceLabel: free, line: t("findImages.licence.madeFor"), text: null };
+  }
+  const text = type ? ((await currentLicenceText(db, type.id))?.body ?? null) : null;
+  if (image.price === "free") return { kind: "free", name: type?.name ?? "", priceLabel: free, text };
+  return { kind: "buyable", name: type?.name ?? "", priceLabel: formatPrice(image.price.priceMinor, image.price.currency), text };
 }
 
 // The active search and filters as toolbar chips, each with the address that clears it alone (page 1, no
@@ -108,12 +125,13 @@ export async function ClientBrowse({
   const tiles: ClientTile[] = list.items.map((image) => ({
     id: image.id,
     title: image.title,
+    alt: altFor(image),
     width: image.width,
     height: image.height,
     own: image.own,
     priceLabel: priceLabel(image, free),
   }));
-  const licence = selected ? await licenceOffer(selected) : null;
+  const licence = selected ? await panelLicence(t, actor, selected) : null;
   const chips = activeChips(t, base, query);
   const filtering = chips.length > 0;
 
@@ -167,7 +185,7 @@ export async function ClientBrowse({
               pageCount={list.pageCount}
               selectedId={selected?.id}
             />
-            {selected && <ClientDetailsPanel key={selected.id} image={selected} licence={licence} />}
+            {selected && licence && <ClientDetailsPanel key={selected.id} image={selected} licence={licence} />}
           </div>
         )}
       </PageMain>

@@ -385,7 +385,22 @@
       "readTerms": "Read the licence terms",
       "termsTitle": "Licence terms: {name}",
       "close": "Close",
-      "licenseImage": "License this image"
+      "licenseImage": "License this image",
+      "licensedOn": "Licensed to you on {date}. Download it as often as you need.",
+      "madeFor": "Made for you. Download it as often as you need.",
+      "freeFor": "Free for you. The first download records a free licence.",
+      "readTermsShort": "Read the terms"
+    },
+    "status": {
+      "own": "Your image",
+      "free": "Free to download",
+      "buyable": "Preview, up to 800 px"
+    },
+    "download": {
+      "title": "Download",
+      "button": "Download",
+      "soon": "Downloads open soon.",
+      "termsNote": "Downloading accepts the licence terms."
     }
   },
   "client": {

@@ -107,6 +107,17 @@ async function openLicenceTerms(page: Page) {
   await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
 }
 
+// The client Details panel of an own image (A3, licensed) and a free one (A1), Story 4.5.
+async function openOwnPanel(page: Page) {
+  await page.getByRole("list", { name: "Images" }).getByRole("link").filter({ hasText: "Coastline from a plane window" }).click();
+  await expect(page.getByRole("button", { name: "Download" })).toBeVisible();
+}
+
+async function openFreePanel(page: Page) {
+  await page.getByRole("list", { name: "Images" }).getByRole("link").filter({ hasText: "Moon jellyfish close up" }).click();
+  await expect(page.getByText("Downloading accepts the licence terms.")).toBeVisible();
+}
+
 async function openClientPanel(page: Page) {
   await page.getByRole("list", { name: "Images" }).getByRole("link").filter({ hasText: "Painting of a mountain farm" }).click();
   await expect(page.getByRole("heading", { name: "About the image" })).toBeVisible();
@@ -165,6 +176,8 @@ const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; set
   { name: "Find images filtered", path: "/find-images?q=crab&own=1&price=paid", h1: "Find images", as: fixtureUsers.jonas },
   { name: "Find images with no match", path: "/find-images?q=no-such-image&from=2025-01-01", h1: "Find images", as: fixtureUsers.jonas },
   { name: "Find images with the Details panel", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas, setup: openClientPanel },
+  { name: "Find images with an own image's panel", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas, setup: openOwnPanel },
+  { name: "Find images with a free image's panel", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas, setup: openFreePanel },
   { name: "Find images licence terms dialog", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas, setup: openLicenceTerms },
   { name: "Checkout", path: "/find-images", h1: "Check out", as: fixtureUsers.jonas, setup: openCheckout },
   { name: "Checkout confirmation", path: "/find-images", h1: "Licence recorded", as: fixtureUsers.jonas, setup: openConfirmation },

@@ -8,7 +8,7 @@ import type { ClientQuery } from "@/modules/access";
 import { clientHref, type ClientWallBase } from "../client-href";
 
 // What a client tile shows. The page builds it from the ClientImage, with the price already formatted.
-export type ClientTile = { id: string; title: string; width: number | null; height: number | null; own: boolean; priceLabel: string };
+export type ClientTile = { id: string; title: string; alt: string; width: number | null; height: number | null; own: boolean; priceLabel: string };
 
 // The Find images and My images wall (FR-28; UX-DR-13, UX-DR-15, UX-DR-16): count and active-filter
 // chips, then the tiles. An own image gets the tick on the image and "Yours to download"; every other tile
@@ -54,6 +54,7 @@ export function ClientWall({
           showImage
           overlay={tile.own ? <CheckIcon className="own-tick" /> : undefined}
           title={tile.title}
+          alt={tile.alt}
           meta={
             tile.own ? (
               <span className="own-label">

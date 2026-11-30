@@ -34,6 +34,8 @@ function Tile({ item, href, selected, paidPrice }: { item: LibraryItem; href: st
         </span>
       }
       title={item.title}
+      // The Library list carries no alt text, so the tile uses the title (never empty).
+      alt={item.title}
       meta={
         <>
           <span>{visibility}</span>

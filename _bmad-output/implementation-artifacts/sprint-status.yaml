@@ -45,7 +45,7 @@
 # Story keys carry the heading's tier tag, cut at a fixed length (e.g. "...-rank-1" on
 # 6.3 is rank 14); the ranks above are the right ones.
 generated: 11-23-2026 10:20
-last_updated: 11-30-2026 12:24
+last_updated: 11-30-2026 14:16
 project: g53-kalland
 project_key: NOKEY
 tracking_system: file-system
@@ -96,7 +96,7 @@ development_status:
   4-2-staff-archive-and-restore-images-and-change-access-after-pub: review
   4-3-staff-open-an-image-s-full-page: review
   4-4-contacts-browse-my-images-and-find-images: review
-  4-5-contacts-see-the-right-details-and-actions-for-each-image: backlog
+  4-5-contacts-see-the-right-details-and-actions-for-each-image: review
   4-6-every-read-rule-of-the-access-table-is-proven-through-real-r: backlog
   4-7-image-walls-adapt-to-the-screen-and-the-viewer: backlog
   4-8-contacts-land-on-their-client-s-overview-planned-rank-4: backlog

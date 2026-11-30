@@ -1,7 +1,7 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { clients, licences, licenceTypes, users } from "@/db/schema";
+import { clients, licences, licenceTexts, licenceTypes, users } from "@/db/schema";
 import { assertContact, assertStaff, type Actor } from "@/modules/auth";
 import { displayTitle } from "@/modules/images";
 
@@ -69,4 +69,36 @@ export async function getClientLicence(actor: Actor, licenceId: string): Promise
     .innerJoin(licenceTypes, eq(licenceTypes.id, licences.licenceTypeId))
     .where(and(eq(licences.id, licenceId), eq(licences.clientId, actor.clientId)));
   return row ? { ...row, imageTitle: displayTitle(row.imageTitle) } : null;
+}
+
+// What the client Details panel shows of an own image's licence: the licence type, price and date it was
+// granted at, and the licence text the client agreed to.
+export type ActiveImageLicence = {
+  licenceTypeName: string;
+  priceMinor: number;
+  currency: string;
+  createdAt: Date;
+  text: string;
+};
+
+// The contact's client's active (unrevoked) licence for one image, or null when it holds none. Another
+// client's licence is never returned (AD-5: the client comes from the Actor).
+export async function getActiveImageLicence(actor: Actor, imageId: string): Promise<ActiveImageLicence | null> {
+  assertContact(actor);
+  if (!z.uuid().safeParse(imageId).success) return null;
+  const [row] = await getDb()
+    .select({
+      licenceTypeName: licenceTypes.name,
+      priceMinor: licences.priceMinor,
+      currency: licences.currency,
+      createdAt: licences.createdAt,
+      text: licenceTexts.body,
+    })
+    .from(licences)
+    .innerJoin(licenceTypes, eq(licenceTypes.id, licences.licenceTypeId))
+    .innerJoin(licenceTexts, eq(licenceTexts.id, licences.licenceTextId))
+    .where(and(eq(licences.imageId, imageId), eq(licences.clientId, actor.clientId), isNull(licences.revokedAt)))
+    .orderBy(desc(licences.createdAt), desc(licences.id))
+    .limit(1);
+  return row ?? null;
 }

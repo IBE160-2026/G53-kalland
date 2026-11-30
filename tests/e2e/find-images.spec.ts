@@ -2,9 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { fixtureUsers } from "../../src/db/seed/fixture.ts";
 import { loginAs } from "./helpers.ts";
 
-// Titles from the mock AI fixtures of the seed images A1, A2, A4 and A5, seen from Fjordkaffe.
+// Titles from the mock AI fixtures of the seed images A1–A5, seen from Fjordkaffe.
 const A1 = "Moon jellyfish close up";
 const A2 = "Low tide in a quiet bay";
+const A3 = "Coastline from a plane window";
 const A4 = "Venison dinner with red wine";
 const A5 = "Painting of a mountain farm";
 
@@ -56,13 +57,63 @@ test("a paid image's panel shows the sections and the licence option, whose term
   await expect(readTerms).toBeFocused();
 });
 
-test("an own or free image's panel has no licence option", async ({ page }) => {
-  for (const title of [A4, A1]) {
+// Story 4.5 (UX-DR-34): an own image shows "Your image" with the tick, its licence card and Download, and
+// never the licence to buy; a licensed one names the date, one made for the client (A4) says so.
+test("an own image's panel shows Your image, the tick, the licence card and Download, never License this image", async ({ page }) => {
+  for (const [title, line] of [
+    [A3, /^Licensed to you on \d{1,2} \w+ \d{4}\. Download it as often as you need\.$/],
+    [A4, /^Made for you\. Download it as often as you need\.$/],
+  ] as const) {
     await tile(page, title).click();
     const panel = page.getByRole("region", { name: title });
-    await expect(panel.getByRole("heading", { name: "About the image" })).toBeVisible();
-    await expect(panel.getByRole("region", { name: "Licence" })).toHaveCount(0);
+    await expect(panel.locator(".panel-file")).toHaveText("Your image");
+    await expect(panel.locator(".panel-loupe .own-tick")).toBeVisible();
+    const licence = panel.getByRole("region", { name: "Licence" });
+    await expect(licence.locator(".licence-scope")).toHaveText(line);
+    await expect(licence.getByRole("button", { name: "Read the licence terms" })).toHaveCount(title === A3 ? 1 : 0);
+    await expect(panel.getByRole("link", { name: "License this image" })).toHaveCount(0);
+    const download = panel.getByRole("button", { name: "Download" });
+    await expect(download).toHaveAttribute("aria-disabled", "true");
+    await expect(download).toHaveAccessibleDescription("Downloads open soon.");
+    await expect(panel.getByText("Downloading accepts the licence terms.")).toHaveCount(0);
   }
+});
+
+test("a free image's panel shows Free, no tick, and the terms note whose link opens the terms", async ({ page }) => {
+  await expect(tile(page, A1)).toContainText("Free");
+  await tile(page, A1).click();
+  const panel = page.getByRole("region", { name: A1 });
+  await expect(panel.locator(".panel-file")).toHaveText("Free to download");
+  await expect(panel.locator(".own-tick")).toHaveCount(0);
+  const licence = panel.getByRole("region", { name: "Licence" });
+  await expect(licence.locator(".price")).toHaveText("Free");
+  await expect(licence.getByText("Free for you. The first download records a free licence.")).toBeVisible();
+  await expect(panel.getByRole("link", { name: "License this image" })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Download" })).toHaveAttribute("aria-disabled", "true");
+  await expect(panel.getByText("Downloading accepts the licence terms.")).toBeVisible();
+  // The terms link lives in the download note only, never also in the licence card.
+  await expect(panel.getByRole("button", { name: "Read the licence terms" })).toHaveCount(0);
+  const readTerms = panel.getByRole("button", { name: "Read the terms" });
+  await readTerms.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: /^Licence terms: / })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(readTerms).toBeFocused();
+});
+
+test("every image has an alt attribute: alt text, else title, never empty", async ({ page }) => {
+  const alts = await page.getByRole("list", { name: "Images" }).locator("img").evaluateAll((imgs) => imgs.map((img) => img.getAttribute("alt") ?? ""));
+  expect(alts.length).toBeGreaterThan(0);
+  expect(alts.filter((alt) => !alt.trim())).toEqual([]);
+  // A5 has alt text, so its tile and panel use it rather than the title.
+  const tileAlt = await tile(page, A5).locator("img").getAttribute("alt");
+  expect(tileAlt?.trim()).toBeTruthy();
+  expect(tileAlt).not.toBe(A5);
+  await tile(page, A5).click();
+  const panelAlt = await page.getByRole("region", { name: A5 }).locator(".panel-loupe img").getAttribute("alt");
+  expect(panelAlt?.trim()).toBeTruthy();
+  expect(panelAlt).not.toBe(A5);
 });
 
 test("an image the client may not see, or no image at all, gives the Not found page", async ({ page }) => {

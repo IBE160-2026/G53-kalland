@@ -958,6 +958,7 @@ a.file-row-body:hover {
   overflow-wrap: anywhere;
 }
 .panel-loupe {
+  position: relative;
   height: 236px;
   background: var(--ds-color-neutral-background-tinted);
 }
@@ -1190,6 +1191,22 @@ a.file-row-body:hover {
 }
 .licence-text {
   white-space: pre-line;
+}
+/* The client download area (UX-DR-34): Download, its hint until Epic 5, and the free-download terms note. */
+.download-area {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+.download-area > .ds-button[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.download-hint,
+.download-note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ds-color-neutral-text-subtle);
 }
 .licence-option > .ds-button {
   margin-top: 8px;
