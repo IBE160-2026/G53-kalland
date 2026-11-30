@@ -5,12 +5,12 @@ import path from "node:path";
 import { exiftool } from "exiftool-vendored";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { chunksOf, listFiles, makeJpeg, makePng, useTempFileStore, withTags } from "@/test/images";
+import { chunksOf, listFiles, makeJpeg, makePng, useTempFileStore, withMakerNote, withTags } from "@/test/images";
 import { deriveImages } from "./derive";
 import { readEmbeddedMetadata } from "./embedded";
 import { MediaRejected } from "./errors";
 import { clearTempFiles } from "./files";
-import { findLocationTags } from "./location-check";
+import { findClientCopyLeaks, findLocationTags } from "./location-check";
 import { MAX_UPLOAD_BYTES, receiveUpload } from "./receive";
 import { sniffMediaType } from "./sniff";
 
@@ -160,6 +160,65 @@ describe("findLocationTags", () => {
     expect(await findLocationTags(await fileOf("planted-city.webp", planted))).toEqual(
       expect.arrayContaining(["XMP-photoshop:City", "XMP-photoshop:Country"]),
     );
+  });
+});
+
+describe("findClientCopyLeaks", () => {
+  it("finds nothing in a JPEG with only the whitelist and agency fields", async () => {
+    const clean = await withTags(await makeJpeg({ orientation: 6, icc: true }), "jpg", {
+      Copyright: "© Fjord Studio",
+      Make: "Acme",
+      Model: "Acme One",
+      ExposureTime: "1/250",
+      "XMP-dc:Title": "Ferry in Bodø harbour",
+      "XMP-dc:Description": "Taken from the quay in Bodø.",
+    });
+    expect(await findClientCopyLeaks(await fileOf("clean.jpg", clean))).toEqual([]);
+  });
+
+  it("finds a maker note, serial numbers and the owner name", async () => {
+    const tagged = await withTags(withMakerNote(await makeJpeg(), "Acme", "Acme note"), "jpg", {
+      SerialNumber: "SN-1",
+      LensSerialNumber: "LSN-1",
+      OwnerName: "Ida Berg",
+    });
+    expect(await findClientCopyLeaks(await fileOf("identifying.jpg", tagged))).toEqual(
+      expect.arrayContaining([
+        "EXIF:ExifIFD:MakerNoteUnknownText",
+        "EXIF:ExifIFD:SerialNumber",
+        "EXIF:ExifIFD:LensSerialNumber",
+        "EXIF:ExifIFD:OwnerName",
+      ]),
+    );
+  });
+
+  it("finds GPS, location text and structures in EXIF, XMP and IIM (metadata research § C)", async () => {
+    const tagged = await withTags(await makeJpeg(), "jpg", {
+      GPSLatitude: 69.65,
+      GPSLatitudeRef: "N",
+      "XMP-exif:GPSLongitude": 18.96,
+      "IPTC:City": "Tromsø",
+      "IPTC:Sub-location": "Prostneset",
+      "IPTC:Province-State": "Troms",
+      "IPTC:Country-PrimaryLocationName": "Norway",
+      "XMP-iptcCore:Location": "Quay",
+    });
+    const shown = await withTags(tagged, "jpg", { "XMP-iptcExt:LocationShownCity": "Tromsø", "XMP-iptcExt:LocationCreatedCity": "Tromsø" });
+    const hits = await findClientCopyLeaks(await fileOf("located.jpg", shown));
+    // Read with both group families; a tag whose two groups are the same has one ("IPTC:City").
+    for (const tag of [
+      "EXIF:GPS:GPSLatitude",
+      "XMP:XMP-exif:GPSLongitude",
+      "IPTC:City",
+      "IPTC:Sub-location",
+      "IPTC:Province-State",
+      "IPTC:Country-PrimaryLocationName",
+      "XMP:XMP-iptcCore:Location",
+      "XMP:XMP-iptcExt:LocationShownCity",
+      "XMP:XMP-iptcExt:LocationCreatedCity",
+    ]) {
+      expect(hits, tag).toContain(tag);
+    }
   });
 });
 

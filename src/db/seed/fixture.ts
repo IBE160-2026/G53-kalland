@@ -54,6 +54,8 @@ export type FixtureUserKey = keyof typeof fixtureUsers;
 // (AD-7); every other seed file is published, public and free. The rows that need a licence (A3, A6, A8,
 // A10, A12) are paid and licensed to Fjordkaffe: the seed grants each as Jonas, at the current price,
 // after the images are seeded (Story 1.9). Nordlys may buy A3 and A8 and sees none of the other three.
+// The three location files are free and licensed to Fjordkaffe as free downloads, so a contact downloads
+// them as own images through the real client-copy route (Story 5.2, SC-6).
 export const SEED_IMAGES_DIR = "src/db/seed/images";
 // How many image files SEED_IMAGES_DIR holds (checked by fixture.test.ts), for tests that cannot read it.
 export const SEED_IMAGE_COUNT = 22;
@@ -84,9 +86,9 @@ export const fixtureImages = {
   a12: { file: "starfish-aquarium.jpg", row: "A12", status: "archived", visibility: "public", clients: [], priceTier: "paid", licensedTo: ["fjordkaffe"] },
   a13: { file: "garden-clearing-trimmer.jpg", row: "A13", status: "draft", visibility: "public", clients: [], priceTier: "free" },
   s4: { file: "gilded-frame-corner.jpg", row: "S4", status: "published", visibility: "restricted", clients: [], priceTier: "free" },
-  gpsJpeg: { file: "tromso-harbour-gps.jpg", row: "JPEG with GPS, City and Country", status: "published", visibility: "public", clients: [], priceTier: "free" },
-  thumbnailJpeg: { file: "tabby-cat-terrace-thumbnail.jpg", row: "JPEG with an embedded thumbnail", status: "published", visibility: "public", clients: [], priceTier: "free" },
-  locationPng: { file: "jellyfish-polaria-location.png", row: "PNG with location data", status: "published", visibility: "public", clients: [], priceTier: "free" },
+  gpsJpeg: { file: "tromso-harbour-gps.jpg", row: "JPEG with GPS, City and Country", status: "published", visibility: "public", clients: [], priceTier: "free", licensedTo: ["fjordkaffe"] },
+  thumbnailJpeg: { file: "tabby-cat-terrace-thumbnail.jpg", row: "JPEG with an embedded thumbnail", status: "published", visibility: "public", clients: [], priceTier: "free", licensedTo: ["fjordkaffe"] },
+  locationPng: { file: "jellyfish-polaria-location.png", row: "PNG with location data", status: "published", visibility: "public", clients: [], priceTier: "free", licensedTo: ["fjordkaffe"] },
   fail: { file: "aquarium-jellyfish-fail.jpg", row: "Mock AI failure", status: "draft", visibility: "internal", clients: [], priceTier: "free" },
 } as const satisfies Record<string, FixtureImage>;
 

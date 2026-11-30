@@ -1,4 +1,8 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { expect, test, type Browser } from "@playwright/test";
+import { exiftool } from "exiftool-vendored";
 import {
   fixtureClients,
   fixtureImages,
@@ -8,10 +12,12 @@ import {
   type FixtureImage,
   type FixtureImageKey,
 } from "../../src/db/seed/fixture.ts";
-import { get, loginAs } from "./helpers.ts";
+import { IDENTIFYING_TAG, LOCATION_TAG } from "../../src/modules/media/location-check.ts";
+import { get, loginAs, post } from "./helpers.ts";
 
 // The access table through the real routes (AD-7, Stories 1.8 and 4.6): every row, as a contact of each
-// client, through the image page, checkout, thumbnail, preview, My images, Find images, counts and search.
+// client, through the image page, checkout, thumbnail, preview, client copy, My images, Find images, counts
+// and search.
 // Runs in the "seeded library" project, while the test database holds only the sample library, so the
 // counts are exact.
 
@@ -33,6 +39,7 @@ const TITLES = {
   a13: "Clearing an overgrown garden",
   s4: "Corner of a gilded frame",
   gpsJpeg: "Tromsø harbour reflections",
+  thumbnailJpeg: "Tabby cat at the window",
   locationPng: "Moon jellyfish in blue light",
 } as const satisfies Partial<Record<FixtureImageKey, string>>;
 
@@ -108,7 +115,7 @@ for (const user of CONTACTS) {
       const own = visible && ownedBy(image, user.client);
       const canBuy = visible && !own && image.priceTier === "paid";
       const state = !visible ? "404 and absent" : own ? "own" : canBuy ? "buyable" : "visible";
-      test(`${image.row} is ${state}: image page, checkout, thumbnail, preview, My images and Find images`, async ({ page }) => {
+      test(`${image.row} is ${state}: image page, checkout, thumbnail, preview, client copy, My images and Find images`, async ({ page }) => {
         const id = ids.get(key)!;
         const imagePage = await get(page.request, `/find-images?image=${id}`);
         expect(imagePage.status()).toBe(visible ? 200 : 404);
@@ -124,6 +131,12 @@ for (const user of CONTACTS) {
           expect(file.headers()["cache-control"]).toBe("private, no-store");
           if (visible) expect(file.headers()["content-type"]).toBe("image/webp");
         }
+
+        // Only an own image downloads as a client copy; any other is Not found, never forbidden (Story 5.2).
+        const copy = await post(page.request, `/api/images/${id}/client-copy`);
+        expect(copy.status(), "client copy").toBe(own ? 200 : 404);
+        expect(copy.headers()["cache-control"]).toBe("private, no-store");
+        if (own) expect(copy.headers()["content-disposition"]).toContain(`filename="${image.file}"`);
 
         // My images lists exactly the own images (Story 4.4).
         const mine = await (await get(page.request, "/my-images")).text();
@@ -206,3 +219,59 @@ for (const user of CONTACTS) {
     });
   });
 }
+
+// Where location and identity hide in a file (metadata research § C): the same patterns media's client-copy
+// check uses, so a checklist change reaches this test too.
+const isLeak = (key: string) => LOCATION_TAG.test(key) || IDENTIFYING_TAG.test(key);
+
+test.describe("client copies of the seed location files (SC-6)", () => {
+  let workDir: string;
+  test.beforeAll(async () => {
+    workDir = await mkdtemp(path.join(tmpdir(), "client-copy-"));
+  });
+  test.afterAll(async () => {
+    await exiftool.end();
+    await rm(workDir, { recursive: true, force: true });
+  });
+
+  // Every tag of the bytes that may not reach a client, with the values ExifTool reads.
+  async function leaks(bytes: Buffer, name: string): Promise<{ tags: string[]; values: string }> {
+    const file = path.join(workDir, name);
+    await writeFile(file, bytes);
+    const tags: Record<string, unknown> = await exiftool.readRaw(file, { readArgs: ["-a", "-G0:1", "-u"] });
+    const keys = Object.keys(tags).filter((key) => key.includes(":"));
+    return { tags: keys.filter(isLeak), values: JSON.stringify(keys.map((key) => tags[key])) };
+  }
+
+  for (const key of ["gpsJpeg", "thumbnailJpeg", "locationPng"] as const) {
+    const image: FixtureImage = fixtureImages[key];
+    test(`Jonas downloads ${image.file} with no location, thumbnail, maker note, serial or owner, and its preview and thumbnail are clean`, async ({
+      page,
+    }) => {
+      await loginAs(page, fixtureUsers.jonas);
+      const id = ids.get(key)!;
+      const copy = await post(page.request, `/api/images/${id}/client-copy`);
+      expect(copy.status()).toBe(200);
+      expect(copy.headers()["content-disposition"]).toContain(`filename="${image.file}"`);
+      const bytes = await copy.body();
+      const found = await leaks(bytes, `${key}-copy`);
+      expect(found.tags).toEqual([]);
+      for (const leak of ["69.64", "18.95", "18.94", "Norway"]) expect(found.values, leak).not.toContain(leak);
+      // The current agency title is in the copy: a place name staff (or the AI) wrote into a field stays.
+      expect(found.values).toContain(TITLES[key]);
+
+      for (const kind of ["thumbnail", "preview"]) {
+        const derived = await get(page.request, `/api/images/${id}/${kind}`);
+        expect(derived.status(), kind).toBe(200);
+        expect((await leaks(await derived.body(), `${key}-${kind}.webp`)).tags, kind).toEqual([]);
+      }
+    });
+  }
+
+  test("Emil, whose client owns none of them, gets Not found for each", async ({ page }) => {
+    await loginAs(page, fixtureUsers.emil);
+    for (const key of ["gpsJpeg", "thumbnailJpeg", "locationPng"] as const) {
+      expect((await post(page.request, `/api/images/${ids.get(key)}/client-copy`)).status(), key).toBe(404);
+    }
+  });
+});

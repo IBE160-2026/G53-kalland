@@ -3,12 +3,13 @@ import { fixtureUsers } from "../../src/db/seed/fixture.ts";
 import { loginAs } from "./helpers.ts";
 
 // My images and "Only my images" (Story 4.4, FR-28, UX-DR-39). Runs in the "seeded library" project, before
-// any test licenses or publishes images, so Fjordkaffe owns exactly its six seeded rows.
+// any test licenses or publishes images, so Fjordkaffe owns exactly its nine seeded rows.
 
 // Titles from the mock AI fixtures of Fjordkaffe's own seed images: A3, A6, A8, A10 and A12 (paid and
-// licensed) and A4 (free, restricted to Fjordkaffe).
+// licensed), A4 (free, restricted to Fjordkaffe) and the three location files (free, licensed as free
+// downloads, Story 5.2).
 const OWN_PAID = ["Coastline from a plane window", "Birch-lined path in the thaw", "King crab at the glass", "Seal swimming past the window", "Starfish and sea anemone"];
-const OWN_FREE = ["Venison dinner with red wine"];
+const OWN_FREE = ["Venison dinner with red wine", "Tromsø harbour reflections", "Tabby cat at the window", "Moon jellyfish in blue light"];
 const OWN = [...OWN_PAID, ...OWN_FREE];
 
 function wall(page: Page) {
@@ -32,16 +33,16 @@ test("My images lists exactly the client's own images, each with the tick and Yo
   await expect(page).toHaveURL(/\/my-images$/);
   await expect(page.getByRole("link", { name: "My images" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { level: 1, name: "My images" })).toBeAttached();
-  await expect(page.getByText("6 images, newest first")).toBeVisible();
+  await expect(page.getByText("9 images, newest first")).toBeVisible();
   expect(await tileTitles(page)).toEqual(OWN.toSorted());
   const tiles = wall(page).getByRole("button");
-  for (let i = 0; i < 6; i += 1) {
+  for (let i = 0; i < OWN.length; i += 1) {
     await expect(tiles.nth(i)).toContainText("Yours to download");
     await expect(tiles.nth(i).locator(".own-tick")).toBeVisible();
   }
 
   // The sidebar has Price and Date taken, no "Only my images", and notes the own-image count.
-  await expect(filters(page).getByText("6 images are yours to download.")).toBeVisible();
+  await expect(filters(page).getByText("9 images are yours to download.")).toBeVisible();
   await expect(filters(page).getByRole("checkbox", { name: "Paid" })).toBeVisible();
   await expect(filters(page).getByLabel("From")).toBeVisible();
   await expect(filters(page).getByRole("checkbox", { name: "Only my images" })).toHaveCount(0);
@@ -49,10 +50,10 @@ test("My images lists exactly the client's own images, each with the tick and Yo
 
 test("Only my images on Find images gives the same set as My images, and its chip removes it", async ({ page }) => {
   await page.goto("/find-images");
-  await expect(filters(page).getByText("6 images are yours to download.")).toBeVisible();
+  await expect(filters(page).getByText("9 images are yours to download.")).toBeVisible();
   await filters(page).getByRole("checkbox", { name: "Only my images" }).check();
   await expect(page).toHaveURL(/\/find-images\?own=1$/);
-  await expect(page.getByText("6 images, newest first")).toBeVisible();
+  await expect(page.getByText("9 images, newest first")).toBeVisible();
   expect(await tileTitles(page)).toEqual(OWN.toSorted());
 
   const chips = page.getByRole("list", { name: "Active filters" });
@@ -72,13 +73,14 @@ test("Price on My images filters by tier: own paid images are Paid", async ({ pa
   await filters(page).getByRole("checkbox", { name: "Paid" }).uncheck();
   await filters(page).getByRole("checkbox", { name: "Free" }).check();
   await expect(page).toHaveURL(/\/my-images\?price=free$/);
-  await expect(page.getByText("1 image, newest first")).toBeVisible();
-  expect(await tileTitles(page)).toEqual(OWN_FREE);
+  await expect(page.getByText("4 images, newest first")).toBeVisible();
+  expect(await tileTitles(page)).toEqual(OWN_FREE.toSorted());
 
   // Selecting keeps the filter.
+  const first = (await wall(page).locator(".wall-tile-title").first().textContent()) ?? "";
   await wall(page).getByRole("button").first().click();
   await expect(page).toHaveURL(/\/my-images\?price=free&image=[0-9a-f-]{36}&page=1$/);
-  await expect(page.getByRole("region", { name: OWN_FREE[0] })).toBeVisible();
+  await expect(page.getByRole("region", { name: first })).toBeVisible();
 });
 
 test("a visible image that is not own gives Not found on My images", async ({ page }) => {

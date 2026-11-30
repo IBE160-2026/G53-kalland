@@ -57,3 +57,39 @@ export async function listFiles(dir: string): Promise<string[]> {
 export async function* chunksOf(bytes: Buffer, size = 16 * 1024): AsyncGenerator<Uint8Array> {
   for (let i = 0; i < bytes.length; i += size) yield bytes.subarray(i, i + size);
 }
+
+// A JPEG with an EXIF maker note (tag 0x927C in the Exif IFD) and Make, inserted as an APP1 segment by hand:
+// ExifTool cannot create maker notes and sharp does not write them. ExifTool reads an unknown maker's note
+// as ExifIFD:MakerNoteUnknownText.
+export function withMakerNote(jpeg: Buffer, make: string, note: string): Buffer {
+  const makeBytes = Buffer.from(`${make}\0`, "latin1");
+  const noteBytes = Buffer.from(note, "latin1");
+  // TIFF header (8), IFD0 with Make and the Exif IFD pointer (2 + 2 × 12 + 4), the Exif IFD with the maker
+  // note (2 + 12 + 4), then the two values.
+  const ifd0 = 8;
+  const exifIfd = ifd0 + 30;
+  const makeAt = exifIfd + 18;
+  const noteAt = makeAt + makeBytes.length;
+  const tiff = Buffer.alloc(noteAt + noteBytes.length);
+  tiff.write("II", 0, "latin1");
+  tiff.writeUInt16LE(42, 2);
+  tiff.writeUInt32LE(ifd0, 4);
+  tiff.writeUInt16LE(2, ifd0);
+  const entry = (at: number, tag: number, type: number, count: number, value: number) => {
+    tiff.writeUInt16LE(tag, at);
+    tiff.writeUInt16LE(type, at + 2);
+    tiff.writeUInt32LE(count, at + 4);
+    tiff.writeUInt32LE(value, at + 8);
+  };
+  entry(ifd0 + 2, 0x010f, 2, makeBytes.length, makeAt);
+  entry(ifd0 + 14, 0x8769, 4, 1, exifIfd);
+  tiff.writeUInt32LE(0, ifd0 + 26);
+  tiff.writeUInt16LE(1, exifIfd);
+  entry(exifIfd + 2, 0x927c, 7, noteBytes.length, noteAt);
+  tiff.writeUInt32LE(0, exifIfd + 14);
+  makeBytes.copy(tiff, makeAt);
+  noteBytes.copy(tiff, noteAt);
+  const app1 = Buffer.concat([Buffer.from([0xff, 0xe1, 0, 0]), Buffer.from("Exif\0\0", "latin1"), tiff]);
+  app1.writeUInt16BE(app1.length - 2, 2);
+  return Buffer.concat([jpeg.subarray(0, 2), app1, jpeg.subarray(2)]);
+}

@@ -27,6 +27,8 @@ COPY package.json playwright.config.ts ./
 COPY tests/e2e ./tests/e2e
 # The named seed users and sample-image fixture (pure data) that the e2e tests use.
 COPY src/db/seed/fixture.ts ./src/db/seed/fixture.ts
+# The client-copy leak patterns, which the SC-6 test checks downloaded copies against.
+COPY src/modules/media/location-check.ts ./src/modules/media/location-check.ts
 # The route tree, read as text by the role-separation test to find every staff and client route (never imported).
 COPY src/app ./src/app
 CMD ["npx", "playwright", "test"]

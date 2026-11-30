@@ -8,9 +8,11 @@ import { fileVersions, imageClients, imageKeywords, images } from "@/db/schema";
 import { fixtureUsers, type FixtureUser } from "@/db/seed/fixture";
 import { PLACEHOLDER_OUTPUT } from "@/modules/ai/providers/mock";
 import { createUploadRows } from "@/modules/images";
+import { currentLicenceType, grantLicence } from "@/modules/licences";
 import { SESSION_COOKIE } from "@/modules/auth/cookies";
-import { listFiles, makeJpeg, useTempFileStore } from "@/test/images";
+import { listFiles, makeJpeg, useTempFileStore, withTags } from "@/test/images";
 import { loginAs } from "@/test/login-as";
+import { POST as postClientCopy } from "./[id]/client-copy/route";
 import { PUT } from "./[id]/file/route";
 import { GET as getPreview } from "./[id]/preview/route";
 import { GET as getStaffCopy } from "./[id]/staff-copy/route";
@@ -32,6 +34,16 @@ vi.mock("next/navigation", () => ({
     throw new Error("forbidden");
   },
 }));
+
+// Plants a leak in a client copy on demand (fail closed), without touching the real check otherwise.
+const plant = vi.hoisted(() => ({ leak: false }));
+vi.mock("@/modules/media/location-check", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/modules/media/location-check")>();
+  return {
+    ...original,
+    findClientCopyLeaks: async (file: string) => (plant.leak ? ["EXIF:GPS:GPSLatitude"] : original.findClientCopyLeaks(file)),
+  };
+});
 
 const APP_ORIGIN = "http://localhost:3000";
 let storeDir: string;
@@ -188,10 +200,15 @@ function get(route: FileRoute, imageId: string, kind: string) {
 }
 
 // An uploaded image (a real file) in the given access state, restricted to the clients of `listedFor`.
-async function uploadedImage(state: Partial<typeof images.$inferInsert> = {}, listedFor: FixtureUser[] = []): Promise<string> {
-  const imageId = await newRow();
+async function uploadedImage(
+  state: Partial<typeof images.$inferInsert> = {},
+  listedFor: FixtureUser[] = [],
+  bytes?: Buffer,
+  filename?: string,
+): Promise<string> {
+  const imageId = await newRow(filename);
   await as(fixtureUsers.ida);
-  await PUT(...put(imageId, new Uint8Array(await makeJpeg())));
+  await PUT(...put(imageId, new Uint8Array(bytes ?? (await makeJpeg()))));
   if (Object.keys(state).length > 0) await getDb().update(images).set(state).where(eq(images.id, imageId));
   for (const contact of listedFor) {
     const { actor } = await loginAs(contact);
@@ -331,6 +348,145 @@ describe("GET /api/images/[id]/staff-copy", () => {
     await writeFile(await originalPath(imageId), "not an image any more");
     await as(fixtureUsers.ida);
     const response = await staffCopy(imageId);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: "errors.unexpected" });
+    expect(await tmpFiles()).toEqual([]);
+  });
+});
+
+describe("POST /api/images/[id]/client-copy", () => {
+  const PUBLISHED = { status: "published", publishedAt: new Date() } as const;
+  // Own through the restricted list (A4): published, free, restricted to Fjordkaffe.
+  const OWN_LISTED = { ...PUBLISHED, visibility: "restricted", priceTier: "free" } as const;
+
+  function clientCopy(imageId: string, origin: string | null = APP_ORIGIN) {
+    const headers = new Headers();
+    if (origin) headers.set("origin", origin);
+    return postClientCopy(new Request(`${APP_ORIGIN}/api/images/${imageId}/client-copy`, { method: "POST", headers }), context(imageId));
+  }
+
+  async function tmpFiles(): Promise<string[]> {
+    return (await listFiles(storeDir)).filter((file) => file.startsWith("tmp/"));
+  }
+
+  async function originalPath(imageId: string): Promise<string> {
+    const [version] = await getDb().select({ id: fileVersions.id }).from(fileVersions).where(eq(fileVersions.imageId, imageId));
+    return path.join(storeDir, "originals", version.id);
+  }
+
+  async function savedCopy(response: Response): Promise<string> {
+    const file = path.join(storeDir, `${crypto.randomUUID()}.jpg`);
+    await writeFile(file, Buffer.from(await response.arrayBuffer()));
+    return file;
+  }
+
+  it("streams an own image's client copy with the row's agency fields and no location, under its original name, then deletes it", async () => {
+    const located = await withTags(await makeJpeg(), "jpg", { GPSLatitude: 69.65, GPSLatitudeRef: "N", "XMP-photoshop:City": "Tromsø" });
+    const imageId = await uploadedImage(OWN_LISTED, [fixtureUsers.jonas], located, "Brygge på kaia.jpg");
+    const title = `Corrected ${crypto.randomUUID()}`;
+    await getDb().update(images).set({ title, placeName: "Bodø", latitude: 67.28, longitude: 14.4 }).where(eq(images.id, imageId));
+
+    await as(fixtureUsers.kari);
+    const response = await clientCopy(imageId);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/jpeg");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("content-disposition")).toBe(
+      `attachment; filename="Brygge p_ kaia.jpg"; filename*=UTF-8''Brygge%20p%C3%A5%20kaia.jpg`,
+    );
+    const length = Number(response.headers.get("content-length"));
+    const file = await savedCopy(response);
+    const tags = await exiftool.readRaw(file, { readArgs: ["-a", "-G1"] });
+    await rm(file);
+    expect(tags).toMatchObject({ "XMP-dc:Title": title, "IPTC:ObjectName": title });
+    expect(Object.keys(tags).join(" ")).not.toMatch(/GPS|City|Location/);
+    expect(JSON.stringify(tags)).not.toContain("Bodø");
+    expect(length).toBeGreaterThan(0);
+    await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
+  });
+
+  it("deletes the copy when the download is cancelled", async () => {
+    const imageId = await uploadedImage(OWN_LISTED, [fixtureUsers.jonas]);
+    await as(fixtureUsers.jonas);
+    const response = await clientCopy(imageId);
+    expect(response.status).toBe(200);
+    await response.body?.cancel();
+    await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
+  });
+
+  it("serves a licensed image (A3) to the client that holds the licence", async () => {
+    const imageId = await uploadedImage({ ...PUBLISHED, visibility: "public", priceTier: "paid" });
+    const jonas = await as(fixtureUsers.jonas);
+    await getDb().transaction(async (tx) => {
+      const type = (await currentLicenceType(tx))!;
+      await grantLicence(tx, jonas, { imageId, source: "purchase", licenceTypeId: type.id, priceMinor: type.priceMinor, currency: type.currency });
+    });
+    const response = await clientCopy(imageId);
+    expect(response.status).toBe(200);
+    await response.arrayBuffer();
+    // Nordlys sees the public paid image but holds no licence.
+    await as(fixtureUsers.emil);
+    expect((await clientCopy(imageId)).status).toBe(404);
+    await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
+  });
+
+  it("answers 404, never 403, for a visible image that is not own, an invisible one and an unknown or malformed id", async () => {
+    const freePublic = await uploadedImage({ ...PUBLISHED, visibility: "public", priceTier: "free" });
+    const paidPublic = await uploadedImage({ ...PUBLISHED, visibility: "public", priceTier: "paid" });
+    const paidListed = await uploadedImage({ ...PUBLISHED, visibility: "restricted", priceTier: "paid" }, [fixtureUsers.jonas]);
+    const otherClient = await uploadedImage(OWN_LISTED, [fixtureUsers.emil]);
+    const internal = await uploadedImage({ ...PUBLISHED, visibility: "internal", priceTier: "free" });
+    const draft = await uploadedImage({ status: "draft", visibility: "public" });
+    await as(fixtureUsers.jonas);
+    for (const imageId of [freePublic, paidPublic, paidListed, otherClient, internal, draft, crypto.randomUUID(), "not-a-uuid"]) {
+      const response = await clientCopy(imageId);
+      expect(response.status, imageId).toBe(404);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      expect(await response.json()).toEqual({ error: "errors.notFound" });
+    }
+    expect(await tmpFiles()).toEqual([]);
+  });
+
+  it("answers 403 to a foreign Origin, and to a missing one, without building a copy", async () => {
+    const imageId = await uploadedImage(OWN_LISTED, [fixtureUsers.jonas]);
+    await as(fixtureUsers.jonas);
+    for (const origin of ["https://evil.example", null]) {
+      const response = await clientCopy(imageId, origin);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ error: "errors.forbidden" });
+    }
+    expect(await tmpFiles()).toEqual([]);
+  });
+
+  it("is forbidden to staff, and sends a request without a session to Login", async () => {
+    const imageId = await uploadedImage(OWN_LISTED, [fixtureUsers.jonas]);
+    await as(fixtureUsers.ida);
+    await expect(clientCopy(imageId)).rejects.toThrow("forbidden");
+    request.cookies.clear();
+    await expect(clientCopy(imageId)).rejects.toThrow(/^redirect:\/login/);
+  });
+
+  it("answers 500 with the generic message, streams nothing and leaves no temp file when the check finds a leak", async () => {
+    const imageId = await uploadedImage(OWN_LISTED, [fixtureUsers.jonas]);
+    await as(fixtureUsers.jonas);
+    plant.leak = true;
+    try {
+      const response = await clientCopy(imageId);
+      expect(response.status).toBe(500);
+      expect(response.headers.get("content-disposition")).toBeNull();
+      expect(await response.json()).toEqual({ error: "errors.unexpected" });
+    } finally {
+      plant.leak = false;
+    }
+    expect(await tmpFiles()).toEqual([]);
+  });
+
+  it("answers 500 with the generic message and leaves no temp file when the copy cannot be built", async () => {
+    const imageId = await uploadedImage(OWN_LISTED, [fixtureUsers.jonas]);
+    await writeFile(await originalPath(imageId), "not an image any more");
+    await as(fixtureUsers.jonas);
+    const response = await clientCopy(imageId);
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: "errors.unexpected" });
     expect(await tmpFiles()).toEqual([]);

@@ -31,6 +31,11 @@ export async function get(request: APIRequestContext, path: string) {
   return request.get(path, { headers: { Origin: process.env.APP_ORIGIN ?? "http://localhost:3000" }, maxRedirects: 0 });
 }
 
+// A POST as the logged-in user of `request`, with the app's Origin and without following redirects.
+export async function post(request: APIRequestContext, path: string) {
+  return request.post(path, { headers: { Origin: process.env.APP_ORIGIN ?? "http://localhost:3000" }, maxRedirects: 0 });
+}
+
 // Toggle group items are radios inside their labels; the label takes the click.
 export async function chooseOption(panel: Locator, option: string) {
   await panel.locator("label", { hasText: new RegExp(`^${option}$`) }).click();

@@ -30,6 +30,7 @@ const plant = vi.hoisted(() => ({ locationHit: false }));
 vi.mock("@/modules/media/location-check", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/modules/media/location-check")>();
   return {
+    ...original,
     findLocationTags: async (file: string) => (plant.locationHit ? ["GPS:GPSLatitude"] : original.findLocationTags(file)),
   };
 });
