@@ -131,7 +131,8 @@
       "howMade": "How the metadata was made",
       "provider": "Written by",
       "promptVersion": "Prompt version",
-      "openFullPage": "Open full image page"
+      "openFullPage": "Open full image page",
+      "staffCopy": "Staff copy"
     },
     "access": {
       "visibility": "Visibility",

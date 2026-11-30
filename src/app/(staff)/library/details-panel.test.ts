@@ -107,5 +107,11 @@ describe("DetailsPanel variants", () => {
     const html = render("page", { processingState: "uploading", width: null, height: null });
     expect(html).not.toContain("<img");
     for (const section of ["Who can see it", "Metadata", "Camera details"]) expect(html).toContain(section);
+    expect(html).not.toContain("staff-copy");
+  });
+
+  it("an image with a stored file offers a staff copy download in view mode", () => {
+    expect(render("panel")).toMatch(new RegExp(`<a[^>]*href="/api/images/${ID}/staff-copy"[^>]*download`));
+    expect(render("page")).toContain(`href="/api/images/${ID}/staff-copy"`);
   });
 });

@@ -6,7 +6,7 @@ import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Dropdown } from "@digdir/designsystemet-react";
-import { MoreIcon, OpenIcon } from "@/app/_components/shell/icons";
+import { DownloadIcon, MoreIcon, OpenIcon } from "@/app/_components/shell/icons";
 import { StatusTag } from "@/app/_components/status-tag";
 import type { DraftFieldErrorKey, DraftFieldErrors, DraftFields, DraftKeyword, ImageEditField, LibraryImage } from "@/modules/images";
 import { CameraData } from "../upload/upload-details";
@@ -166,6 +166,8 @@ export function DetailsPanel({
 
   const unfinished = UNFINISHED.includes(image.processingState);
   const canPublish = image.status === "draft";
+  // The width comes from the latest file version, set when the file is stored: then a staff copy can be made.
+  const hasFile = image.width !== null;
   const archived = image.status === "archived";
 
   function startEdit() {
@@ -549,6 +551,14 @@ export function DetailsPanel({
                 aria-describedby={unfinished ? reasonId : undefined}
               >
                 {t("panel.publish")}
+              </Button>
+            )}
+            {hasFile && (
+              <Button asChild variant={canPublish ? "secondary" : "primary"}>
+                <a href={`/api/images/${image.id}/staff-copy`} download>
+                  <DownloadIcon />
+                  {t("panel.staffCopy")}
+                </a>
               </Button>
             )}
             <Button ref={editRef} variant="secondary" onClick={startEdit} disabled={pending}>
