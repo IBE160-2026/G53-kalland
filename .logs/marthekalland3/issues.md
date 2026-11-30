@@ -119,3 +119,4 @@
 - [ ] 2026-11-30 [4-2-archive-restore-and-access](958-2026-11-30-08-27-12-4-2-archive-restore-and-access.md) — decide: a never-published draft that is archived counts as "Published" in its Upload batch (`batch-progress.ts`)
 - [ ] 2026-11-30 [4-2-archive-restore-and-access](958-2026-11-30-08-27-12-4-2-archive-restore-and-access.md) — the Library panel closes when an action leaves the image outside the active filters (deferred-work.md)
 - [ ] 2026-11-30 [4-2-archive-restore-and-access](958-2026-11-30-08-27-12-4-2-archive-restore-and-access.md) — e2e can fail at the first login with a stale shared `crm-dam-app:local` image; consider a per-worktree image tag
+- [ ] 2026-11-30 [4-3-image-full-page](957-2026-11-30-09-16-35-4-3-image-full-page.md) — check story 4.3 by hand with `docker compose up` as Ida: open the page from a filtered Library, Back, edit and the leave dialog, and the page at 360 px (only checked in CSS)
