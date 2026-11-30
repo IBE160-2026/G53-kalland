@@ -14,11 +14,13 @@ import { LicenceTermsDialog } from "./licence-terms-dialog";
 // - buyable (A2, A5): the licence option with its price, scope, terms and "License this image";
 // - own (A3, A4, A6, A8, A10, A12): the licence card (the client's licence, or "Made for you" for an own
 //   image with no licence, A4) and the download area;
-// - free (A1): the licence card for a free first download and the download area with the terms note.
+// - free (A1): the licence card for a free first download and the download area.
+// A download that records a licence (A1, and A4 with no licence yet; Story 5.3) shows the terms note under
+// Download, and the page reloads after it, so the panel shows the new licence and the tick.
 // `text` is the licence text "Read the licence terms" opens; null leaves the link out.
 export type PanelLicence =
   | { kind: "buyable"; name: string; priceLabel: string; text: string | null }
-  | { kind: "own"; name: string; priceLabel: string; line: string; text: string | null }
+  | { kind: "own"; name: string; priceLabel: string; line: string; text: string | null; grantsOnDownload: boolean }
   | { kind: "free"; name: string; priceLabel: string; text: string | null };
 
 type Field = { label: string; value: string | null };
@@ -47,6 +49,7 @@ function Fields({ fields }: { fields: Field[] }) {
 // All image text is untrusted and rendered as escaped React text.
 export async function ClientDetailsPanel({ image, licence }: { image: ClientImage; licence: PanelLicence }) {
   const t = await getTranslations("findImages");
+  const grantsOnDownload = licence.kind === "free" || (licence.kind === "own" && licence.grantsOnDownload);
   const titleId = `panel-title-${image.id}`;
   const orientation =
     image.width === null || image.height === null
@@ -115,7 +118,8 @@ export async function ClientDetailsPanel({ image, licence }: { image: ClientImag
         <p className="licence-scope">
           {licence.kind === "buyable" ? t("licence.scope") : licence.kind === "own" ? licence.line : t("licence.freeFor")}
         </p>
-        {licence.text && licence.kind !== "free" && <LicenceTermsDialog name={licence.name} text={licence.text} />}
+        {/* A download that records a licence links its terms from the note under Download instead. */}
+        {licence.text && !grantsOnDownload && <LicenceTermsDialog name={licence.name} text={licence.text} />}
         {licence.kind === "buyable" && (
           <Button asChild data-size="sm">
             <NextLink href={`/checkout?image=${image.id}`}>{t("licence.licenseImage")}</NextLink>
@@ -125,21 +129,8 @@ export async function ClientDetailsPanel({ image, licence }: { image: ClientImag
 
       {licence.kind !== "buyable" && (
         <section className="download-area" aria-label={t("download.title")}>
-          {licence.kind === "own" ? (
-            <ClientDownloadButton imageId={image.id} />
-          ) : (
-            <>
-              {/* A free first download records a licence, which arrives with Story 5.3: until then the
-                  button is in place but does nothing (decision, 2026-11-30). */}
-              <Button data-size="sm" aria-disabled="true" aria-describedby={`download-soon-${image.id}`}>
-                {t("download.button")}
-              </Button>
-              <p id={`download-soon-${image.id}`} className="download-hint">
-                {t("download.soon")}
-              </p>
-            </>
-          )}
-          {licence.kind === "free" && (
+          <ClientDownloadButton imageId={image.id} refreshAfter={grantsOnDownload} />
+          {grantsOnDownload && (
             // A div, not a p: the terms dialog renders a <dialog> with block content.
             <div className="download-note">
               {t("download.termsNote")}{" "}

@@ -90,7 +90,7 @@ With `SEED_ON_START=true`, the app also seeds a sample library when it starts wi
 
 The photos are the developer's own: **Photos by Marthe Kalland, © all rights reserved, used only as sample data in this repo.** None comes from a stock site. [`SOURCES.md`](src/db/seed/images/SOURCES.md) lists each file with its author, licence and notes, and the commands that prepared them (at most 1600 px and under 500 KB, all camera metadata removed).
 
-Which seeded client sees what, by row of the PRD's access table. An own image is one the client may use: it shows with a tick and "Yours to download", and the client may download it without buying. The seed licenses A3, A6, A8, A10 and A12 to Fjordkaffe AS, each as a purchase by Jonas Fjell at the current price, and the three location test files below as free downloads (0 USD), so Ida sees eight licences in Licences on a fresh start.
+Which seeded client sees what, by row of the PRD's access table. An own image is one the client may use: it shows with a tick and "Yours to download", and the client may download it without buying. A contact's first download of a free image records a free licence (0 USD) for their client, so it stays the client's own after staff change its access or price. The seed licenses A3, A6, A8, A10 and A12 to Fjordkaffe AS, each as a purchase by Jonas Fjell at the current price, and the three location test files below as free downloads (0 USD), so Ida sees eight licences in Licences on a fresh start.
 
 | Row | File | Status | Visibility | Price | Fjordkaffe AS | Nordlys Sykkel AS |
 | --- | --- | --- | --- | --- | --- | --- |

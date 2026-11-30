@@ -4,11 +4,12 @@ import { eq } from "drizzle-orm";
 import { exiftool } from "exiftool-vendored";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
-import { fileVersions, imageClients, imageKeywords, images } from "@/db/schema";
+import { fileVersions, imageClients, imageKeywords, images, licences } from "@/db/schema";
 import { fixtureUsers, type FixtureUser } from "@/db/seed/fixture";
 import { PLACEHOLDER_OUTPUT } from "@/modules/ai/providers/mock";
+import { clientCopy as downloadClientCopy } from "@/modules/downloads";
 import { createUploadRows } from "@/modules/images";
-import { currentLicenceType, grantLicence } from "@/modules/licences";
+import { currentLicenceText, currentLicenceType, grantLicence } from "@/modules/licences";
 import { SESSION_COOKIE } from "@/modules/auth/cookies";
 import { listFiles, makeJpeg, useTempFileStore, withTags } from "@/test/images";
 import { loginAs } from "@/test/login-as";
@@ -42,6 +43,17 @@ vi.mock("@/modules/media/location-check", async (importOriginal) => {
   return {
     ...original,
     findClientCopyLeaks: async (file: string) => (plant.leak ? ["EXIF:GPS:GPSLatitude"] : original.findClientCopyLeaks(file)),
+  };
+});
+
+// Makes the free licence grant fail on demand, after the copy was built (Story 5.3).
+const failGrant = vi.hoisted(() => ({ on: false }));
+vi.mock("@/modules/licences", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/modules/licences")>();
+  return {
+    ...original,
+    grantFreeLicence: (...args: Parameters<typeof original.grantFreeLicence>) =>
+      failGrant.on ? Promise.reject(new Error("Planted grant failure")) : original.grantFreeLicence(...args),
   };
 });
 
@@ -374,6 +386,10 @@ describe("POST /api/images/[id]/client-copy", () => {
     return path.join(storeDir, "originals", version.id);
   }
 
+  async function licenceRows(imageId: string) {
+    return getDb().select().from(licences).where(eq(licences.imageId, imageId));
+  }
+
   async function savedCopy(response: Response): Promise<string> {
     const file = path.join(storeDir, `${crypto.randomUUID()}.jpg`);
     await writeFile(file, Buffer.from(await response.arrayBuffer()));
@@ -425,21 +441,22 @@ describe("POST /api/images/[id]/client-copy", () => {
     const response = await clientCopy(imageId);
     expect(response.status).toBe(200);
     await response.arrayBuffer();
+    // A purchased image records nothing more.
+    expect(await licenceRows(imageId)).toMatchObject([{ source: "purchase" }]);
     // Nordlys sees the public paid image but holds no licence.
     await as(fixtureUsers.emil);
     expect((await clientCopy(imageId)).status).toBe(404);
     await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
   });
 
-  it("answers 404, never 403, for a visible image that is not own, an invisible one and an unknown or malformed id", async () => {
-    const freePublic = await uploadedImage({ ...PUBLISHED, visibility: "public", priceTier: "free" });
+  it("answers 404, never 403, for a visible image it may not download, an invisible one and an unknown or malformed id", async () => {
     const paidPublic = await uploadedImage({ ...PUBLISHED, visibility: "public", priceTier: "paid" });
     const paidListed = await uploadedImage({ ...PUBLISHED, visibility: "restricted", priceTier: "paid" }, [fixtureUsers.jonas]);
     const otherClient = await uploadedImage(OWN_LISTED, [fixtureUsers.emil]);
     const internal = await uploadedImage({ ...PUBLISHED, visibility: "internal", priceTier: "free" });
     const draft = await uploadedImage({ status: "draft", visibility: "public" });
     await as(fixtureUsers.jonas);
-    for (const imageId of [freePublic, paidPublic, paidListed, otherClient, internal, draft, crypto.randomUUID(), "not-a-uuid"]) {
+    for (const imageId of [paidPublic, paidListed, otherClient, internal, draft, crypto.randomUUID(), "not-a-uuid"]) {
       const response = await clientCopy(imageId);
       expect(response.status, imageId).toBe(404);
       expect(response.headers.get("cache-control")).toBe("private, no-store");
@@ -465,6 +482,113 @@ describe("POST /api/images/[id]/client-copy", () => {
     await expect(clientCopy(imageId)).rejects.toThrow("forbidden");
     request.cookies.clear();
     await expect(clientCopy(imageId)).rejects.toThrow(/^redirect:\/login/);
+  });
+
+  describe("a free image's first download (Story 5.3)", () => {
+    const FREE_PUBLIC = { ...PUBLISHED, visibility: "public", priceTier: "free" } as const;
+
+    it("records one free licence for a public free image (A1), then serves repeat downloads without another", async () => {
+      const imageId = await uploadedImage(FREE_PUBLIC);
+      const title = `Free ${crypto.randomUUID()}`;
+      await getDb().update(images).set({ title }).where(eq(images.id, imageId));
+      const jonas = await as(fixtureUsers.jonas);
+      const response = await clientCopy(imageId);
+      expect(response.status).toBe(200);
+      await response.arrayBuffer();
+      const type = (await currentLicenceType(getDb()))!;
+      const text = (await currentLicenceText(getDb(), type.id))!;
+      expect(await licenceRows(imageId)).toMatchObject([
+        {
+          clientId: jonas.clientId,
+          contactId: jonas.userId,
+          imageTitle: title,
+          source: "free_download",
+          priceMinor: 0,
+          currency: type.currency,
+          licenceTypeId: type.id,
+          licenceTextId: text.id,
+          revokedAt: null,
+        },
+      ]);
+      for (let i = 0; i < 2; i += 1) {
+        const again = await clientCopy(imageId);
+        expect(again.status).toBe(200);
+        await again.arrayBuffer();
+      }
+      expect(await licenceRows(imageId)).toHaveLength(1);
+      await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
+    });
+
+    it("records a free licence for an own image made for the client (A4)", async () => {
+      const imageId = await uploadedImage(OWN_LISTED, [fixtureUsers.jonas]);
+      await as(fixtureUsers.jonas);
+      const response = await clientCopy(imageId);
+      expect(response.status).toBe(200);
+      await response.arrayBuffer();
+      expect(await licenceRows(imageId)).toMatchObject([{ source: "free_download", priceMinor: 0 }]);
+    });
+
+    it("records exactly one active licence when two contacts of one client download at the same moment (S5)", async () => {
+      const imageId = await uploadedImage(FREE_PUBLIC);
+      const { actor: jonas } = await loginAs(fixtureUsers.jonas);
+      const { actor: kari } = await loginAs(fixtureUsers.kari);
+      expect(kari.clientId).toBe(jonas.clientId);
+      // At the downloads module, with one actor each: the route test's cookie jar holds one session at a time.
+      const copies = await Promise.all([downloadClientCopy(jonas, imageId), downloadClientCopy(kari, imageId)]);
+      for (const copy of copies) copy.stream.destroy();
+      await Promise.all(copies.map((copy) => copy.cleanup()));
+      expect(await licenceRows(imageId)).toHaveLength(1);
+    });
+
+    it("keeps a downloaded free image own after staff unlist the client or make it paid (S15)", async () => {
+      const imageId = await uploadedImage(OWN_LISTED, [fixtureUsers.jonas]);
+      await as(fixtureUsers.jonas);
+      await (await clientCopy(imageId)).arrayBuffer();
+      await getDb().delete(imageClients).where(eq(imageClients.imageId, imageId));
+      await getDb().update(images).set({ priceTier: "paid" }).where(eq(images.id, imageId));
+      const response = await clientCopy(imageId);
+      expect(response.status).toBe(200);
+      await response.arrayBuffer();
+      expect(await licenceRows(imageId)).toHaveLength(1);
+    });
+
+    it("records no licence and serves nothing when the copy fails its check, before any grant", async () => {
+      const imageId = await uploadedImage(FREE_PUBLIC);
+      await as(fixtureUsers.jonas);
+      plant.leak = true;
+      try {
+        const response = await clientCopy(imageId);
+        expect(response.status).toBe(500);
+        expect(await response.json()).toEqual({ error: "errors.unexpected" });
+      } finally {
+        plant.leak = false;
+      }
+      expect(await licenceRows(imageId)).toEqual([]);
+      expect(await tmpFiles()).toEqual([]);
+    });
+
+    it("deletes the built copy and serves nothing when the grant fails after the build", async () => {
+      const imageId = await uploadedImage(FREE_PUBLIC);
+      await as(fixtureUsers.jonas);
+      failGrant.on = true;
+      try {
+        const response = await clientCopy(imageId);
+        expect(response.status).toBe(500);
+        expect(response.headers.get("content-disposition")).toBeNull();
+        expect(await response.json()).toEqual({ error: "errors.unexpected" });
+      } finally {
+        failGrant.on = false;
+      }
+      expect(await licenceRows(imageId)).toEqual([]);
+      expect(await tmpFiles()).toEqual([]);
+    });
+
+    it("records no licence for a paid image it may not download (A2, A5)", async () => {
+      const paidPublic = await uploadedImage({ ...PUBLISHED, visibility: "public", priceTier: "paid" });
+      await as(fixtureUsers.jonas);
+      expect((await clientCopy(paidPublic)).status).toBe(404);
+      expect(await licenceRows(paidPublic)).toEqual([]);
+    });
   });
 
   it("answers 500 with the generic message, streams nothing and leaves no temp file when the check finds a leak", async () => {

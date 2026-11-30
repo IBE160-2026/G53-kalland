@@ -114,6 +114,8 @@ for (const user of CONTACTS) {
       const visible = visibleTo(image, user.client);
       const own = visible && ownedBy(image, user.client);
       const canBuy = visible && !own && image.priceTier === "paid";
+      // A free image the client holds no licence for (A1, A4, A7): its first download records one (Story 5.3).
+      const grantsLicence = visible && image.priceTier === "free" && !(image.licensedTo ?? []).includes(user.client);
       const state = !visible ? "404 and absent" : own ? "own" : canBuy ? "buyable" : "visible";
       test(`${image.row} is ${state}: image page, checkout, thumbnail, preview, client copy, My images and Find images`, async ({ page }) => {
         const id = ids.get(key)!;
@@ -132,11 +134,15 @@ for (const user of CONTACTS) {
           if (visible) expect(file.headers()["content-type"]).toBe("image/webp");
         }
 
-        // Only an own image downloads as a client copy; any other is Not found, never forbidden (Story 5.2).
-        const copy = await post(page.request, `/api/images/${id}/client-copy`);
-        expect(copy.status(), "client copy").toBe(own ? 200 : 404);
-        expect(copy.headers()["cache-control"]).toBe("private, no-store");
-        if (own) expect(copy.headers()["content-disposition"]).toContain(`filename="${image.file}"`);
+        // An image the client may download gives its client copy; any other is Not found, never forbidden
+        // (Story 5.2). A download that would record a licence is left out: it would change the seeded rows the
+        // other tests expect. free-download.spec.ts downloads such images on rows it publishes itself.
+        if (!grantsLicence) {
+          const copy = await post(page.request, `/api/images/${id}/client-copy`);
+          expect(copy.status(), "client copy").toBe(own ? 200 : 404);
+          expect(copy.headers()["cache-control"]).toBe("private, no-store");
+          if (own) expect(copy.headers()["content-disposition"]).toContain(`filename="${image.file}"`);
+        }
 
         // My images lists exactly the own images (Story 4.4).
         const mine = await (await get(page.request, "/my-images")).text();
@@ -164,7 +170,7 @@ for (const user of CONTACTS) {
           await expect(panel.locator(".panel-loupe .own-tick")).toHaveCount(own ? 1 : 0);
           await expect(panel.getByRole("link", { name: "License this image" })).toHaveCount(canBuy ? 1 : 0);
           await expect(panel.getByRole("button", { name: "Download" })).toHaveCount(canBuy ? 0 : 1);
-          await expect(panel.getByText("Downloading accepts the licence terms.")).toHaveCount(!own && !canBuy ? 1 : 0);
+          await expect(panel.getByText("Downloading accepts the licence terms.")).toHaveCount(grantsLicence ? 1 : 0);
           if (!own && !canBuy) await expect(panel.locator(".licence-option .price")).toHaveText("Free");
           const alt = await panel.locator(".panel-loupe img").getAttribute("alt");
           expect(alt?.trim(), "panel alt").toBeTruthy();
@@ -267,11 +273,4 @@ test.describe("client copies of the seed location files (SC-6)", () => {
       }
     });
   }
-
-  test("Emil, whose client owns none of them, gets Not found for each", async ({ page }) => {
-    await loginAs(page, fixtureUsers.emil);
-    for (const key of ["gpsJpeg", "thumbnailJpeg", "locationPng"] as const) {
-      expect((await post(page.request, `/api/images/${ids.get(key)}/client-copy`)).status(), key).toBe(404);
-    }
-  });
 });

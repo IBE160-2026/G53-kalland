@@ -72,10 +72,16 @@ test("an own image's panel shows Your image, the tick, the licence card and a wo
     await expect(licence.locator(".licence-scope")).toHaveText(line);
     await expect(licence.getByRole("button", { name: "Read the licence terms" })).toHaveCount(title === A3 ? 1 : 0);
     await expect(panel.getByRole("link", { name: "License this image" })).toHaveCount(0);
-    // Download saves the client copy (Story 5.2) under the original file name.
     const download = panel.getByRole("button", { name: "Download" });
     await expect(download).not.toHaveAttribute("aria-disabled", "true");
-    await expect(panel.getByText("Downloads open soon.")).toHaveCount(0);
+    if (title === A4) {
+      // A4 holds no licence yet: its first download records one (Story 5.3), so the panel shows the terms
+      // note, and this test does not download it, which would change the seeded row. free-download.spec.ts
+      // downloads such an image.
+      await expect(panel.getByText("Downloading accepts the licence terms.")).toBeVisible();
+      continue;
+    }
+    // Download saves the client copy (Story 5.2) under the original file name.
     const [file] = await Promise.all([page.waitForEvent("download"), download.click()]);
     expect(file.suggestedFilename()).toMatch(/\.jpg$/);
     await expect(panel.getByRole("alert")).toHaveCount(0);
@@ -125,7 +131,7 @@ test("a free image's panel shows Free, no tick, and the terms note whose link op
   await expect(licence.locator(".price")).toHaveText("Free");
   await expect(licence.getByText("Free for you. The first download records a free licence.")).toBeVisible();
   await expect(panel.getByRole("link", { name: "License this image" })).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: "Download" })).toHaveAttribute("aria-disabled", "true");
+  await expect(panel.getByRole("button", { name: "Download" })).not.toHaveAttribute("aria-disabled", "true");
   await expect(panel.getByText("Downloading accepts the licence terms.")).toBeVisible();
   // The terms link lives in the download note only, never also in the licence card.
   await expect(panel.getByRole("button", { name: "Read the licence terms" })).toHaveCount(0);

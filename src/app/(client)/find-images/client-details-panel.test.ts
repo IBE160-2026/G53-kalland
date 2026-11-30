@@ -8,6 +8,8 @@ import { ClientDetailsPanel, type PanelLicence } from "./client-details-panel";
 
 // The panel layouts the seed cannot reach (Story 4.5): a free image with no licence text, and an own image
 // with no alt text whose title is the fallback (access hands the panel "Untitled image" for no title).
+// The Download button refreshes through the App Router, which a static render has no instance of.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("next-intl/server", () => ({
   getTranslations: async (namespace?: string) => createTranslator({ locale: "en", messages, namespace: namespace as never }),
 }));
@@ -56,25 +58,49 @@ describe("ClientDetailsPanel", () => {
     expect(html).not.toContain("Read the licence terms");
     expect(html).not.toContain("/checkout");
     expect(html).not.toContain("own-tick");
-    // A free first download records a licence, which arrives with Story 5.3: Download is still the placeholder.
-    expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Download<\/button>/);
-    expect(html).toContain("Downloads open soon.");
+    // A free first download records a licence (Story 5.3): an enabled Download.
+    expect(html).toMatch(/<button[^>]*>(?:(?!<\/button>).)*Download<\/button>/);
+    expect(html).not.toMatch(/<button[^>]*aria-disabled="true"[^>]*>/);
   });
 
   it("gives an own image with no alt text the title as alt, the tick, and no licence to buy", async () => {
     const own = { ...image, title: "Untitled image", own: true };
-    const licence: PanelLicence = { kind: "own", name: "Standard commercial use", priceLabel: "Free", line: messages.findImages.licence.madeFor, text: null };
+    const licence: PanelLicence = {
+      kind: "own",
+      name: "Standard commercial use",
+      priceLabel: "Free",
+      line: messages.findImages.licence.licensedOn.replace("{date}", "30 November 2026"),
+      text: null,
+      grantsOnDownload: false,
+    };
     const html = await render({ image: own, licence });
     expect(html).toMatch(/<img [^>]*alt="Untitled image"/);
     expect(html).toContain("Your image");
     expect(html).toContain('class="icon own-tick"');
-    expect(html).toContain("Made for you. Download it as often as you need.");
-    // An own image downloads now (Story 5.2): an enabled Download, no "open soon" hint.
+    expect(html).toContain("Licensed to you on 30 November 2026.");
+    // An own image downloads (Story 5.2): an enabled Download.
     expect(html).toMatch(/<button[^>]*>(?:(?!<\/button>).)*Download<\/button>/);
     expect(html).not.toMatch(/<button[^>]*aria-disabled="true"[^>]*>/);
     expect(html).not.toMatch(/<button[^>]*disabled=""/);
-    expect(html).not.toContain("Downloads open soon.");
     expect(html).not.toContain("/checkout");
     expect(html).not.toContain("Downloading accepts the licence terms.");
+  });
+
+  it("shows the terms note under Download for an own image with no licence yet (A4), whose first download records one", async () => {
+    const own = { ...image, own: true };
+    const licence: PanelLicence = {
+      kind: "own",
+      name: "Standard commercial use",
+      priceLabel: "Free",
+      line: messages.findImages.licence.madeFor,
+      text: "The licence text.",
+      grantsOnDownload: true,
+    };
+    const html = await render({ image: own, licence });
+    expect(html).toContain("Made for you. Download it as often as you need.");
+    expect(html).toContain("Downloading accepts the licence terms.");
+    expect(html).toContain("Read the terms");
+    // The terms link appears once, in the note, not also on the licence card.
+    expect(html.match(/<button[^>]*>Read the/g)).toHaveLength(1);
   });
 });

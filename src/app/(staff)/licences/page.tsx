@@ -6,7 +6,8 @@ import { formatPrice, listLicences } from "@/modules/licences";
 import { formatOsloDateTime } from "@/modules/shared/time";
 
 // The staff Licences tab (FR-41, UX-DR-42, first cuts): the transaction log, newest first, from the facts
-// stored with each licence. Filters, paging and revoked rows come with Epic 5.
+// stored with each licence. A free licence's price shows as "Free". Filters, paging and revoked rows come
+// with Epic 5.
 export default async function LicencesPage() {
   const actor = await requireStaff();
   const t = await getTranslations("licences");
@@ -39,7 +40,7 @@ export default async function LicencesPage() {
                 <TableCell>{row.contactName ?? t("noContact")}</TableCell>
                 <TableCell>{row.imageTitle}</TableCell>
                 <TableCell>{row.licenceTypeName}</TableCell>
-                <TableCell>{formatPrice(row.priceMinor, row.currency)}</TableCell>
+                <TableCell>{row.priceMinor === 0 ? t("free") : formatPrice(row.priceMinor, row.currency)}</TableCell>
                 <TableCell>{formatOsloDateTime(row.createdAt)}</TableCell>
               </TableRow>
             ))}

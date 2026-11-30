@@ -55,11 +55,11 @@ export async function getStaffCopySource(actor: Actor, imageId: string): Promise
 
 // What a client copy is built from (FR-34, D-085): the agency fields and date taken, never the position or
 // place name. Contact only. `image` is the access decision, as access.getClientImage returned it for this
-// contact (images cannot call access, AD-3): the caller turns null into NotFound, and an image that is not
-// the client's own is NotFound here too, never Forbidden (AD-6).
-export async function getClientCopySource(actor: Actor, image: { id: string; own: boolean }): Promise<ClientCopySource> {
+// contact (images cannot call access, AD-3): the caller turns null into NotFound, and an image the client
+// may not download (A2, A5) is NotFound here too, never Forbidden (AD-6).
+export async function getClientCopySource(actor: Actor, image: { id: string; canDownload: boolean }): Promise<ClientCopySource> {
   assertContact(actor);
-  if (!image.own) throw new NotFound();
+  if (!image.canDownload) throw new NotFound();
   const { fields, ...source } = await readCopySource(image.id);
   const { title, description, altText, keywords, dateTaken, dateTakenOffset } = fields;
   return { ...source, fields: { title, description, altText, keywords, dateTaken, dateTakenOffset } };

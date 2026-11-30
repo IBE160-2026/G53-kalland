@@ -1252,11 +1252,6 @@ li.wall-details .panel-loupe {
   justify-items: start;
   gap: 4px;
 }
-.download-area > .ds-button[aria-disabled="true"] {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-.download-hint,
 .download-note {
   margin: 0;
   font-size: 0.875rem;
