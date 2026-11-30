@@ -27,7 +27,7 @@ export function PageMain({ children }: { children: ReactNode }) {
 }
 
 // One muted sentence where the list would be, plus at most one action (UX-DR-47).
-export function EmptyState({ text, action }: { text: string; action?: ReactNode }) {
+export function EmptyState({ text, action }: { text: ReactNode; action?: ReactNode }) {
   return (
     <div className="empty-state">
       <p>{text}</p>

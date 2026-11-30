@@ -77,7 +77,7 @@
 - [ ] 2026-11-23 [1-7-sample-library](973-2026-11-23-20-03-40-1-7-sample-library.md) — restore test coverage of the empty Library page: the `total === 0` branch, its sidebar text and its axe scan (deferred-work.md)
 - [ ] 2026-11-23 [1-7-sample-library](973-2026-11-23-20-03-40-1-7-sample-library.md) — test the seed's per-file error branch and its missing-Ida branch
 - [ ] 2026-11-23 [1-8-contact-finds-images](972-2026-11-23-20-47-02-1-8-contact-finds-images.md) — check story 1.8 by hand with `docker compose up` as jonas and emil (A7, A4/A5 visibility, licence dialog)
-- [ ] 2026-11-23 [1-8-contact-finds-images](972-2026-11-23-20-47-02-1-8-contact-finds-images.md) — test the shared wall pagination with more than 48 images (deferred-work.md)
+- [x] 2026-11-23 [1-8-contact-finds-images](972-2026-11-23-20-47-02-1-8-contact-finds-images.md) — test the shared wall pagination with more than 48 images (deferred-work.md) (løst 2026-11-30: e2e with 49 images in Story 4.1)
 - [ ] 2026-11-23 [1-8-contact-finds-images](972-2026-11-23-20-47-02-1-8-contact-finds-images.md) — cover the Find images empty branch for a client that may see nothing (deferred-work.md)
 - [ ] 2026-11-23 [seed-image-prep-and-worktrees](972-2026-11-23-20-32-01-seed-image-prep-and-worktrees.md) — `finish.sh` stops if `git worktree remove` fails partway (Docker VM holding files) and skips the pull and branch cleanup
 - [ ] 2026-11-25 [1-9-contact-checks-out](971-2026-11-25-13-16-52-1-9-contact-checks-out.md) — check story 1.9 by hand with `docker compose up`: Jonas licenses A2, Ida sees it in Licences
@@ -112,3 +112,6 @@
 - [ ] 2026-11-29 [3-6-files-that-need-you-first](960-2026-11-29-22-07-11-3-6-files-that-need-you-first.md) — check story 3.6 by hand with `docker compose up`: failed + ready + rejected batch, Show/Hide, choose a to-do item and Back, ≤ 1240 px and the drawer, Hide while "ready to publish" is chosen
 - [ ] 2026-11-29 [3-6-files-that-need-you-first](960-2026-11-29-22-07-11-3-6-files-that-need-you-first.md) — no browser test that an uploaded row keeps its place while the user is busy (`withQueueKeys`) (deferred-work.md)
 - [ ] 2026-11-29 [3-6-files-that-need-you-first](960-2026-11-29-22-07-11-3-6-files-that-need-you-first.md) — screen-reader check: does Show on the ready group announce every row in the live list? (deferred-work.md)
+- [ ] 2026-11-30 [4-1-staff-search-and-filter](959-2026-11-30-07-40-57-4-1-staff-search-and-filter.md) — check story 4.1 by hand with `docker compose up` as Ida: search, filters, chips, page 2, the Unsaved dialog on a filter change
+- [ ] 2026-11-30 [4-1-staff-search-and-filter](959-2026-11-30-07-40-57-4-1-staff-search-and-filter.md) — the unfiltered empty Library branch is still untested; 4.1 covered only the no-match half (deferred-work.md)
+- [ ] 2026-11-30 [4-1-staff-search-and-filter](959-2026-11-30-07-40-57-4-1-staff-search-and-filter.md) — review Claude's additions beyond the spec: the "Search: …" chip, chips above the no-match state, the search box prefilled on Find images

@@ -724,6 +724,40 @@ a.file-row-body:hover {
   font-size: 0.8125rem;
 }
 
+/* Library filters (UX-DR-11): checkbox-chip groups, the client select and the date range. */
+.filter-groups {
+  display: grid;
+  gap: 20px;
+}
+.filter-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.filter-legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.filter-dates {
+  display: grid;
+  gap: 8px;
+}
+.library-no-match {
+  display: grid;
+  gap: 16px;
+}
+
 /* ---------- Library (UX-DR-11, UX-DR-13, UX-DR-16, UX-DR-18, UX-DR-23) ---------- */
 .library {
   display: grid;
@@ -749,6 +783,13 @@ a.file-row-body:hover {
 .wall-count {
   margin: 0;
   font-weight: 600;
+}
+/* The count and the active-filter chips (UX-DR-11). */
+.wall-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
 }
 /* Justified rows: each tile grows by its aspect ratio from a basis of row height × ratio. The last
    row's filler keeps its tiles at their natural width. */
