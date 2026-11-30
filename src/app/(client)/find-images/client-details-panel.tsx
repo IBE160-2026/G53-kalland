@@ -4,11 +4,21 @@ import NextLink from "next/link";
 import { Button } from "@digdir/designsystemet-react";
 import { getTranslations } from "next-intl/server";
 import type { ClientImage } from "@/modules/access";
+import { CheckIcon } from "@/app/_components/shell/icons";
+import { altFor } from "@/modules/images";
 import { cameraName, formatDateTaken } from "./format";
 import { LicenceTermsDialog } from "./licence-terms-dialog";
 
-// The licence a buyable image is offered under, with its price formatted and its current text.
-export type LicenceOffer = { name: string; priceLabel: string; text: string | null };
+// What the panel offers under the image, one variant per access layout (UX-DR-34). The page builds it:
+// - buyable (A2, A5): the licence option with its price, scope, terms and "License this image";
+// - own (A3, A4, A6, A8, A10, A12): the licence card (the client's licence, or "Made for you" for an own
+//   image with no licence, A4) and the download area;
+// - free (A1): the licence card for a free first download and the download area with the terms note.
+// `text` is the licence text "Read the licence terms" opens; null leaves the link out.
+export type PanelLicence =
+  | { kind: "buyable"; name: string; priceLabel: string; text: string | null }
+  | { kind: "own"; name: string; priceLabel: string; line: string; text: string | null }
+  | { kind: "free"; name: string; priceLabel: string; text: string | null };
 
 type Field = { label: string; value: string | null };
 
@@ -28,11 +38,13 @@ function Fields({ fields }: { fields: Field[] }) {
   );
 }
 
-// The client Details panel (UX-DR-18, client variant; UX-DR-34, first cut): read-only. Preview, title,
-// the licence option for a buyable image (UX-DR-35), "About the image" and "Technical details", with empty
-// fields left out. Never location, staff fields or other clients: ClientImage does not carry them (AD-6).
+// The client Details panel (UX-DR-18, client variant; UX-DR-34): read-only. Title with the access status
+// ("Your image" with the tick, "Free to download" or "Preview, up to 800 px"), the preview, the licence card
+// or option (UX-DR-35) and the download area for an image the client may download, then "About the image"
+// and "Technical details" with empty fields left out. An own image never offers a licence to buy. Never
+// location, staff fields or other clients: ClientImage does not carry them (AD-6).
 // All image text is untrusted and rendered as escaped React text.
-export async function ClientDetailsPanel({ image, licence }: { image: ClientImage; licence: LicenceOffer | null }) {
+export async function ClientDetailsPanel({ image, licence }: { image: ClientImage; licence: PanelLicence }) {
   const t = await getTranslations("findImages");
   const titleId = `panel-title-${image.id}`;
   const orientation =
@@ -74,26 +86,58 @@ export async function ClientDetailsPanel({ image, licence }: { image: ClientImag
         <h2 id={titleId} className="panel-title">
           {image.title}
         </h2>
+        <p className="panel-file">
+          {licence.kind === "own" ? (
+            <span className="own-label">
+              <CheckIcon className="own-tick-inline" />
+              {t("status.own")}
+            </span>
+          ) : (
+            t(licence.kind === "free" ? "status.free" : "status.buyable")
+          )}
+        </p>
       </header>
 
       <div className="panel-loupe">
         {image.width !== null && image.height !== null && (
-          <Image src={`/api/images/${image.id}/preview`} alt={image.altText?.trim() ? image.altText : image.title} width={image.width} height={image.height} unoptimized />
+          <Image src={`/api/images/${image.id}/preview`} alt={altFor(image)} width={image.width} height={image.height} unoptimized />
         )}
+        {licence.kind === "own" && <CheckIcon className="own-tick" />}
       </div>
 
-      {licence && (
-        <section className="licence-option" aria-label={t("licence.title")}>
-          <p className="licence-option-head">
-            <span className="licence-name">{licence.name}</span>
-            <span className="visually-hidden"> — </span>
-            <span className="price price-lg">{licence.priceLabel}</span>
-          </p>
-          <p className="licence-scope">{t("licence.scope")}</p>
-          {licence.text && <LicenceTermsDialog name={licence.name} text={licence.text} />}
+      <section className="licence-option" aria-label={t("licence.title")}>
+        <p className="licence-option-head">
+          <span className="licence-name">{licence.name}</span>
+          <span className="visually-hidden"> — </span>
+          <span className="price price-lg">{licence.priceLabel}</span>
+        </p>
+        <p className="licence-scope">
+          {licence.kind === "buyable" ? t("licence.scope") : licence.kind === "own" ? licence.line : t("licence.freeFor")}
+        </p>
+        {licence.text && licence.kind !== "free" && <LicenceTermsDialog name={licence.name} text={licence.text} />}
+        {licence.kind === "buyable" && (
           <Button asChild data-size="sm">
             <NextLink href={`/checkout?image=${image.id}`}>{t("licence.licenseImage")}</NextLink>
           </Button>
+        )}
+      </section>
+
+      {licence.kind !== "buyable" && (
+        <section className="download-area" aria-label={t("download.title")}>
+          {/* Downloads arrive with Epic 5: the button is in place but does nothing yet (decision, 2026-11-30). */}
+          <Button data-size="sm" aria-disabled="true" aria-describedby={`download-soon-${image.id}`}>
+            {t("download.button")}
+          </Button>
+          <p id={`download-soon-${image.id}`} className="download-hint">
+            {t("download.soon")}
+          </p>
+          {licence.kind === "free" && (
+            // A div, not a p: the terms dialog renders a <dialog> with block content.
+            <div className="download-note">
+              {t("download.termsNote")}{" "}
+              {licence.text && <LicenceTermsDialog name={licence.name} text={licence.text} label={t("licence.readTermsShort")} />}
+            </div>
+          )}
         </section>
       )}
 

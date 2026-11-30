@@ -134,6 +134,22 @@ for (const user of CONTACTS) {
         expect(mine.includes(TITLES[key]), "My images").toBe(own);
         if (!visible) expect(mine).not.toContain(id);
 
+        // The panel layout per access row (Story 4.5, UX-DR-34). UI strings are in every page's messages, so
+        // the layout is checked in the rendered panel, not the raw HTML.
+        if (visible) {
+          await page.goto(`/find-images?image=${id}`);
+          const panel = page.getByRole("region", { name: TITLES[key] });
+          const status = own ? "Your image" : canBuy ? "Preview, up to 800 px" : "Free to download";
+          await expect(panel.locator(".panel-file")).toHaveText(status);
+          await expect(panel.locator(".panel-loupe .own-tick")).toHaveCount(own ? 1 : 0);
+          await expect(panel.getByRole("link", { name: "License this image" })).toHaveCount(canBuy ? 1 : 0);
+          await expect(panel.getByRole("button", { name: "Download" })).toHaveCount(canBuy ? 0 : 1);
+          await expect(panel.getByText("Downloading accepts the licence terms.")).toHaveCount(!own && !canBuy ? 1 : 0);
+          if (!own && !canBuy) await expect(panel.locator(".licence-option .price")).toHaveText("Free");
+          const alt = await panel.locator(".panel-loupe img").getAttribute("alt");
+          expect(alt?.trim(), "panel alt").toBeTruthy();
+        }
+
         const wall = await (await get(page.request, "/find-images")).text();
         if (visible) {
           expect(wall).toContain(TITLES[key]);
@@ -152,6 +168,10 @@ for (const user of CONTACTS) {
       expect(wall).toContain(`${expectedCount(user.client)} images, newest first`);
       await page.goto("/find-images");
       await expect(page.getByRole("list", { name: "Images" }).getByRole("link")).toHaveCount(expectedCount(user.client));
+      // Every tile image has an alt attribute (alt text → title → "Untitled image"), never empty (NFR-5a).
+      const alts = await page.getByRole("list", { name: "Images" }).locator("img").evaluateAll((imgs) => imgs.map((img) => img.getAttribute("alt") ?? ""));
+      expect(alts.length).toBeGreaterThan(0);
+      expect(alts.filter((alt) => !alt.trim())).toEqual([]);
     });
 
     test("no client response holds a location, another client's name or staff fields", async ({ page }) => {

@@ -17,6 +17,7 @@ import {
   ensureStandardLicenceType,
   formatAmount,
   formatPrice,
+  getActiveImageLicence,
   getClientLicence,
   grantLicence,
   listLicences,
@@ -339,6 +340,28 @@ describe("getClientLicence", () => {
     expect(await getClientLicence(contact, crypto.randomUUID())).toBeNull();
     expect(await getClientLicence(contact, "not-a-uuid")).toBeNull();
     await expect(getClientLicence(ida, result.licenceId)).rejects.toThrow(Forbidden);
+  });
+});
+
+describe("getActiveImageLicence", () => {
+  it("returns the client's active licence for the image with the text agreed to; null when revoked, absent or another client's", async () => {
+    const contact = await newContact();
+    const colleague = await newContact(contact.clientId);
+    const stranger = await newContact();
+    const imageId = await newImage();
+    expect(await getActiveImageLicence(contact, imageId)).toBeNull();
+
+    const result = (await checkOut(contact, line(imageId, await titleOf(imageId)))) as { licenceId: string };
+    const text = await currentLicenceText(db, type.id);
+    const expected = { licenceTypeName: "Standard commercial use", priceMinor: 9000, currency: "USD", text: text!.body };
+    expect(await getActiveImageLicence(contact, imageId)).toMatchObject(expected);
+    expect(await getActiveImageLicence(colleague, imageId)).toMatchObject(expected);
+    expect(await getActiveImageLicence(stranger, imageId)).toBeNull();
+    expect(await getActiveImageLicence(contact, "not-a-uuid")).toBeNull();
+    await expect(getActiveImageLicence(ida, imageId)).rejects.toThrow(Forbidden);
+
+    await db.update(licences).set({ revokedAt: new Date() }).where(eq(licences.id, result.licenceId));
+    expect(await getActiveImageLicence(contact, imageId)).toBeNull();
   });
 });
 

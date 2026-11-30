@@ -96,6 +96,8 @@ test("Cancel drops the edits and returns to view mode", async ({ page }) => {
 test("Restricted with no clients saves, and behaves as internal only on the tile and in the panel (S4)", async ({ page }) => {
   const title = `Jetty ${crypto.randomUUID()}`;
   const tile = await uploadAndOpenLibrary(page, "fail-jetty.png", title);
+  // The Library list has no alt text, so the tile image's alt is the title, never empty (Story 4.5, NFR-5a).
+  await expect(tile.locator("img")).toHaveAttribute("alt", title);
   await tile.click();
   const panel = page.getByRole("region", { name: title });
   await panel.getByRole("button", { name: "Edit" }).click();

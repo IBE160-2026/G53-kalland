@@ -2,7 +2,14 @@
 export { activeLicenceCount } from "./count";
 export { checkOut, type CheckoutInput, type CheckoutResult } from "./checkout";
 export { grantLicence, type GrantInput, type Licence, type LicenceSource } from "./grant";
-export { getClientLicence, listLicences, type ClientLicence, type LicenceLogRow } from "./log";
+export {
+  getActiveImageLicence,
+  getClientLicence,
+  listLicences,
+  type ActiveImageLicence,
+  type ClientLicence,
+  type LicenceLogRow,
+} from "./log";
 export { formatAmount, formatPrice } from "./money";
 export {
   currentLicenceText,

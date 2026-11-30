@@ -21,6 +21,7 @@ export function WallTile({
   showImage,
   overlay,
   title,
+  alt,
   meta,
 }: {
   imageId: string;
@@ -31,6 +32,8 @@ export function WallTile({
   showImage: boolean;
   overlay?: ReactNode;
   title: string;
+  // The image's alt attribute (NFR-5a): never empty, no image is presented as decorative.
+  alt: string;
   meta: ReactNode;
 }) {
   const w = width ?? 1;
@@ -41,7 +44,7 @@ export function WallTile({
       <NextLink href={href} scroll={false} className="wall-tile-link" aria-current={selected ? "true" : undefined}>
         <span className="wall-tile-image" style={{ aspectRatio: `${w} / ${h}` }}>
           {showImage && width !== null && (
-            <Image src={`/api/images/${imageId}/thumbnail`} alt="" width={w} height={h} unoptimized />
+            <Image src={`/api/images/${imageId}/thumbnail`} alt={alt} width={w} height={h} unoptimized />
           )}
           {overlay}
         </span>

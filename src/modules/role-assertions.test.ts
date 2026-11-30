@@ -104,6 +104,7 @@ const CONTACT_ONLY: Lists = {
     grantLicence: (tx, actor) =>
       licences.grantLicence(tx, actor, { imageId: none(), source: "purchase", licenceTypeId: none(), priceMinor: 9000, currency: "USD" }),
     getClientLicence: (_tx, actor) => licences.getClientLicence(actor, none()),
+    getActiveImageLicence: (_tx, actor) => licences.getActiveImageLicence(actor, none()),
   },
 };
 
@@ -145,6 +146,7 @@ const EXEMPT: Record<string, Record<string, string>> = {
     redeemSetupLink: "auth flow: the setup link is the credential",
   },
   images: {
+    altFor: "pure display helper",
     displayTitle: "pure display helper",
     pageWindow: "pure paging helper",
     parseTerms: "pure: splits a search query into terms",
