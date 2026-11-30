@@ -133,5 +133,6 @@
 - [ ] 2026-11-30 [5-1-staff-download-staff-copy](952-2026-11-30-17-47-52-5-1-staff-download-staff-copy.md) — decide: a failed staff-copy download (404/500) shows only the browser's "failed download" and no message in the app
 - [ ] 2026-11-30 [5-1-staff-download-staff-copy](952-2026-11-30-17-47-52-5-1-staff-download-staff-copy.md) — flaky e2e: `library.spec.ts:356` ("a generating image …", slow upload) timed out at 30 s in CI on PR #88, passed on re-run
 - [ ] 2026-11-30 [5-2-client-copy-no-location](951-2026-11-30-18-34-09-5-2-client-copy-no-location.md) — decide: client copies keep the original file name (e.g. `tromso-harbour-gps.jpg`), which can reveal a place
-- [ ] 2026-11-30 [5-2-client-copy-no-location](951-2026-11-30-18-34-09-5-2-client-copy-no-location.md) — staff Licences shows a free licence as "0.00 USD" instead of "Free" (deferred-work.md)
+- [x] 2026-11-30 [5-2-client-copy-no-location](951-2026-11-30-18-34-09-5-2-client-copy-no-location.md) — staff Licences shows a free licence as "0.00 USD" instead of "Free" (deferred-work.md) (løst 2026-11-30)
 - [ ] 2026-11-30 [5-2-client-copy-no-location](951-2026-11-30-18-34-09-5-2-client-copy-no-location.md) — check story 5.2 by hand with `docker compose up` as Jonas: Download on A3/A4 and a location file; open the file in a metadata viewer
+- [ ] 2026-11-30 [5-3-free-licence](950-2026-11-30-19-48-46-5-3-free-licence.md) — check story 5.3 by hand with `docker compose up`: a contact downloads A1, the tick appears, staff Licences shows it as "Free"
