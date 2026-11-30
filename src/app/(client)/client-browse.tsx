@@ -53,11 +53,15 @@ async function panelLicence(t: Translate, actor: Actor, image: ClientImage): Pro
         priceLabel: held.priceMinor === 0 ? free : formatPrice(held.priceMinor, held.currency),
         line: t("findImages.licence.licensedOn", { date: licenceDate.format(held.createdAt) }),
         text: held.text,
+        grantsOnDownload: false,
       };
     }
-    return { kind: "own", name: type?.name ?? "", priceLabel: free, line: t("findImages.licence.madeFor"), text: null };
   }
   const text = type ? ((await currentLicenceText(db, type.id))?.body ?? null) : null;
+  // Own with no licence (A4): its first download records a free licence under the current terms (Story 5.3).
+  if (image.own) {
+    return { kind: "own", name: type?.name ?? "", priceLabel: free, line: t("findImages.licence.madeFor"), text, grantsOnDownload: true };
+  }
   if (image.price === "free") return { kind: "free", name: type?.name ?? "", priceLabel: free, text };
   return { kind: "buyable", name: type?.name ?? "", priceLabel: formatPrice(image.price.priceMinor, image.price.currency), text };
 }

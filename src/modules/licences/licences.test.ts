@@ -19,6 +19,7 @@ import {
   formatPrice,
   getActiveImageLicence,
   getClientLicence,
+  grantFreeLicence,
   grantLicence,
   listLicences,
   type LicenceType,
@@ -190,6 +191,23 @@ describe("grantLicence", () => {
   it("is refused to staff", async () => {
     const imageId = await newImage();
     await expect(grantLicence(db, ida, { imageId, source: "purchase", licenceTypeId: type.id, priceMinor: 9000, currency: "USD" })).rejects.toThrow(Forbidden);
+  });
+});
+
+describe("grantFreeLicence", () => {
+  it("records 0 in the licence type's currency, under its current text, as a free download", async () => {
+    const contact = await newContact();
+    const imageId = await newImage();
+    const text = await currentLicenceText(db, type.id);
+    const { licence, created } = await grantFreeLicence(db, contact, imageId);
+    expect(created).toBe(true);
+    expect(licence).toMatchObject({ source: "free_download", priceMinor: 0, currency: type.currency, licenceTypeId: type.id, licenceTextId: text!.id });
+    const again = await grantFreeLicence(db, contact, imageId);
+    expect(again).toMatchObject({ created: false, licence: { id: licence.id } });
+  });
+
+  it("is refused to staff", async () => {
+    await expect(grantFreeLicence(db, ida, await newImage())).rejects.toThrow(Forbidden);
   });
 });
 

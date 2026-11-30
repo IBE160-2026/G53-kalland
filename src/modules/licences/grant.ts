@@ -4,7 +4,7 @@ import { images, licences } from "@/db/schema";
 import { DEFAULT_TENANT_ID } from "@/db/tenant";
 import { assertContact, type Actor } from "@/modules/auth";
 import { NotFound } from "@/modules/shared/errors";
-import { currentLicenceText } from "./types";
+import { currentLicenceText, currentLicenceType } from "./types";
 
 export type LicenceSource = (typeof licences.$inferSelect)["source"];
 export type Licence = typeof licences.$inferSelect;
@@ -52,4 +52,16 @@ export async function grantLicence(tx: Tx, actor: Actor, input: GrantInput): Pro
     .from(licences)
     .where(and(eq(licences.clientId, actor.clientId), eq(licences.imageId, input.imageId), sql`${licences.revokedAt} is null`));
   return { licence: existing, created: false };
+}
+
+// A free licence for a free image's first download (FR-23, AD-18): 0 in the current licence type's currency,
+// under its current text version, source `free_download`. The caller has decided that the client may have
+// it: downloads.clientCopy under the client's advisory lock after access (AD-19), or the seed for its
+// fixture licences. Idempotent like grantLicence: a client that already holds a licence for the image gets
+// it back with created = false.
+export async function grantFreeLicence(tx: Tx, actor: Actor, imageId: string): Promise<{ licence: Licence; created: boolean }> {
+  assertContact(actor);
+  const type = await currentLicenceType(tx);
+  if (!type) throw new Error("There is no licence type; the seed creates it.");
+  return grantLicence(tx, actor, { imageId, source: "free_download", licenceTypeId: type.id, priceMinor: 0, currency: type.currency });
 }

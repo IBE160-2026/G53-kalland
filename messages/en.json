@@ -403,7 +403,6 @@
     "download": {
       "title": "Download",
       "button": "Download",
-      "soon": "Downloads open soon.",
       "termsNote": "Downloading accepts the licence terms.",
       "failed": "The download did not work. Try again, and contact the agency if it keeps happening.",
       "notFound": "This image is no longer available to download. Reload the page to see what you can download."
@@ -457,7 +456,8 @@
     "licenceType": "Licence",
     "price": "Price",
     "date": "Date",
-    "noContact": "None"
+    "noContact": "None",
+    "free": "Free"
   },
   "clients": {
     "title": "Clients",

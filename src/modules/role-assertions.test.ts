@@ -108,11 +108,12 @@ const CONTACT_ONLY: Lists = {
       licences.checkOut(actor, { imageId: none(), licenceTypeId: none(), seenPriceMinor: 9000, seenTitle: "Role test" }),
     grantLicence: (tx, actor) =>
       licences.grantLicence(tx, actor, { imageId: none(), source: "purchase", licenceTypeId: none(), priceMinor: 9000, currency: "USD" }),
+    grantFreeLicence: (tx, actor) => licences.grantFreeLicence(tx, actor, none()),
     getClientLicence: (_tx, actor) => licences.getClientLicence(actor, none()),
     getActiveImageLicence: (_tx, actor) => licences.getActiveImageLicence(actor, none()),
   },
   images: {
-    getClientCopySource: (_tx, actor) => images.getClientCopySource(actor, { id: none(), own: true }),
+    getClientCopySource: (_tx, actor) => images.getClientCopySource(actor, { id: none(), canDownload: true }),
   },
   downloads: {
     clientCopy: (_tx, actor) => downloads.clientCopy(actor, none()),

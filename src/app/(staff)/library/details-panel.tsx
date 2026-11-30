@@ -276,8 +276,9 @@ export function DetailsPanel({
       if (!result.ok) {
         setErrors(result.fieldErrors ?? {});
         setError(result.error ?? null);
-        // A stale version: load the current one, so trying again can succeed.
-        if (result.error === "errors.saveFailed") router.refresh();
+        // A stale version: load the current one, so trying again can succeed. The refresh runs in a
+        // transition, so Save changes stays disabled until the current version has arrived.
+        if (result.error === "errors.saveFailed") startTransition(() => router.refresh());
         focusTarget.current = "lastEdited";
         return;
       }
@@ -532,7 +533,7 @@ export function DetailsPanel({
       <footer className="panel-footer">
         {edit ? (
           <>
-            <Button onClick={() => save()} loading={pending}>
+            <Button onClick={() => save()} loading={pending} disabled={pending}>
               {t("panel.save")}
             </Button>
             <Button variant="secondary" onClick={cancelEdit} disabled={pending}>

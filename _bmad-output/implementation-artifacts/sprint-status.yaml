@@ -105,7 +105,7 @@ development_status:
   epic-5: in-progress
   5-1-staff-download-a-staff-copy-with-the-current-metadata: review
   5-2-contacts-download-client-copies-with-no-location-data: review
-  5-3-a-first-download-of-a-free-image-records-a-free-licence: backlog
+  5-3-a-first-download-of-a-free-image-records-a-free-licence: review
   5-4-contacts-see-their-client-s-licence-history: backlog
   5-5-staff-filter-the-transaction-log: backlog
   5-6-contacts-collect-images-in-a-cart-and-check-out-together-pla: backlog
