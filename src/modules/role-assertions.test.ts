@@ -9,6 +9,7 @@ import * as access from "@/modules/access";
 import * as ai from "@/modules/ai";
 import * as accounts from "@/modules/accounts";
 import * as auth from "@/modules/auth";
+import * as downloads from "@/modules/downloads";
 import type { Actor } from "@/modules/auth";
 import * as images from "@/modules/images";
 import * as licences from "@/modules/licences";
@@ -65,6 +66,7 @@ const STAFF_ONLY: Lists = {
     createUploadRows: (tx, actor) => images.createUploadRows(tx, actor, { filenames: ["role-test.jpg"] }),
     completeUpload: (_tx, actor) => images.completeUpload(actor, none(), emptyBody, 0),
     getDerivedFile: (_tx, actor) => images.getDerivedFile(actor, none(), "thumbnail"),
+    getStaffCopySource: (_tx, actor) => images.getStaffCopySource(actor, none()),
     listBatchUploads: (_tx, actor) => images.listBatchUploads(actor, none()),
     listBatches: (_tx, actor) => images.listBatches(actor),
     getDraftFields: (_tx, actor) => images.getDraftFields(actor, none()),
@@ -78,6 +80,9 @@ const STAFF_ONLY: Lists = {
         fields: [{ name: "title", value: "Role test" }],
         keywords: { added: [], removed: [] },
       }),
+  },
+  downloads: {
+    staffCopy: (_tx, actor) => downloads.staffCopy(actor, none()),
   },
   licences: {
     listLicences: (_tx, actor) => licences.listLicences(actor),
@@ -171,6 +176,7 @@ const EXEMPT: Record<string, Record<string, string>> = {
   },
   media: {
     makeAiInput: "file work for images; media owns no tables and is called only from images",
+    buildStaffCopy: "file work for downloads, called after images asserted the role and found the file version",
     MediaRejected: "error class",
     clearTempFiles: "system job at app start",
     discardUploadFiles: "file work for images, called after images asserted the role",

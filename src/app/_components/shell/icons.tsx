@@ -1,5 +1,5 @@
 // Inline SVG icons copied from the mockup's symbols (i-panel, i-close), plus the own-image check, the
-// more-actions dots and the open-page arrow.
+// more-actions dots, the open-page arrow and the download arrow.
 export function PanelIcon({ className }: { className?: string }) {
   return (
     <svg className={`icon ${className ?? ""}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -40,6 +40,15 @@ export function OpenIcon({ className }: { className?: string }) {
   return (
     <svg className={`icon ${className ?? ""}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+    </svg>
+  );
+}
+
+// An arrow down into a tray, for a link that downloads a file; the link carries the name.
+export function DownloadIcon({ className }: { className?: string }) {
+  return (
+    <svg className={`icon ${className ?? ""}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M12 4v11M7 10.5l5 5 5-5M5 19h14" />
     </svg>
   );
 }

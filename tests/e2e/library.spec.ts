@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureUsers } from "../../src/db/seed/fixture.ts";
 import { chooseOption as choose, loginAs, publishPaidImage } from "./helpers.ts";
@@ -695,6 +696,40 @@ test("Ida opens an image's full page from the panel, edits it there, leaves with
   await expect(panel.getByRole("status")).toHaveText("Image restored");
   // Never published, so it is a draft again.
   await expect(panel.getByText("Draft", { exact: true })).toBeVisible();
+});
+
+test("Ida edits a title and downloads a staff copy from the panel and the image page, carrying the new title and the original name", async ({ page }) => {
+  await loginAs(page, fixtureUsers.ida);
+  const imageId = await uploadImage(page, "staff-copy.png", "Ready");
+  await page.goto(`/library?image=${imageId}`);
+  const panel = details(page);
+  const staffCopy = panel.getByRole("link", { name: "Staff copy" });
+  await expect(staffCopy).toBeVisible();
+
+  // Edit mode has no Staff copy.
+  const title = `Staff copy ${crypto.randomUUID()}`;
+  await panel.getByRole("button", { name: "Edit" }).click();
+  await expect(staffCopy).toHaveCount(0);
+  await panel.getByLabel("Title").fill(title);
+  await panel.getByRole("button", { name: "Save changes" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Changes saved");
+
+  // The file's XMP is plain text in the PNG, so the new title can be found in its bytes.
+  async function download(): Promise<void> {
+    const [file] = await Promise.all([page.waitForEvent("download"), staffCopy.click()]);
+    expect(file.suggestedFilename()).toBe("staff-copy.png");
+    const bytes = await readFile(await file.path());
+    expect(bytes.subarray(1, 4).toString("latin1")).toBe("PNG");
+    expect(bytes.toString("utf8")).toContain(title);
+  }
+  await download();
+  // A download link never asks about leaving, and the panel stays.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(panel.getByRole("heading", { level: 2, name: title })).toBeVisible();
+
+  await page.goto(`/library/${imageId}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  await download();
 });
 
 test("an image page with a malformed or unknown id is Not found", async ({ page }) => {

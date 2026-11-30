@@ -1,17 +1,19 @@
-import { rm } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { eq } from "drizzle-orm";
 import { exiftool } from "exiftool-vendored";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
-import { imageClients, images } from "@/db/schema";
+import { fileVersions, imageClients, imageKeywords, images } from "@/db/schema";
 import { fixtureUsers, type FixtureUser } from "@/db/seed/fixture";
 import { PLACEHOLDER_OUTPUT } from "@/modules/ai/providers/mock";
 import { createUploadRows } from "@/modules/images";
 import { SESSION_COOKIE } from "@/modules/auth/cookies";
-import { makeJpeg, useTempFileStore } from "@/test/images";
+import { listFiles, makeJpeg, useTempFileStore } from "@/test/images";
 import { loginAs } from "@/test/login-as";
 import { PUT } from "./[id]/file/route";
 import { GET as getPreview } from "./[id]/preview/route";
+import { GET as getStaffCopy } from "./[id]/staff-copy/route";
 import { GET as getThumbnail } from "./[id]/thumbnail/route";
 
 // The request a guard sees, as in guards.test.ts: a cookie jar; forbidden() and redirect() throw.
@@ -245,5 +247,92 @@ describe.each(FILE_ROUTES)("GET /api/images/[id]/%s", (kind, route) => {
     const imageId = await uploadedImage({ status: "published", visibility: "public", publishedAt: new Date() });
     request.cookies.clear();
     await expect(get(route, imageId, kind)).rejects.toThrow(/^redirect:\/login/);
+  });
+});
+
+describe("GET /api/images/[id]/staff-copy", () => {
+  function staffCopy(imageId: string) {
+    return getStaffCopy(new Request(`${APP_ORIGIN}/api/images/${imageId}/staff-copy`), context(imageId));
+  }
+
+  async function tmpFiles(): Promise<string[]> {
+    return (await listFiles(storeDir)).filter((file) => file.startsWith("tmp/"));
+  }
+
+  async function originalPath(imageId: string): Promise<string> {
+    const [version] = await getDb().select({ id: fileVersions.id }).from(fileVersions).where(eq(fileVersions.imageId, imageId));
+    return path.join(storeDir, "originals", version.id);
+  }
+
+  it("streams the file with the row's current metadata as an attachment under its original name, then deletes the copy", async () => {
+    const imageId = await newRow("Brygge på kaia.jpg");
+    await as(fixtureUsers.ida);
+    await PUT(...put(imageId, new Uint8Array(await makeJpeg())));
+    const title = `Corrected ${crypto.randomUUID()}`;
+    await getDb().update(images).set({ title, placeName: "Bodø", latitude: 67.28, longitude: 14.4 }).where(eq(images.id, imageId));
+    await getDb().insert(imageKeywords).values({ imageId, keyword: "quay", source: "staff" });
+
+    await as(fixtureUsers.per);
+    const response = await staffCopy(imageId);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/jpeg");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("content-disposition")).toBe(
+      `attachment; filename="Brygge p_ kaia.jpg"; filename*=UTF-8''Brygge%20p%C3%A5%20kaia.jpg`,
+    );
+    const bytes = Buffer.from(await response.arrayBuffer());
+    expect(Number(response.headers.get("content-length"))).toBe(bytes.length);
+
+    const file = path.join(storeDir, `${crypto.randomUUID()}.jpg`);
+    await writeFile(file, bytes);
+    const tags = await exiftool.readRaw(file, { readArgs: ["-XMP-dc:Title", "-IPTC:ObjectName", "-XMP-dc:Subject", "-XMP-iptcCore:Location"] });
+    await rm(file);
+    expect(tags).toMatchObject({ Title: title, ObjectName: title, Location: "Bodø" });
+    // The mock AI's keywords plus the one staff added.
+    expect(tags.Subject).toContain("quay");
+    await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
+  });
+
+  it("deletes the copy when the download is cancelled", async () => {
+    const imageId = await uploadedImage();
+    await as(fixtureUsers.ida);
+    const response = await staffCopy(imageId);
+    expect(response.status).toBe(200);
+    await response.body?.cancel();
+    await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
+  });
+
+  it("answers 404 for an unknown or malformed id and for an image without a file", async () => {
+    const noFile = await newRow();
+    await as(fixtureUsers.ida);
+    for (const imageId of [noFile, crypto.randomUUID(), "not-a-uuid"]) {
+      const response = await staffCopy(imageId);
+      expect(response.status).toBe(404);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      expect(await response.json()).toEqual({ error: "errors.notFound" });
+    }
+  });
+
+  it("is forbidden to a contact, also for an image their client may see", async () => {
+    const imageId = await uploadedImage({ status: "published", visibility: "public", publishedAt: new Date() });
+    await as(fixtureUsers.jonas);
+    await expect(staffCopy(imageId)).rejects.toThrow("forbidden");
+  });
+
+  it("sends a request without a session to Login", async () => {
+    const imageId = await uploadedImage();
+    request.cookies.clear();
+    await expect(staffCopy(imageId)).rejects.toThrow(/^redirect:\/login/);
+  });
+
+  it("answers 500 with the generic message and leaves no temp file when the copy cannot be written", async () => {
+    const imageId = await uploadedImage();
+    await writeFile(await originalPath(imageId), "not an image any more");
+    await as(fixtureUsers.ida);
+    const response = await staffCopy(imageId);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: "errors.unexpected" });
+    expect(await tmpFiles()).toEqual([]);
   });
 });

@@ -37,6 +37,7 @@ export {
   type LibraryQuery,
 } from "./library-filters";
 export { archiveImage, publishImage, restoreImage, saveAccess, type AccessInput } from "./publish";
+export { getStaffCopySource, type StaffCopySource } from "./staff-copy";
 export { buildSearchCondition, CLIENT_SEARCH_FIELDS, parseTerms, STAFF_SEARCH_FIELDS, type SearchField } from "./search";
 export {
   completeUpload,
