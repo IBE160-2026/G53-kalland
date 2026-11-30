@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureClients, fixtureUsers } from "../../src/db/seed/fixture.ts";
-import { fillLogin, loginAs } from "./helpers.ts";
+import { addClient, addContact, fillLogin, loginAs } from "./helpers.ts";
 
 // Story 2.1: staff create and manage clients (FR-1, FR-5, S2).
 function sidebar(page: Page) {
@@ -124,15 +124,6 @@ test("a contact gets 403 on the Clients tab", async ({ page }) => {
 });
 
 // Story 2.2: staff add and manage contacts (FR-2, FR-5, S1).
-async function addClient(page: Page, name: string) {
-  await page.goto("/clients/new");
-  await page.getByLabel("Name").fill(name);
-  await page.getByLabel("Billing email").fill("faktura@contacts.example");
-  await page.getByLabel("Account manager").selectOption({ label: fixtureUsers.ida.name });
-  await page.getByRole("button", { name: "Save client" }).click();
-  await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
-}
-
 test("staff add a contact, who is listed under the client and counted in the sidebar", async ({ page }) => {
   await loginAs(page, fixtureUsers.ida);
   const name = `Contact Test ${Date.now()}`;
@@ -235,18 +226,6 @@ async function expectNoBlockingAxeViolations(page: Page, include?: string) {
     .filter((violation) => violation.impact === "serious" || violation.impact === "critical")
     .map((violation) => ({ id: violation.id, targets: violation.nodes.map((node) => node.target.join(" ")) }));
   expect(blocking).toEqual([]);
-}
-
-async function addContact(page: Page, contactName: string, email: string): Promise<string> {
-  const main = page.getByRole("main");
-  await main.getByRole("link", { name: "Add contact" }).click();
-  await page.getByLabel("Name").fill(contactName);
-  await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Save contact" }).click();
-  await expect(main.getByText("Contact added")).toBeVisible();
-  const panel = main.getByRole("group", { name: `Setup link for ${contactName}` });
-  await expect(panel).toContainText("the app sends no email");
-  return panel.getByLabel("Setup link", { exact: true }).inputValue();
 }
 
 test("UJ-4: staff onboard a client with two contacts; a contact sets a password from the copied link", async ({ page, browser }) => {

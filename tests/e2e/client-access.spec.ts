@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Browser } from "@playwright/test";
+import { expect, test, type Browser } from "@playwright/test";
 import {
   fixtureClients,
   fixtureImages,
@@ -8,10 +8,12 @@ import {
   type FixtureImage,
   type FixtureImageKey,
 } from "../../src/db/seed/fixture.ts";
-import { loginAs } from "./helpers.ts";
+import { get, loginAs } from "./helpers.ts";
 
-// The access table through the real routes (AD-7, Story 1.8). Runs in the "seeded library" project, while
-// the test database holds only the sample library, so the counts are exact.
+// The access table through the real routes (AD-7, Stories 1.8 and 4.6): every row, as a contact of each
+// client, through the image page, checkout, thumbnail, preview, My images, Find images, counts and search.
+// Runs in the "seeded library" project, while the test database holds only the sample library, so the
+// counts are exact.
 
 // The mock AI titles of the seed images (src/modules/ai/providers/mock-fixtures.ts), which the e2e
 // container does not hold.
@@ -94,12 +96,6 @@ test.beforeAll(async ({ browser }) => {
   await readIds(browser);
 });
 
-const origin = () => process.env.APP_ORIGIN ?? "http://localhost:3000";
-
-async function get(request: APIRequestContext, path: string) {
-  return request.get(path, { headers: { Origin: origin() }, maxRedirects: 0 });
-}
-
 for (const user of CONTACTS) {
   test.describe(`as ${user.name} (${fixtureClients[user.client].name})`, () => {
     test.beforeEach(async ({ page }) => {
@@ -133,6 +129,17 @@ for (const user of CONTACTS) {
         const mine = await (await get(page.request, "/my-images")).text();
         expect(mine.includes(TITLES[key]), "My images").toBe(own);
         if (!visible) expect(mine).not.toContain(id);
+        // The My images deep link opens own images only (Story 4.4).
+        expect((await get(page.request, `/my-images?image=${id}`)).status(), "My images page").toBe(own ? 200 : 404);
+
+        // Search on both walls. The query is the full title, so every term is in a client search field and
+        // a visible row must match. The page echoes the query in the search box, so the tile is found by id.
+        const q = encodeURIComponent(TITLES[key]);
+        for (const [path, shown] of [["/find-images", visible], ["/my-images", own]] as const) {
+          const found = await get(page.request, `${path}?q=${q}`);
+          expect(found.status(), `${path} search`).toBe(200);
+          expect((await found.text()).includes(id), `${path} search`).toBe(shown);
+        }
 
         // The panel layout per access row (Story 4.5, UX-DR-34). UI strings are in every page's messages, so
         // the layout is checked in the rendered panel, not the raw HTML.
@@ -172,6 +179,13 @@ for (const user of CONTACTS) {
       const alts = await page.getByRole("list", { name: "Images" }).locator("img").evaluateAll((imgs) => imgs.map((img) => img.getAttribute("alt") ?? ""));
       expect(alts.length).toBeGreaterThan(0);
       expect(alts.filter((alt) => !alt.trim())).toEqual([]);
+    });
+
+    test("My images counts exactly the client's own images", async ({ page }) => {
+      const own = (Object.values(fixtureImages) as FixtureImage[]).filter((image) => ownedBy(image, user.client)).length;
+      const mine = await (await get(page.request, "/my-images")).text();
+      // Anchored: "6 images, newest first" is also a substring of "16 images, newest first".
+      expect(mine).toMatch(new RegExp(`(?<!\\d)${own} ${own === 1 ? "image" : "images"}, newest first`));
     });
 
     test("no client response holds a location, another client's name or staff fields", async ({ page }) => {
