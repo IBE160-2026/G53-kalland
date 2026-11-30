@@ -33,4 +33,4 @@ export {
   type ContactField,
   type ContactInput,
 } from "./contacts";
-export { createUser, getUser, listActiveStaff, setUserStatus, type NewUser, type User } from "./users";
+export { createUser, getShowCaptions, getUser, listActiveStaff, setShowCaptions, setUserStatus, type NewUser, type User } from "./users";

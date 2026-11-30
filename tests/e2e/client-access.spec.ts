@@ -77,7 +77,7 @@ async function readIds(browser: Browser) {
   await loginAs(page, fixtureUsers.ida);
   const tiles = await page
     .getByRole("list", { name: "Images" })
-    .getByRole("link")
+    .getByRole("button")
     .evaluateAll((links) =>
       links.map((link) => ({
         title: link.querySelector(".wall-tile-title")?.textContent ?? "",
@@ -161,7 +161,7 @@ for (const user of CONTACTS) {
         if (visible) {
           expect(wall).toContain(TITLES[key]);
           await page.goto("/find-images");
-          const tile = page.getByRole("list", { name: "Images" }).getByRole("link").filter({ hasText: TITLES[key] });
+          const tile = page.getByRole("list", { name: "Images" }).getByRole("button").filter({ hasText: TITLES[key] });
           await expect(tile.getByText("Yours to download")).toHaveCount(own ? 1 : 0);
         } else {
           expect(wall).not.toContain(TITLES[key]);
@@ -174,7 +174,7 @@ for (const user of CONTACTS) {
       const wall = await (await get(page.request, "/find-images")).text();
       expect(wall).toContain(`${expectedCount(user.client)} images, newest first`);
       await page.goto("/find-images");
-      await expect(page.getByRole("list", { name: "Images" }).getByRole("link")).toHaveCount(expectedCount(user.client));
+      await expect(page.getByRole("list", { name: "Images" }).getByRole("button")).toHaveCount(expectedCount(user.client));
       // Every tile image has an alt attribute (alt text → title → "Untitled image"), never empty (NFR-5a).
       const alts = await page.getByRole("list", { name: "Images" }).locator("img").evaluateAll((imgs) => imgs.map((img) => img.getAttribute("alt") ?? ""));
       expect(alts.length).toBeGreaterThan(0);

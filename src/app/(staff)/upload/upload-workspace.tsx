@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalSt
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button, EXPERIMENTAL_FileUpload as FileUpload } from "@digdir/designsystemet-react";
+import { useInlineDetails } from "@/app/_components/use-inline-details";
 import type { DraftFields, LibraryImage } from "@/modules/images";
 import { COUNT_ORDER, COUNTED_AS, countRows, kindOf, selectionOf } from "./batch-progress";
 import { DuplicateAlert } from "./duplicate-alert";
@@ -14,24 +15,6 @@ import { useBatchRows, useUploadQueue, type OpenBatch } from "./upload-queue";
 import { useUploadView } from "./upload-view";
 
 const ACCEPT = "image/jpeg,image/png";
-
-// At this width and below the Details panel opens as an accordion under the selected row (UX-DR-49).
-const INLINE_QUERY = "(max-width: 1240px)";
-
-function subscribeInline(onChange: () => void): () => void {
-  const query = window.matchMedia(INLINE_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-// The server renders the wide layout; the panel moves under its row once the browser knows the width.
-function useInlinePanel(): boolean {
-  return useSyncExternalStore(
-    subscribeInline,
-    () => window.matchMedia(INLINE_QUERY).matches,
-    () => false,
-  );
-}
 
 // Focus in the file list or the Details panel means the user is working there (Story 3.6). Read from the
 // document on every focus change and every render, so a panel that closes with focus inside counts too.
@@ -84,7 +67,7 @@ export function UploadWorkspace({
   const router = useRouter();
   const focusInWork = useFocusInWork();
   const [dragging, setDragging] = useState(false);
-  const narrow = useInlinePanel();
+  const narrow = useInlineDetails();
   const batchId = batch?.id ?? null;
 
   // Files added on a later fresh page start another batch.

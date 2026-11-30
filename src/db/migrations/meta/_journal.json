@@ -78,6 +78,13 @@
       "when": 1795976157426,
       "tag": "0010_place-name",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796050203257,
+      "tag": "0011_user-preferences",
+      "breakpoints": true
     }
   ]
 }

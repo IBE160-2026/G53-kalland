@@ -9,7 +9,7 @@ const TERMS = "I accept the licence terms for this image on behalf of my organis
 const REASON = "Accept the licence terms to continue.";
 
 function wallTile(page: Page, title: string) {
-  return page.getByRole("list", { name: "Images" }).getByRole("link").filter({ hasText: title });
+  return page.getByRole("list", { name: "Images" }).getByRole("button").filter({ hasText: title });
 }
 
 function licenceRows(page: Page, title: string) {

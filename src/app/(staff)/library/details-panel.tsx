@@ -52,8 +52,8 @@ function leavingHref(event: MouseEvent): string | null {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
   const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
   if (!(anchor instanceof HTMLAnchorElement) || (anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return null;
-  // The tile of the image being edited does not leave it.
-  if (anchor.getAttribute("aria-current") === "true") return null;
+  // The tile of the image being edited does not leave it, unless it closes inline details (≤ 1240 px).
+  if (anchor.getAttribute("aria-pressed") === "true" && anchor.getAttribute("aria-expanded") !== "true") return null;
   const url = new URL(anchor.href);
   if (url.origin !== window.location.origin) return null;
   if (url.pathname === window.location.pathname && url.search === window.location.search) return null;

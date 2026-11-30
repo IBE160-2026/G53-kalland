@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { StatusTag } from "@/app/_components/status-tag";
 import { ActiveFilters, type ActiveFilterChip } from "@/app/_components/wall/active-filters";
@@ -48,8 +49,8 @@ function Tile({ item, href, selected, paidPrice }: { item: LibraryItem; href: st
   );
 }
 
-// The Library wall (UX-DR-11): count and active-filter chips, justified rows newest first, pagination
-// below. Every link keeps the search and the filters.
+// The Library wall (UX-DR-11): count, active-filter chips and the captions switch, justified rows newest
+// first, pagination below, and the selected image's Details panel. Every link keeps the search and the filters.
 export function ImageWall({
   items,
   total,
@@ -59,6 +60,8 @@ export function ImageWall({
   paidPrice,
   query,
   chips,
+  details,
+  showCaptions,
 }: {
   items: LibraryItem[];
   total: number;
@@ -68,6 +71,8 @@ export function ImageWall({
   paidPrice: string | null;
   query: LibraryQuery;
   chips: ActiveFilterChip[];
+  details?: ReactNode;
+  showCaptions: boolean;
 }) {
   const hrefFor = (to: number, image?: string) => libraryHref(query, { page: to, image });
   return (
@@ -76,8 +81,11 @@ export function ImageWall({
       page={page}
       pageCount={pageCount}
       selectedId={selectedId}
+      selectedOnPage={items.some((item) => item.id === selectedId)}
       hrefFor={hrefFor}
       toolbar={chips.length > 0 ? <ActiveFilters chips={chips} /> : undefined}
+      details={details}
+      showCaptions={showCaptions}
     >
       {items.map((item) => (
         <Tile key={item.id} item={item} href={hrefFor(page, item.id)} selected={item.id === selectedId} paidPrice={paidPrice} />

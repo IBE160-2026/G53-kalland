@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { CheckIcon } from "@/app/_components/shell/icons";
 import { ActiveFilters, type ActiveFilterChip } from "@/app/_components/wall/active-filters";
@@ -10,8 +11,8 @@ import { clientHref, type ClientWallBase } from "../client-href";
 // What a client tile shows. The page builds it from the ClientImage, with the price already formatted.
 export type ClientTile = { id: string; title: string; alt: string; width: number | null; height: number | null; own: boolean; priceLabel: string };
 
-// The Find images and My images wall (FR-28; UX-DR-13, UX-DR-15, UX-DR-16): count and active-filter
-// chips, then the tiles. An own image gets the tick on the image and "Yours to download"; every other tile
+// The Find images and My images wall (FR-28; UX-DR-13, UX-DR-15, UX-DR-16): count, active-filter chips
+// and the captions switch, then the tiles and the selected image's client Details panel. An own image gets the tick on the image and "Yours to download"; every other tile
 // its price ("90 USD") or "Free". Every link keeps the search and the filters.
 export function ClientWall({
   base,
@@ -22,6 +23,8 @@ export function ClientWall({
   page,
   pageCount,
   selectedId,
+  details,
+  showCaptions,
 }: {
   base: ClientWallBase;
   query: ClientQuery;
@@ -31,6 +34,8 @@ export function ClientWall({
   page: number;
   pageCount: number;
   selectedId?: string;
+  details?: ReactNode;
+  showCaptions: boolean;
 }) {
   const t = useTranslations("findImages");
   const hrefFor = (to: number, image?: string) => clientHref(base, query, { page: to, image });
@@ -40,8 +45,11 @@ export function ClientWall({
       page={page}
       pageCount={pageCount}
       selectedId={selectedId}
+      selectedOnPage={tiles.some((tile) => tile.id === selectedId)}
       hrefFor={hrefFor}
       toolbar={chips.length > 0 ? <ActiveFilters chips={chips} /> : undefined}
+      details={details}
+      showCaptions={showCaptions}
     >
       {tiles.map((tile) => (
         <WallTile

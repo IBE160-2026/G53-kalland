@@ -789,26 +789,53 @@ a.file-row-body:hover {
 
 .wall {
   --wall-row-height: 168px;
+  --wall-row-gap: 28px;
   display: grid;
   gap: 16px;
+}
+/* Captions off (UX-DR-17): the caption lines stay as each tile's accessible name, hidden visually only,
+   and the rows close up. */
+.wall[data-captions="off"] {
+  --wall-row-gap: 16px;
+}
+.wall[data-captions="off"] .wall-tile-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .wall-count {
   margin: 0;
   font-weight: 600;
 }
-/* The count and the active-filter chips (UX-DR-11). */
+/* The count, the active-filter chips and the captions switch at the end (UX-DR-11). */
 .wall-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
 }
+.wall-captions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-inline-start: auto;
+}
+.wall-captions-error {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ds-color-danger-text-subtle);
+}
 /* Justified rows: each tile grows by its aspect ratio from a basis of row height × ratio. The last
    row's filler keeps its tiles at their natural width. */
 .wall-tiles {
   display: flex;
   flex-wrap: wrap;
-  gap: 28px 16px;
+  gap: var(--wall-row-gap) 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -821,6 +848,7 @@ a.file-row-body:hover {
   min-width: 0;
 }
 .wall-tile-link {
+  position: relative;
   display: grid;
   gap: 8px;
   color: inherit;
@@ -843,10 +871,36 @@ a.file-row-body:hover {
 .wall-tile-link:hover .wall-tile-image {
   box-shadow: 0 0 0 1px var(--ds-color-neutral-border-default);
 }
-.wall-tile-link[aria-current="true"] .wall-tile-image {
+.wall-tile-link[aria-pressed="true"] .wall-tile-image {
   box-shadow:
     0 0 0 2px var(--ds-color-neutral-background-tinted),
     0 0 0 4px var(--ds-color-accent-base-default);
+}
+/* Inline details (≤ 1240 px, UX-DR-19): the selected tile takes a full row, its image centred at its own
+   ratio up to min(60vh, 520px) high; its details fill the next row, the other tiles follow. */
+.wall-tile[data-expanded] {
+  flex: 1 1 100%;
+}
+.wall-tile[data-expanded] .wall-tile-image {
+  justify-self: center;
+  max-width: 100%;
+  max-height: min(60vh, 520px);
+}
+.wall-details {
+  flex-basis: 100%;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.wall-details-close {
+  justify-self: end;
+}
+.wall-details .details-panel {
+  position: static;
+}
+/* The tile above already shows the image (not so when the selected image is on another page). */
+li.wall-details .panel-loupe {
+  display: none;
 }
 .wall-tile-tags {
   position: absolute;
@@ -1459,8 +1513,8 @@ a.file-row-body:hover {
 
 /* ---------- Breakpoints (UX-DR-49) ---------- */
 @media (max-width: 1240px) {
-  /* Library: the Details panel moves inline, above the wall. Upload: it opens as an accordion under the
-     selected row (.file-row-details); the side column is only there until the browser knows the width. */
+  /* Walls and Upload: the details open inline under the selected tile (.wall-details) or row
+     (.file-row-details) once the browser knows the width; until then the panel shows above the wall. */
   .library[data-panel="open"],
   .upload[data-panel="open"] {
     grid-template-columns: minmax(0, 1fr);
@@ -1531,8 +1585,14 @@ a.file-row-body:hover {
 }
 
 @media (max-width: 560px) {
+  /* Compact wall; the captions switch moves onto its own line under the count. */
   .wall {
     --wall-row-height: 120px;
+    --wall-row-gap: 16px;
+  }
+  .wall-captions {
+    flex-basis: 100%;
+    margin-inline-start: 0;
   }
   .key-values {
     grid-template-columns: minmax(0, 1fr);

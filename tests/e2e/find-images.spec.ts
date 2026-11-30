@@ -10,7 +10,7 @@ const A4 = "Venison dinner with red wine";
 const A5 = "Painting of a mountain farm";
 
 function tile(page: Page, title: string) {
-  return page.getByRole("list", { name: "Images" }).getByRole("link").filter({ has: page.getByText(title, { exact: true }) });
+  return page.getByRole("list", { name: "Images" }).getByRole("button").filter({ has: page.getByText(title, { exact: true }) });
 }
 
 test.beforeEach(async ({ page }) => {
@@ -32,7 +32,7 @@ test("tiles show the price, Free, or the tick and Yours to download for an own i
 test("a paid image's panel shows the sections and the licence option, whose terms open in a dialog", async ({ page }) => {
   await tile(page, A5).click();
   await expect(page).toHaveURL(/\?image=[0-9a-f-]+&page=1$/);
-  await expect(tile(page, A5)).toHaveAttribute("aria-current", "true");
+  await expect(tile(page, A5)).toHaveAttribute("aria-pressed", "true");
   const panel = page.getByRole("region", { name: A5 });
   await expect(panel.getByRole("heading", { level: 2, name: A5 })).toBeVisible();
   await expect(panel.getByRole("img")).toHaveAttribute("src", /\/preview$/);

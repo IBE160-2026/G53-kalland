@@ -81,3 +81,10 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-6-every-read-rule-of-the-access-table-is-proven-through-real-routes.md`
   summary: `tests/e2e/my-images.spec.ts:35` checks the count with `getByText("6 images, newest first")`, a substring match that "16 images, newest first" also passes.
   evidence: Pre-existing (Story 4.4). Found by the 4.6 verification-gap review; the new 4.6 count test is anchored, so the count is now covered. The fix is `exact: true` on that `getByText`.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-7-image-walls-adapt-to-the-screen-and-the-viewer.md`
+  summary: Test at ≤ 1240 px that paging with a selected image shows the inline details above the tiles (the walls' `selectedOnPage` computation).
+  evidence: `wall.test.ts` passes `selectedOnPage` itself and the e2e pagination test runs at 1280 px; a two-page fixture at narrow width is needed.
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-7-image-walls-adapt-to-the-screen-and-the-viewer.md`
+  summary: Test that a staff user's stored "Show captions" choice is applied on the Library wall.
+  evidence: The captions e2e tests use factory contacts only; there is no staff factory, and switching a seeded staff user would affect other tests.

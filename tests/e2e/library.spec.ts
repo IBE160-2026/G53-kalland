@@ -15,7 +15,7 @@ async function uploadAndOpenLibrary(page: Page, filename: string, title: string)
   const row = page.getByRole("list", { name: "Files in this batch" }).getByRole("listitem").filter({ hasText: filename });
   await expect(row.getByText("Failed", { exact: true })).toBeVisible();
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Library" }).click();
-  const tile = page.getByRole("list", { name: "Images" }).getByRole("link").filter({ hasText: title });
+  const tile = page.getByRole("list", { name: "Images" }).getByRole("button").filter({ hasText: title });
   await expect(tile).toBeVisible();
   return tile;
 }
@@ -28,7 +28,7 @@ test("Ida restricts a draft to Fjordkaffe at the paid price, then publishes it a
   await expect(tile).toContainText("Free");
 
   await tile.click();
-  await expect(tile).toHaveAttribute("aria-current", "true");
+  await expect(tile).toHaveAttribute("aria-pressed", "true");
   const panel = page.getByRole("region", { name: title });
   await expect(panel.getByRole("heading", { name: "Who can see it" })).toBeVisible();
   await expect(panel.getByText("fail-quay.png")).toBeVisible();
@@ -221,7 +221,7 @@ test("a save from a stale tab is refused, keeps the edits, and the retry succeed
   await uploadAndOpenLibrary(page, "fail-stale.png", title);
   const imageId = await page
     .getByRole("list", { name: "Images" })
-    .getByRole("link")
+    .getByRole("button")
     .filter({ hasText: title })
     .getAttribute("href")
     .then((href) => new URLSearchParams(href?.split("?")[1]).get("image"));
@@ -266,8 +266,8 @@ test("leaving with changes asks first: Keep editing, Escape, Discard and Save ch
   await uploadImage(page, "fail-leave-two.png", "Failed", second);
   await page.goto("/library");
   const wall = page.getByRole("list", { name: "Images" });
-  const firstTile = wall.getByRole("link").filter({ hasText: first });
-  const otherTile = wall.getByRole("link").filter({ hasText: second });
+  const firstTile = wall.getByRole("button").filter({ hasText: first });
+  const otherTile = wall.getByRole("button").filter({ hasText: second });
   await firstTile.click();
   const panel = details(page);
   const dialog = page.getByRole("dialog");
@@ -408,8 +408,8 @@ test("Ida searches from the header, narrows with filter chips, removes one, and 
   await expect(page.getByText("2 images, newest first")).toBeVisible();
   await expect(search).toHaveValue(word);
   const wall = page.getByRole("list", { name: "Images" });
-  await expect(wall.getByRole("link")).toHaveCount(2);
-  await expect(wall.getByRole("link").first()).toContainText(`${word} two`);
+  await expect(wall.getByRole("button")).toHaveCount(2);
+  await expect(wall.getByRole("button").first()).toContainText(`${word} two`);
   const chips = page.getByRole("list", { name: "Active filters" });
   await expect(chips.getByRole("link", { name: `Remove filter: Search: ${word}` })).toBeVisible();
 
@@ -491,16 +491,16 @@ test("a filtered result over two pages keeps the search and filters on page 2 an
 
   await page.goto(`/library?q=${word}&processing=failed`);
   await expect(page.getByText("49 images, newest first")).toBeVisible();
-  await expect(page.getByRole("list", { name: "Images" }).getByRole("link")).toHaveCount(48);
+  await expect(page.getByRole("list", { name: "Images" }).getByRole("button")).toHaveCount(48);
   await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Page 2" }).click();
   await expect(page).toHaveURL(new RegExp(`q=${word}&processing=failed&page=2$`));
   await expect(page.getByText("49 images, newest first")).toBeVisible();
-  const tile = page.getByRole("list", { name: "Images" }).getByRole("link");
+  const tile = page.getByRole("list", { name: "Images" }).getByRole("button");
   await expect(tile).toHaveCount(1);
   await expect(tile).toContainText(word);
   await tile.click();
   await expect(page).toHaveURL(new RegExp(`q=${word}&processing=failed&image=[0-9a-f-]{36}&page=2$`));
-  await expect(tile).toHaveAttribute("aria-current", "true");
+  await expect(tile).toHaveAttribute("aria-pressed", "true");
 
   // A filter change starts on page 1 with no image selected.
   await page.getByRole("complementary", { name: "Filters" }).getByRole("checkbox", { name: "Draft" }).check();
@@ -553,7 +553,7 @@ test("Ida archives a published image from the more-actions menu, finds it under 
   await page.getByRole("complementary", { name: "Filters" }).getByRole("checkbox", { name: "Archived" }).check();
   await expect(page).toHaveURL(/status=archived/);
   await expect(page.getByText("1 image, newest first")).toBeVisible();
-  const tile = page.getByRole("list", { name: "Images" }).getByRole("link").filter({ hasText: `${word} archive` });
+  const tile = page.getByRole("list", { name: "Images" }).getByRole("button").filter({ hasText: `${word} archive` });
   await expect(tile).toContainText("Archived");
 
   // Restore returns an image that was published to Published.
