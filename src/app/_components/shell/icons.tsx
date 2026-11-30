@@ -1,5 +1,5 @@
-// Inline SVG icons copied from the mockup's symbols (i-panel, i-close), plus the own-image check and the
-// more-actions dots.
+// Inline SVG icons copied from the mockup's symbols (i-panel, i-close), plus the own-image check, the
+// more-actions dots and the open-page arrow.
 export function PanelIcon({ className }: { className?: string }) {
   return (
     <svg className={`icon ${className ?? ""}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -31,6 +31,15 @@ export function MoreIcon({ className }: { className?: string }) {
   return (
     <svg className={`icon ${className ?? ""}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path d="M5.5 12h.01M12 12h.01M18.5 12h.01" strokeWidth="2.6" />
+    </svg>
+  );
+}
+
+// An arrow out of a box, for a link that opens a fuller page; the link carries the name.
+export function OpenIcon({ className }: { className?: string }) {
+  return (
+    <svg className={`icon ${className ?? ""}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
     </svg>
   );
 }

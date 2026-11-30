@@ -126,7 +126,8 @@
       "cameraDetails": "Camera details",
       "howMade": "How the metadata was made",
       "provider": "Written by",
-      "promptVersion": "Prompt version"
+      "promptVersion": "Prompt version",
+      "openFullPage": "Open full image page"
     },
     "access": {
       "visibility": "Visibility",
@@ -172,6 +173,9 @@
       "save": "Save changes",
       "discard": "Discard",
       "keepEditing": "Keep editing"
+    },
+    "imagePage": {
+      "back": "Back to Library"
     }
   },
   "upload": {

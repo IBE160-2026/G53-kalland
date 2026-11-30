@@ -1,5 +1,9 @@
+import { z } from "zod";
 import { LIBRARY_FILTER_PARAMS } from "@/app/_components/shell/nav";
 import type { LibraryQuery } from "@/modules/images";
+
+// The Library's `?page=` param, 1-based; anything else is page 1.
+export const libraryPageParam = z.coerce.number().int().min(1).catch(1);
 
 // Dispatched (cancellable, `detail.href`) on window before a filter change navigates. A Details panel
 // with unsaved edits cancels it and asks first, as it does for a link.
@@ -18,4 +22,10 @@ export function libraryHref(query: LibraryQuery, at: { page?: number; image?: st
   if (at.page !== undefined) params.set("page", String(at.page));
   const search = params.toString();
   return search ? `/library?${search}` : "/library";
+}
+
+// An image's full page (Story 4.3) that keeps the Library's search, filters and page in its params, so
+// its "Back to Library" can return there: `/library/<id>` with the params `libraryHref(query, { page })` gives.
+export function imagePageHref(imageId: string, query: LibraryQuery, page?: number): string {
+  return libraryHref(query, { page }).replace(/^\/library/, `/library/${imageId}`);
 }

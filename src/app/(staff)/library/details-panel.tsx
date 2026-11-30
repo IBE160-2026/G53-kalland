@@ -2,10 +2,11 @@
 
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
 import Image from "next/image";
+import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Dropdown } from "@digdir/designsystemet-react";
-import { MoreIcon } from "@/app/_components/shell/icons";
+import { MoreIcon, OpenIcon } from "@/app/_components/shell/icons";
 import { StatusTag } from "@/app/_components/status-tag";
 import type { DraftFieldErrorKey, DraftFieldErrors, DraftFields, DraftKeyword, ImageEditField, LibraryImage } from "@/modules/images";
 import { CameraData } from "../upload/upload-details";
@@ -68,14 +69,21 @@ function leavingHref(event: MouseEvent): string | null {
 // tab) opens the Unsaved-changes dialog, and reload or close asks the browser's leave-page question.
 // In view mode the header's more-actions menu archives or restores the image (FR-26, Story 4.2), with no
 // confirmation since both are reversible; the panel stays on the image and focus returns to the menu.
+// The "page" variant is the staff image page (/library/<id>, Story 4.3): an h1 title and the preview
+// (at most 800 px) instead of the thumbnail; the "panel" variant links to it (`openHref`, which keeps the
+// Library's search, filters and page) with an icon in the header.
 export function DetailsPanel({
+  variant = "panel",
   image,
   fields,
   latestRun,
   activeClients,
   activeLicences,
   paidPrice,
+  openHref,
 }: {
+  variant?: "panel" | "page";
+  openHref?: string;
   image: LibraryImage;
   fields: DraftFields;
   latestRun: { provider: string; promptVersion: string } | null;
@@ -336,43 +344,66 @@ export function DetailsPanel({
   const visibilityLabel = t(`visibility.${image.visibility}`);
   const priceLabel = image.priceTier === "free" ? t("free") : paidPrice ? t("access.pricePerLicence", { price: paidPrice }) : t("paid");
   const hasPosition = fields.latitude !== null && fields.longitude !== null;
+  const onPage = variant === "page";
+  const Title = onPage ? "h1" : "h2";
+  // The header's actions: the open-page link (panel only, in view and edit mode) and the more-actions
+  // menu (view mode only).
+  const openLink = onPage ? undefined : openHref;
+  const hasActions = openLink !== undefined || !edit;
 
   return (
-    <section className="details-panel" aria-labelledby={titleId}>
-      <header className="panel-header" data-actions={edit ? undefined : true}>
-        <h2 id={titleId} className="panel-title">
+    <section className="details-panel" data-variant={variant} aria-labelledby={titleId}>
+      <header className="panel-header" data-actions={hasActions ? true : undefined}>
+        <Title id={titleId} className="panel-title">
           {image.title}
-        </h2>
+        </Title>
         <p className="panel-file">{image.filename}</p>
-        {!edit && (
+        {hasActions && (
           <div className="panel-actions">
-            <Button
-              ref={moreRef}
-              variant="tertiary"
-              data-size="sm"
-              icon
-              popoverTarget={menuId}
-              aria-label={t(archived ? "panel.moreActionsRestore" : "panel.moreActionsArchive")}
-              disabled={pending}
-            >
-              <MoreIcon />
-            </Button>
-            <Dropdown id={menuId} data-size="sm" placement="bottom-end" open={menuOpen} onOpen={() => setMenuOpen(true)} onClose={() => setMenuOpen(false)}>
-              <Dropdown.List>
-                <Dropdown.Item>
-                  <Dropdown.Button onClick={() => changeStatus(archived ? "restore" : "archive")}>
-                    {t(archived ? "panel.restore" : "panel.archive")}
-                  </Dropdown.Button>
-                </Dropdown.Item>
-              </Dropdown.List>
-            </Dropdown>
+            {openLink && (
+              <Button asChild variant="tertiary" data-size="sm" icon>
+                <NextLink href={openLink} aria-label={t("panel.openFullPage")}>
+                  <OpenIcon />
+                </NextLink>
+              </Button>
+            )}
+            {!edit && (
+              <>
+                <Button
+                  ref={moreRef}
+                  variant="tertiary"
+                  data-size="sm"
+                  icon
+                  popoverTarget={menuId}
+                  aria-label={t(archived ? "panel.moreActionsRestore" : "panel.moreActionsArchive")}
+                  disabled={pending}
+                >
+                  <MoreIcon />
+                </Button>
+                <Dropdown id={menuId} data-size="sm" placement="bottom-end" open={menuOpen} onOpen={() => setMenuOpen(true)} onClose={() => setMenuOpen(false)}>
+                  <Dropdown.List>
+                    <Dropdown.Item>
+                      <Dropdown.Button onClick={() => changeStatus(archived ? "restore" : "archive")}>
+                        {t(archived ? "panel.restore" : "panel.archive")}
+                      </Dropdown.Button>
+                    </Dropdown.Item>
+                  </Dropdown.List>
+                </Dropdown>
+              </>
+            )}
           </div>
         )}
       </header>
 
       <div className="panel-loupe">
         {image.width !== null && image.height !== null && (
-          <Image src={`/api/images/${image.id}/thumbnail`} alt={image.altText ?? ""} width={image.width} height={image.height} unoptimized />
+          <Image
+            src={`/api/images/${image.id}/${onPage ? "preview" : "thumbnail"}`}
+            alt={image.altText?.trim() || image.title}
+            width={image.width}
+            height={image.height}
+            unoptimized
+          />
         )}
       </div>
 

@@ -115,9 +115,9 @@ function details(page: Page) {
 
 // Uploads one PNG as Ida (logged in) and returns its image id, read from the file row's thumbnail, once
 // the row shows `state`.
-async function uploadImage(page: Page, filename: string, state: string, title?: string): Promise<string> {
+async function uploadImage(page: Page, filename: string, state: string, title?: string, buffer = makePng({ title })): Promise<string> {
   await page.goto("/upload");
-  await page.getByLabel("Choose files").setInputFiles({ name: filename, mimeType: "image/png", buffer: makePng({ title }) });
+  await page.getByLabel("Choose files").setInputFiles({ name: filename, mimeType: "image/png", buffer });
   const row = page.getByRole("list", { name: "Files in this batch" }).getByRole("listitem").filter({ hasText: filename });
   await expect(row.getByText(state, { exact: true })).toBeVisible();
   const src = (await row.locator("img").getAttribute("src")) ?? "";
@@ -617,4 +617,89 @@ test("on a licensed image, edit mode says that changing price or visibility does
   await choose(panel, "Paid");
   await expect(priceLine).toHaveCount(0);
   await panel.getByRole("button", { name: "Cancel" }).click();
+});
+
+test("Ida opens an image's full page from the panel, edits it there, leaves with changes, and archives and restores it", async ({ page }) => {
+  await loginAs(page, fixtureUsers.ida);
+  // The mock succeeds for this file, so the page shows how the metadata was made; the camera make gives
+  // the Camera details section.
+  const imageId = await uploadImage(page, "full-page.png", "Ready", undefined, makePng({ make: "Canon" }));
+  // Opened from a filtered Library page: the image page keeps the filter and page for Back.
+  await page.goto(`/library?status=draft&image=${imageId}&page=1`);
+  const panel = details(page);
+  const dialog = page.getByRole("dialog");
+  const open = panel.getByRole("link", { name: "Open full image page" });
+
+  // The link is in edit mode too; with unsaved changes it asks first, and Discard goes on.
+  await panel.getByRole("button", { name: "Edit" }).click();
+  await panel.getByLabel("Description").fill("Edited in the panel.");
+  await open.click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Discard" }).click();
+  await expect(page).toHaveURL(new RegExp(`/library/${imageId}\\?status=draft&page=1$`));
+
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText("Placeholder title from the mock AI");
+  const image = panel.locator(".panel-loupe img");
+  await expect(image).toHaveAttribute("src", `/api/images/${imageId}/preview`);
+  await expect(image).toHaveAttribute("alt", "Placeholder alt text from the mock AI provider.");
+  for (const section of ["Who can see it", "Metadata", "Camera details", "How the metadata was made"]) {
+    await expect(panel.getByRole("heading", { level: 3, name: section, exact: true })).toBeVisible();
+  }
+  await expect(panel.getByText("Edited in the panel.")).toHaveCount(0);
+  // No link to the page it is on, and no context sidebar.
+  await expect(page.getByRole("link", { name: "Open full image page" })).toHaveCount(0);
+  await expect(page.locator(".sidebar-toggle")).toHaveCount(0);
+
+  // Edit and save on the page; the address survives a reload.
+  const title = `Full page ${crypto.randomUUID()}`;
+  await panel.getByRole("button", { name: "Edit" }).click();
+  await panel.getByLabel("Title").fill(title);
+  await panel.getByRole("button", { name: "Save changes" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Changes saved");
+  await expect(heading).toHaveText(title);
+  await page.reload();
+  await expect(heading).toHaveText(title);
+  await expect(page).toHaveTitle(title);
+
+  // A blank title reads "Untitled image", on the page and in the Unsaved-changes dialog.
+  await panel.getByRole("button", { name: "Edit" }).click();
+  await panel.getByLabel("Title").fill("");
+  await panel.getByRole("button", { name: "Save changes" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Changes saved");
+  await expect(heading).toHaveText("Untitled image");
+
+  // Leaving with a change asks first; Discard goes back to the filtered Library with the image selected.
+  await panel.getByRole("button", { name: "Edit" }).click();
+  await panel.getByLabel("Description").fill("Edited on the page.");
+  await page.getByRole("link", { name: "Back to Library" }).click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("strong")).toHaveText("Untitled image");
+  await dialog.getByRole("button", { name: "Discard" }).click();
+  await expect(page).toHaveURL(new RegExp(`/library\\?status=draft&image=${imageId}&page=1$`));
+  await expect(panel.getByRole("heading", { level: 2, name: "Untitled image" })).toBeVisible();
+
+  // A direct address backs to the plain Library. Archive and Restore from the more-actions menu; the
+  // page shows the new status.
+  await page.goto(`/library/${imageId}`);
+  await expect(page.getByRole("link", { name: "Back to Library" })).toHaveAttribute("href", "/library");
+  await expect(panel.getByText("Edited on the page.")).toHaveCount(0);
+  await panel.getByRole("button", { name: "More actions: archive" }).click();
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(panel.getByRole("status")).toHaveText("Image archived");
+  await expect(panel.getByText("Archived", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "More actions: restore" }).click();
+  await page.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(panel.getByRole("status")).toHaveText("Image restored");
+  // Never published, so it is a draft again.
+  await expect(panel.getByText("Draft", { exact: true })).toBeVisible();
+});
+
+test("an image page with a malformed or unknown id is Not found", async ({ page }) => {
+  await loginAs(page, fixtureUsers.ida);
+  for (const id of ["abc", crypto.randomUUID()]) {
+    const response = await page.goto(`/library/${id}`);
+    expect(response?.status(), id).toBe(404);
+    await expect(page.getByRole("heading", { level: 1, name: "Not found" })).toBeVisible();
+  }
 });

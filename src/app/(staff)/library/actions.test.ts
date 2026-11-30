@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { fixtureUsers } from "@/db/seed/fixture";
 import type { Actor } from "@/modules/auth";
@@ -48,6 +49,8 @@ describe("saveImageEditsAction", () => {
       keywords: { added: ["dawn"], removed: [] },
     });
     expect(result).toEqual({ ok: true, version: 2 });
+    // The "layout" scope also refreshes the image pages under /library (Story 4.3).
+    expect(revalidatePath).toHaveBeenLastCalledWith("/library", "layout");
     expect(await imageRow(imageId)).toMatchObject({ title: "Boats at dawn", titleSource: "staff", visibility: "public", priceTier: "paid", version: 2 });
   });
 
@@ -101,7 +104,9 @@ describe("saveImageEditsAction", () => {
 describe("publishImageAction", () => {
   it("publishes a ready draft", async () => {
     const imageId = await createLibraryImage(ida);
+    vi.mocked(revalidatePath).mockClear();
     expect(await publishImageAction({ imageId })).toEqual({});
+    expect(revalidatePath).toHaveBeenCalledWith("/library", "layout");
     expect((await imageRow(imageId)).status).toBe("published");
   });
 
@@ -118,9 +123,13 @@ describe("publishImageAction", () => {
 describe("archiveImageAction and restoreImageAction", () => {
   it("archive a published image, then restore it to published", async () => {
     const imageId = await createLibraryImage(ida, { status: "published", publishedAt: new Date() });
+    vi.mocked(revalidatePath).mockClear();
     expect(await archiveImageAction({ imageId })).toEqual({});
+    expect(revalidatePath).toHaveBeenCalledWith("/library", "layout");
     expect((await imageRow(imageId)).status).toBe("archived");
+    vi.mocked(revalidatePath).mockClear();
     expect(await restoreImageAction({ imageId })).toEqual({});
+    expect(revalidatePath).toHaveBeenCalledWith("/library", "layout");
     expect((await imageRow(imageId)).status).toBe("published");
   });
 
