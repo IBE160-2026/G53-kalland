@@ -56,6 +56,9 @@ describe("ClientDetailsPanel", () => {
     expect(html).not.toContain("Read the licence terms");
     expect(html).not.toContain("/checkout");
     expect(html).not.toContain("own-tick");
+    // A free first download records a licence, which arrives with Story 5.3: Download is still the placeholder.
+    expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Download<\/button>/);
+    expect(html).toContain("Downloads open soon.");
   });
 
   it("gives an own image with no alt text the title as alt, the tick, and no licence to buy", async () => {
@@ -66,7 +69,11 @@ describe("ClientDetailsPanel", () => {
     expect(html).toContain("Your image");
     expect(html).toContain('class="icon own-tick"');
     expect(html).toContain("Made for you. Download it as often as you need.");
-    expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Download<\/button>/);
+    // An own image downloads now (Story 5.2): an enabled Download, no "open soon" hint.
+    expect(html).toMatch(/<button[^>]*>(?:(?!<\/button>).)*Download<\/button>/);
+    expect(html).not.toMatch(/<button[^>]*aria-disabled="true"[^>]*>/);
+    expect(html).not.toMatch(/<button[^>]*disabled=""/);
+    expect(html).not.toContain("Downloads open soon.");
     expect(html).not.toContain("/checkout");
     expect(html).not.toContain("Downloading accepts the licence terms.");
   });

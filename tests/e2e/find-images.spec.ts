@@ -59,7 +59,7 @@ test("a paid image's panel shows the sections and the licence option, whose term
 
 // Story 4.5 (UX-DR-34): an own image shows "Your image" with the tick, its licence card and Download, and
 // never the licence to buy; a licensed one names the date, one made for the client (A4) says so.
-test("an own image's panel shows Your image, the tick, the licence card and Download, never License this image", async ({ page }) => {
+test("an own image's panel shows Your image, the tick, the licence card and a working Download, never License this image", async ({ page }) => {
   for (const [title, line] of [
     [A3, /^Licensed to you on \d{1,2} \w+ \d{4}\. Download it as often as you need\.$/],
     [A4, /^Made for you\. Download it as often as you need\.$/],
@@ -72,11 +72,47 @@ test("an own image's panel shows Your image, the tick, the licence card and Down
     await expect(licence.locator(".licence-scope")).toHaveText(line);
     await expect(licence.getByRole("button", { name: "Read the licence terms" })).toHaveCount(title === A3 ? 1 : 0);
     await expect(panel.getByRole("link", { name: "License this image" })).toHaveCount(0);
+    // Download saves the client copy (Story 5.2) under the original file name.
     const download = panel.getByRole("button", { name: "Download" });
-    await expect(download).toHaveAttribute("aria-disabled", "true");
-    await expect(download).toHaveAccessibleDescription("Downloads open soon.");
+    await expect(download).not.toHaveAttribute("aria-disabled", "true");
+    await expect(panel.getByText("Downloads open soon.")).toHaveCount(0);
+    const [file] = await Promise.all([page.waitForEvent("download"), download.click()]);
+    expect(file.suggestedFilename()).toMatch(/\.jpg$/);
+    await expect(panel.getByRole("alert")).toHaveCount(0);
     await expect(panel.getByText("Downloading accepts the licence terms.")).toHaveCount(0);
   }
+});
+
+test("a failed download shows a plain error in the panel and saves no file (Story 5.2)", async ({ page }) => {
+  await page.route("**/api/images/*/client-copy", (route) =>
+    route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "errors.unexpected" }) }),
+  );
+  let downloads = 0;
+  page.on("download", () => {
+    downloads += 1;
+  });
+  await tile(page, A4).click();
+  const panel = page.getByRole("region", { name: A4 });
+  await panel.getByRole("button", { name: "Download" }).click();
+  await expect(panel.getByRole("alert")).toHaveText("The download did not work. Try again, and contact the agency if it keeps happening.");
+  expect(downloads).toBe(0);
+});
+
+test("a download of an image no longer available shows the not-found message and saves no file (Story 5.2)", async ({ page }) => {
+  await page.route("**/api/images/*/client-copy", (route) =>
+    route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "errors.notFound" }) }),
+  );
+  let downloads = 0;
+  page.on("download", () => {
+    downloads += 1;
+  });
+  await tile(page, A4).click();
+  const panel = page.getByRole("region", { name: A4 });
+  await panel.getByRole("button", { name: "Download" }).click();
+  await expect(panel.getByRole("alert")).toHaveText(
+    "This image is no longer available to download. Reload the page to see what you can download.",
+  );
+  expect(downloads).toBe(0);
 });
 
 test("a free image's panel shows Free, no tick, and the terms note whose link opens the terms", async ({ page }) => {

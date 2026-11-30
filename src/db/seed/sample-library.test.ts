@@ -142,7 +142,7 @@ describe("seedSampleLibrary", () => {
     }
   });
 
-  it("grants the fixture licences (A3, A6, A8, A10, A12) to Fjordkaffe as purchases by Jonas, at the current price", async () => {
+  it("grants the fixture licences to Fjordkaffe by Jonas: A3, A6, A8, A10, A12 as purchases at the current price, the location files as free downloads", async () => {
     const rows = await db
       .select({
         filename: images.filename,
@@ -161,13 +161,14 @@ describe("seedSampleLibrary", () => {
     const licensed = (Object.values(fixtureImages) as FixtureImage[]).filter((image) => image.licensedTo);
     expect(rows.map((row) => row.filename).sort()).toEqual(licensed.map((image) => image.file).sort());
     for (const row of rows) {
+      const free = licensed.find((image) => image.file === row.filename)?.priceTier === "free";
       expect(row, row.filename).toEqual({
         filename: row.filename,
         client: fixtureClients.fjordkaffe.name,
         contact: fixtureUsers.jonas.email,
-        source: "purchase",
+        source: free ? "free_download" : "purchase",
         imageTitle: MOCK_FIXTURES[row.filename].title,
-        priceMinor: 9000,
+        priceMinor: free ? 0 : 9000,
         currency: "USD",
         revokedAt: null,
       });

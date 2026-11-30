@@ -2,9 +2,11 @@ import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
 import type { Readable } from "node:stream";
 import { exiftool, type WriteTags } from "exiftool-vendored";
+import { log } from "@/modules/shared/log";
 import { shortenToBytes, stripControlCharacters } from "@/modules/shared/text";
 import { getFileStore } from "./file-store";
 import { originalKey } from "./files";
+import { findClientCopyLeaks } from "./location-check";
 import type { ImageMediaType } from "./sniff";
 
 // Every field staff can edit, as stored on the image row and its keywords (AD-16). A copy carries these
@@ -21,6 +23,10 @@ export type CopyMetadataFields = {
   longitude: number | null;
   placeName: string | null;
 };
+
+// The fields a client copy carries (FR-34, D-085): the agency fields and date taken. Never a position or a
+// place name, so a client copy cannot be given one.
+export type AgencyFields = Omit<CopyMetadataFields, "latitude" | "longitude" | "placeName">;
 
 export type BuiltCopy = {
   stream: Readable;
@@ -67,17 +73,16 @@ function iimValue(value: string | null, maxBytes: number): string | null {
   return value === null ? null : shortenToBytes(value, maxBytes) || null;
 }
 
-// The tags a staff copy writes (D-028, SC-16). An empty field is written as null, which removes the tag,
-// so the copy reads back exactly as the row. Values go only into tag values, never into arguments.
-function staffCopyTags(mediaType: ImageMediaType, fields: CopyMetadataFields): Record<string, TagValue> {
+// The agency fields' tags, which both copies write (D-028, D-085, SC-16): title, description, alt text,
+// keywords and date taken. An empty field is written as null, which removes the tag, so the copy reads back
+// exactly as the row. Values go only into tag values, never into arguments.
+function agencyTags(mediaType: ImageMediaType, fields: AgencyFields): Record<string, TagValue> {
   const title = oneLine(fields.title);
   const description = multiLine(fields.description);
   const altText = oneLine(fields.altText);
-  const placeName = oneLine(fields.placeName);
   const keywords = fields.keywords.map((keyword) => stripControlCharacters(keyword)).filter((keyword) => keyword !== "");
   const offset = fields.dateTakenOffset && /^[+-]\d{2}:\d{2}$/.test(fields.dateTakenOffset) ? fields.dateTakenOffset : null;
   const date = dates(fields.dateTaken, offset);
-  const hasPosition = fields.latitude !== null && fields.longitude !== null;
 
   const tags: Record<string, TagValue> = {
     "XMP-dc:Title": title,
@@ -92,19 +97,7 @@ function staffCopyTags(mediaType: ImageMediaType, fields: CopyMetadataFields): R
     "XMP-photoshop:DateCreated": date?.xmp ?? null,
     "XMP-exif:DateTimeOriginal": date?.xmp ?? null,
     "XMP-xmp:CreateDate": date?.xmp ?? null,
-    "XMP-iptcCore:Location": placeName,
-    // The old position goes first, wherever it was, so only the row's position remains.
-    "GPS:all": null,
-    "XMP-exif:GPS*": null,
   };
-  if (hasPosition) {
-    const latitude = fields.latitude as number;
-    const longitude = fields.longitude as number;
-    tags["EXIF:GPSLatitude"] = Math.abs(latitude);
-    tags["EXIF:GPSLatitudeRef"] = latitude < 0 ? "S" : "N";
-    tags["EXIF:GPSLongitude"] = Math.abs(longitude);
-    tags["EXIF:GPSLongitudeRef"] = longitude < 0 ? "W" : "E";
-  }
   if (mediaType === "image/jpeg") {
     const iimKeywords = keywords.filter((keyword) => Buffer.byteLength(keyword, "utf8") <= IIM_KEYWORD_BYTES);
     tags["IPTC:CodedCharacterSet"] = "UTF8";
@@ -120,25 +113,104 @@ function staffCopyTags(mediaType: ImageMediaType, fields: CopyMetadataFields): R
   return tags;
 }
 
-// Builds a staff copy (FR-34, AD-16): the latest original copied into tmp/, with every current field
-// written by ExifTool. The stored original is never touched. The copy is complete before it is returned;
-// on any error the temp file is deleted and the error is thrown. The caller streams it, then calls cleanup.
-export async function buildStaffCopy(
-  fileVersionId: string,
-  mediaType: ImageMediaType,
-  fields: CopyMetadataFields,
-): Promise<BuiltCopy> {
+// The tags a staff copy writes (FR-34): the agency fields plus the row's place name and position.
+function staffCopyTags(mediaType: ImageMediaType, fields: CopyMetadataFields): Record<string, TagValue> {
+  const tags: Record<string, TagValue> = {
+    ...agencyTags(mediaType, fields),
+    "XMP-iptcCore:Location": oneLine(fields.placeName),
+    // The old position goes first, wherever it was, so only the row's position remains.
+    "GPS:all": null,
+    "XMP-exif:GPS*": null,
+  };
+  if (fields.latitude !== null && fields.longitude !== null) {
+    tags["EXIF:GPSLatitude"] = Math.abs(fields.latitude);
+    tags["EXIF:GPSLatitudeRef"] = fields.latitude < 0 ? "S" : "N";
+    tags["EXIF:GPSLongitude"] = Math.abs(fields.longitude);
+    tags["EXIF:GPSLongitudeRef"] = fields.longitude < 0 ? "W" : "E";
+  }
+  return tags;
+}
+
+// Copies the latest original into tmp/ and runs `write` on the copy. The stored original is never
+// touched. The copy is complete before it is returned; on any error the temp file is deleted and the error
+// is thrown. The caller streams it, then calls cleanup.
+async function buildCopy(fileVersionId: string, write: (file: string) => Promise<void>): Promise<BuiltCopy> {
   const store = getFileStore();
   const tmpKey = `tmp/${randomUUID()}`;
   const cleanup = () => store.delete(tmpKey);
   try {
     await store.put(tmpKey, await store.get(originalKey(fileVersionId)));
     const file = await store.localPath(tmpKey);
-    await exiftool.write(file, staffCopyTags(mediaType, fields) as WriteTags, { writeArgs: ["-overwrite_original"] });
+    await write(file);
     const { size } = await stat(file);
     return { stream: await store.get(tmpKey), size, cleanup };
   } catch (error) {
     await cleanup();
     throw error;
   }
+}
+
+// Builds a staff copy (FR-34, AD-16): the latest original with every current field written by ExifTool,
+// location included.
+export async function buildStaffCopy(
+  fileVersionId: string,
+  mediaType: ImageMediaType,
+  fields: CopyMetadataFields,
+): Promise<BuiltCopy> {
+  return buildCopy(fileVersionId, (file) => writeTags(file, staffCopyTags(mediaType, fields)));
+}
+
+// What a client copy keeps from the original (FR-34): copyright notice, creator, credit line, camera and
+// lens make and model, exposure, the ICC profile and EXIF Orientation, so a portrait opens upright. Fixed
+// tag names, never values. No serial numbers, owner names or maker notes.
+const CLIENT_WHITELIST = [
+  "EXIF:Copyright",
+  "XMP-dc:Rights",
+  "IPTC:CopyrightNotice",
+  "EXIF:Artist",
+  "XMP-dc:Creator",
+  "IPTC:By-line",
+  "IPTC:Credit",
+  "XMP-photoshop:Credit",
+  "EXIF:Make",
+  "EXIF:Model",
+  "EXIF:LensMake",
+  "EXIF:LensModel",
+  "EXIF:ExposureTime",
+  "EXIF:FNumber",
+  "EXIF:ISO",
+  "EXIF:FocalLength",
+  "EXIF:ExposureProgram",
+  "EXIF:ExposureCompensation",
+  "EXIF:MeteringMode",
+  "EXIF:Flash",
+  "ICC_Profile",
+  "EXIF:Orientation",
+] as const;
+
+// Builds a client copy (FR-34, FR-35, SC-6, NFR-10): the latest original's pixels untouched, every
+// metadata block removed, the whitelist copied back from the original, then the row's agency fields
+// written. `-all=` comes before `-tagsFromFile @`, so the copy-back reads the original's tags into the
+// emptied file in the same write. ExifTool's removal is incomplete for PNG, so the finished copy is always
+// checked (fail closed): any location tag, embedded thumbnail or preview, maker note, serial number or
+// owner name throws, the temp file is deleted and nothing is returned.
+export async function buildClientCopy(fileVersionId: string, mediaType: ImageMediaType, fields: AgencyFields): Promise<BuiltCopy> {
+  return buildCopy(fileVersionId, async (file) => {
+    // A JPEG's emptied IIM is marked UTF-8 before the copy-back, so the copied IIM values are written in
+    // UTF-8, as the agency fields that follow (D-028).
+    const charset = mediaType === "image/jpeg" ? ["-IPTC:CodedCharacterSet=UTF8"] : [];
+    await exiftool.write(file, {}, {
+      writeArgs: ["-all=", ...charset, "-tagsFromFile", "@", ...CLIENT_WHITELIST.map((tag) => `-${tag}`), "-overwrite_original"],
+    });
+    await writeTags(file, agencyTags(mediaType, fields));
+    const leaks = await findClientCopyLeaks(file);
+    if (leaks.length > 0) {
+      log.error({ tags: leaks }, "A client copy carried location or identifying metadata; nothing was served.");
+      throw new Error("A client copy failed the location check.");
+    }
+  });
+}
+
+async function writeTags(file: string, tags: Record<string, TagValue>): Promise<void> {
+  await exiftool.write(file, tags as WriteTags, { writeArgs: ["-overwrite_original"] });
 }

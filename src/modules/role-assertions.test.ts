@@ -111,6 +111,12 @@ const CONTACT_ONLY: Lists = {
     getClientLicence: (_tx, actor) => licences.getClientLicence(actor, none()),
     getActiveImageLicence: (_tx, actor) => licences.getActiveImageLicence(actor, none()),
   },
+  images: {
+    getClientCopySource: (_tx, actor) => images.getClientCopySource(actor, { id: none(), own: true }),
+  },
+  downloads: {
+    clientCopy: (_tx, actor) => downloads.clientCopy(actor, none()),
+  },
 };
 
 // Neither role's assertion applies. Each takes no Actor (checked below), with the reason in one line.
@@ -177,6 +183,7 @@ const EXEMPT: Record<string, Record<string, string>> = {
   media: {
     makeAiInput: "file work for images; media owns no tables and is called only from images",
     buildStaffCopy: "file work for downloads, called after images asserted the role and found the file version",
+    buildClientCopy: "file work for downloads, called after access decided the image is the client's own",
     MediaRejected: "error class",
     clearTempFiles: "system job at app start",
     discardUploadFiles: "file work for images, called after images asserted the role",

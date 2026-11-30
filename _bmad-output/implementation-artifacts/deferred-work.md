@@ -88,3 +88,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-7-image-walls-adapt-to-the-screen-and-the-viewer.md`
   summary: Test that a staff user's stored "Show captions" choice is applied on the Library wall.
   evidence: The captions e2e tests use factory contacts only; there is no staff factory, and switching a seeded staff user would affect other tests.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-2-contacts-download-client-copies-with-no-location-data.md`
+  summary: Staff Licences shows a 0 USD free-download licence as "0.00 USD" instead of "Free".
+  evidence: `formatPrice` (src/modules/licences/money.ts:11) has no free branch; the 5.2 seed adds three free_download licences at 0, and the UX spec shows "Free" for free licences. Belongs to 5.3–5.5.

@@ -21,11 +21,12 @@ describe("the sample library files (Story 1.7)", () => {
     }
   });
 
-  it("licenses A3, A6, A8, A10 and A12, all paid, to Fjordkaffe, which has a contact to buy them (Story 1.9)", () => {
+  it("licenses A3, A6, A8, A10 and A12 (paid) and the three location files (free) to Fjordkaffe, which has a contact (Stories 1.9, 5.2)", () => {
     const licensed = (Object.values(fixtureImages) as FixtureImage[]).filter((image) => image.licensedTo);
-    expect(licensed.map((image) => image.row)).toEqual(["A3", "A6", "A8", "A10", "A12"]);
+    const location = [fixtureImages.gpsJpeg, fixtureImages.thumbnailJpeg, fixtureImages.locationPng] as FixtureImage[];
+    expect(licensed.map((image) => image.row)).toEqual(["A3", "A6", "A8", "A10", "A12", ...location.map((image) => image.row)]);
     for (const image of licensed) {
-      expect(image.priceTier, image.row).toBe("paid");
+      expect(image.priceTier, image.row).toBe(location.includes(image) ? "free" : "paid");
       expect(image.licensedTo, image.row).toEqual(["fjordkaffe"]);
     }
     expect(Object.values(fixtureUsers).some((user) => user.role === "contact" && user.client === "fjordkaffe")).toBe(true);

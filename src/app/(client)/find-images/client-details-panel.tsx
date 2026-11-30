@@ -6,6 +6,7 @@ import { getTranslations } from "next-intl/server";
 import type { ClientImage } from "@/modules/access";
 import { CheckIcon } from "@/app/_components/shell/icons";
 import { altFor } from "@/modules/images";
+import { ClientDownloadButton } from "./client-download-button";
 import { cameraName, formatDateTaken } from "./format";
 import { LicenceTermsDialog } from "./licence-terms-dialog";
 
@@ -124,13 +125,20 @@ export async function ClientDetailsPanel({ image, licence }: { image: ClientImag
 
       {licence.kind !== "buyable" && (
         <section className="download-area" aria-label={t("download.title")}>
-          {/* Downloads arrive with Epic 5: the button is in place but does nothing yet (decision, 2026-11-30). */}
-          <Button data-size="sm" aria-disabled="true" aria-describedby={`download-soon-${image.id}`}>
-            {t("download.button")}
-          </Button>
-          <p id={`download-soon-${image.id}`} className="download-hint">
-            {t("download.soon")}
-          </p>
+          {licence.kind === "own" ? (
+            <ClientDownloadButton imageId={image.id} />
+          ) : (
+            <>
+              {/* A free first download records a licence, which arrives with Story 5.3: until then the
+                  button is in place but does nothing (decision, 2026-11-30). */}
+              <Button data-size="sm" aria-disabled="true" aria-describedby={`download-soon-${image.id}`}>
+                {t("download.button")}
+              </Button>
+              <p id={`download-soon-${image.id}`} className="download-hint">
+                {t("download.soon")}
+              </p>
+            </>
+          )}
           {licence.kind === "free" && (
             // A div, not a p: the terms dialog renders a <dialog> with block content.
             <div className="download-note">

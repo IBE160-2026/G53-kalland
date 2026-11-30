@@ -90,7 +90,7 @@ With `SEED_ON_START=true`, the app also seeds a sample library when it starts wi
 
 The photos are the developer's own: **Photos by Marthe Kalland, © all rights reserved, used only as sample data in this repo.** None comes from a stock site. [`SOURCES.md`](src/db/seed/images/SOURCES.md) lists each file with its author, licence and notes, and the commands that prepared them (at most 1600 px and under 500 KB, all camera metadata removed).
 
-Which seeded client sees what, by row of the PRD's access table. An own image is one the client may use: it shows with a tick and "Yours to download", and the client may download it without buying. The seed licenses A3, A6, A8, A10 and A12 to Fjordkaffe AS, each as a purchase by Jonas Fjell at the current price, so Ida sees five licences in Licences on a fresh start.
+Which seeded client sees what, by row of the PRD's access table. An own image is one the client may use: it shows with a tick and "Yours to download", and the client may download it without buying. The seed licenses A3, A6, A8, A10 and A12 to Fjordkaffe AS, each as a purchase by Jonas Fjell at the current price, and the three location test files below as free downloads (0 USD), so Ida sees eight licences in Licences on a fresh start.
 
 | Row | File | Status | Visibility | Price | Fjordkaffe AS | Nordlys Sykkel AS |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -110,7 +110,7 @@ Which seeded client sees what, by row of the PRD's access table. An own image is
 | S4 | `gilded-frame-corner.jpg` | Published | Restricted, no clients | Free | Not found | Not found |
 | – | `aquarium-jellyfish-fail.jpg` | Draft, AI failed | Internal only | Free | Not found | Not found |
 
-The other 7 files, including the location test files `tromso-harbour-gps.jpg` (JPEG with GPS, City and Country), `jellyfish-polaria-location.png` (PNG with location data) and the thumbnail test file `tabby-cat-terrace-thumbnail.jpg` (JPEG with an embedded EXIF thumbnail), are published, public and free, so every client sees them. Staff see all 22 in the Library. Fjordkaffe AS sees 16 images in Find images and Nordlys Sykkel AS 12. Contacts of Gammel Kunde AS cannot log in.
+The other 7 files, including the location test files `tromso-harbour-gps.jpg` (JPEG with GPS, City and Country), `jellyfish-polaria-location.png` (PNG with location data) and the thumbnail test file `tabby-cat-terrace-thumbnail.jpg` (JPEG with an embedded EXIF thumbnail), are published, public and free, so every client sees them. The three location test files are also licensed to Fjordkaffe AS, so they are Fjordkaffe's own images: Jonas can download each as a client copy and check that it carries no location data. Staff see all 22 in the Library. Fjordkaffe AS sees 16 images in Find images and Nordlys Sykkel AS 12. Contacts of Gammel Kunde AS cannot log in.
 
 ### Folder overview
 

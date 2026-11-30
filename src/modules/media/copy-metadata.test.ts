@@ -4,14 +4,29 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Readable } from "node:stream";
 import { exiftool } from "exiftool-vendored";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import sharp from "sharp";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { fixtureImages, SEED_IMAGES_DIR } from "@/db/seed/fixture";
 import { NotFound } from "@/modules/shared/errors";
-import { listFiles, makeJpeg, makePng, useTempFileStore, withTags } from "@/test/images";
-import { buildStaffCopy, type CopyMetadataFields } from "./copy-metadata";
+import { listFiles, makeJpeg, makePng, useTempFileStore, withMakerNote, withTags } from "@/test/images";
+import { buildClientCopy, buildStaffCopy, type AgencyFields, type CopyMetadataFields } from "./copy-metadata";
 import { readEmbeddedMetadata } from "./embedded";
-import { findLocationTags } from "./location-check";
+import { findClientCopyLeaks, findLocationTags } from "./location-check";
 
-// The staff copy against the real ExifTool (FR-34, AD-16, D-028, SC-16).
+// Plants a leak in a client copy on demand (fail closed), without touching the real check otherwise.
+const plant = vi.hoisted(() => ({ leak: false }));
+vi.mock("./location-check", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./location-check")>();
+  return {
+    ...original,
+    findClientCopyLeaks: async (file: string) => (plant.leak ? ["EXIF:GPS:GPSLatitude"] : original.findClientCopyLeaks(file)),
+  };
+});
+afterEach(() => {
+  plant.leak = false;
+});
+
+// The staff and client copies against the real ExifTool (FR-34, FR-35, AD-16, D-028, D-085, SC-6, SC-16).
 let storeDir: string;
 let workDir: string;
 beforeAll(async () => {
@@ -63,8 +78,13 @@ async function bytesOf(stream: Readable): Promise<Buffer> {
 }
 
 // Builds the copy, saves it in the work directory for ExifTool, cleans up, and checks tmp/ is empty.
-async function copyOf(bytes: Buffer, mediaType: "image/jpeg" | "image/png", fields: CopyMetadataFields): Promise<string> {
-  const copy = await buildStaffCopy(await storeOriginal(bytes), mediaType, fields);
+async function copyOf(
+  bytes: Buffer,
+  mediaType: "image/jpeg" | "image/png",
+  fields: CopyMetadataFields,
+  build: typeof buildStaffCopy = buildStaffCopy,
+): Promise<string> {
+  const copy = await build(await storeOriginal(bytes), mediaType, fields);
   const copied = await bytesOf(copy.stream);
   expect(copied.length).toBe(copy.size);
   await copy.cleanup();
@@ -274,3 +294,200 @@ async function fileFrom(bytes: Buffer, extension = "jpg"): Promise<string> {
   await writeFile(file, bytes);
   return file;
 }
+
+// The agency fields of FULL, as a client copy gets them: no position, no place name.
+const AGENCY: AgencyFields = {
+  title: FULL.title,
+  description: "Ferry at the quay in Bodø harbour.",
+  altText: FULL.altText,
+  keywords: FULL.keywords,
+  dateTaken: FULL.dateTaken,
+  dateTakenOffset: FULL.dateTakenOffset,
+};
+
+function clientCopyOf(bytes: Buffer, mediaType: "image/jpeg" | "image/png", fields: AgencyFields = AGENCY): Promise<string> {
+  return copyOf(bytes, mediaType, { ...fields, latitude: null, longitude: null, placeName: null }, buildClientCopy);
+}
+
+// The decoded pixels, as stored (no auto-orientation), so a metadata-only write leaves them equal.
+async function pixelHash(file: string): Promise<string> {
+  const raw = await sharp(file, { autoOrient: false }).raw().toBuffer();
+  return createHash("sha256").update(raw).digest("hex");
+}
+
+async function groupedTags(file: string): Promise<Record<string, unknown>> {
+  return exiftool.readRaw(file, { readArgs: ["-a", "-G1", "-u"] });
+}
+
+describe("buildClientCopy", () => {
+  it("keeps the whitelist, Orientation and the ICC profile, drops serials, owner and maker note, and leaves the pixels alone", async () => {
+    const base = withMakerNote(await makeJpeg({ width: 40, height: 20, icc: true }), "Acme", "Acme maker note, body 1234");
+    const original = await withTags(base, "jpg", {
+      Orientation: "Rotate 90 CW",
+      "EXIF:Copyright": "© Fjord Studio",
+      "XMP-dc:Rights": "© Fjord Studio",
+      "IPTC:CopyrightNotice": "© Fjord Studio",
+      "IPTC:By-line": "Bjørn Ås",
+      "EXIF:Artist": "Ida Berg",
+      "XMP-dc:Creator": ["Ida Berg"],
+      "IPTC:Credit": "Fjord Studio",
+      "XMP-photoshop:Credit": "Fjord Studio",
+      Model: "Acme One",
+      LensMake: "Acme",
+      LensModel: "Acme 35 mm",
+      ExposureTime: "1/250",
+      FNumber: 4,
+      ISO: 200,
+      FocalLength: 35,
+      ExposureProgram: "Manual",
+      ExposureCompensation: -0.7,
+      MeteringMode: "Multi-segment",
+      "EXIF:Flash": "Off, Did not fire",
+      SerialNumber: "SN-123456",
+      LensSerialNumber: "LSN-999",
+      OwnerName: "Ida Berg",
+      GPSLatitude: 69.65,
+      GPSLatitudeRef: "N",
+      GPSLongitude: 18.96,
+      GPSLongitudeRef: "E",
+      "XMP-photoshop:City": "Tromsø",
+      "IPTC:Sub-location": "Prostneset",
+    });
+    const originalFile = await fileFrom(original);
+    expect(Object.keys(await groupedTags(originalFile))).toEqual(
+      expect.arrayContaining(["ExifIFD:MakerNoteUnknownText", "ExifIFD:SerialNumber", "ExifIFD:OwnerName", "GPS:GPSLatitude"]),
+    );
+
+    const file = await clientCopyOf(original, "image/jpeg");
+    const tags = await groupedTags(file);
+    expect(tags).toMatchObject({
+      "IFD0:Copyright": "© Fjord Studio",
+      "XMP-dc:Rights": "© Fjord Studio",
+      "IPTC:CopyrightNotice": "© Fjord Studio",
+      "IPTC:By-line": "Bjørn Ås",
+      "IFD0:Artist": "Ida Berg",
+      "XMP-dc:Creator": "Ida Berg",
+      "IPTC:Credit": "Fjord Studio",
+      "XMP-photoshop:Credit": "Fjord Studio",
+      "IFD0:Make": "Acme",
+      "IFD0:Model": "Acme One",
+      "ExifIFD:LensMake": "Acme",
+      "ExifIFD:LensModel": "Acme 35 mm",
+      "ExifIFD:ExposureTime": "1/250",
+      "ExifIFD:FNumber": 4,
+      "ExifIFD:ISO": 200,
+      "ExifIFD:FocalLength": "35.0 mm",
+      "ExifIFD:ExposureProgram": "Manual",
+      "ExifIFD:ExposureCompensation": -0.7,
+      "ExifIFD:MeteringMode": "Multi-segment",
+      "ExifIFD:Flash": "Off, Did not fire",
+      "IFD0:Orientation": "Rotate 90 CW",
+    });
+    expect(Object.keys(tags).some((key) => key.startsWith("ICC_Profile:"))).toBe(true);
+    const keys = Object.keys(tags).join(" ");
+    expect(keys).not.toMatch(/MakerNote|SerialNumber|OwnerName|GPS|City|Sub-location/);
+    expect(await findClientCopyLeaks(file)).toEqual([]);
+
+    // Opens upright: the viewer rotates by the kept Orientation, as the original.
+    expect((await sharp(file).metadata()).orientation).toBe(6);
+    expect(await pixelHash(file)).toBe(await pixelHash(originalFile));
+  });
+
+  it("writes the row's agency fields over the embedded ones, a place name typed into the description included, and no position", async () => {
+    const original = await withTags(await makeJpeg(), "jpg", {
+      "XMP-dc:Title": "Embedded title",
+      "IPTC:ObjectName": "Embedded title",
+      "XMP-dc:Subject": ["old"],
+      "XMP-iptcCore:Location": "Embedded place",
+      "EXIF:DateTimeOriginal": "2001:01:01 01:01:01",
+    });
+    const file = await clientCopyOf(original, "image/jpeg");
+
+    expect(await readEmbeddedMetadata(file)).toMatchObject({
+      title: AGENCY.title,
+      description: AGENCY.description,
+      altText: AGENCY.altText,
+      keywords: AGENCY.keywords,
+      dateTaken: AGENCY.dateTaken,
+      dateTakenOffset: AGENCY.dateTakenOffset,
+      latitude: null,
+      longitude: null,
+    });
+    expect(await iim(file)).toMatchObject({ ObjectName: AGENCY.title, "Caption-Abstract": AGENCY.description, Keywords: AGENCY.keywords });
+    const tags = await groupedTags(file);
+    expect(tags).not.toHaveProperty("XMP-iptcCore:Location");
+    expect(JSON.stringify(tags)).not.toContain("2001");
+    expect(await findClientCopyLeaks(file)).toEqual([]);
+  });
+
+  it("writes the IIM-shortened title and leaves a long keyword out of IIM, as the staff copy (SC-16)", async () => {
+    const title = "æ".repeat(40);
+    const longKeyword = "k".repeat(70);
+    const file = await clientCopyOf(await makeJpeg(), "image/jpeg", { ...AGENCY, title, keywords: ["short", longKeyword] });
+    expect((await exiftool.readRaw(file, { readArgs: ["-XMP-dc:Title"] })).Title).toBe(title);
+    const tags = await iim(file);
+    expect(tags.ObjectName).toBe("æ".repeat(32));
+    expect(tags.Keywords).toBe("short");
+  });
+
+  it("writes a PNG's agency fields to XMP and EXIF, with no IIM and no location", async () => {
+    const original = await withTags(await makePng(), "png", {
+      "XMP-exif:GPSLatitude": 69.65,
+      "XMP-exif:GPSLongitude": 18.96,
+      "XMP-photoshop:City": "Tromsø",
+      "XMP-photoshop:Country": "Norway",
+      "IPTC:ObjectName": "Embedded title",
+    });
+    const file = await clientCopyOf(original, "image/png");
+    expect(await readEmbeddedMetadata(file)).toMatchObject({ title: AGENCY.title, keywords: AGENCY.keywords, latitude: null });
+    const keys = Object.keys(await exiftool.readRaw(file, { readArgs: ["-a", "-G1", "-IPTC:all"] })).filter((key) => key.includes(":"));
+    expect(keys).toEqual([]);
+    expect(await findClientCopyLeaks(file)).toEqual([]);
+    expect(await pixelHash(file)).toBe(await pixelHash(await fileFrom(original, "png")));
+  });
+
+  const SEED_LOCATION_FILES = [
+    [fixtureImages.gpsJpeg.file, "image/jpeg"],
+    [fixtureImages.thumbnailJpeg.file, "image/jpeg"],
+    [fixtureImages.locationPng.file, "image/png"],
+  ] as const;
+
+  it.each(SEED_LOCATION_FILES)("strips every location tag and embedded thumbnail from the seed file %s (SC-6)", async (name, mediaType) => {
+    const original = await readFile(path.join(SEED_IMAGES_DIR, name));
+    expect(await findClientCopyLeaks(await fileFrom(original, mediaType === "image/png" ? "png" : "jpg"))).not.toEqual([]);
+    const file = await clientCopyOf(original, mediaType);
+    expect(await findClientCopyLeaks(file)).toEqual([]);
+    expect(await findLocationTags(file)).toEqual([]);
+    const tags = await exiftool.read(file);
+    expect(tags.ThumbnailImage).toBeUndefined();
+    expect(tags.PreviewImage).toBeUndefined();
+    expect(tags.GPSLatitude).toBeUndefined();
+    expect(tags.City).toBeUndefined();
+    expect(tags.Country).toBeUndefined();
+  });
+
+  it("never changes the stored original", async () => {
+    const original = await withTags(await makeJpeg(), "jpg", { GPSLatitude: 69.65, GPSLatitudeRef: "N", "XMP-dc:Title": "Embedded title" });
+    const fileVersionId = await storeOriginal(original);
+    const before = createHash("sha256").update(original).digest("hex");
+    const copy = await buildClientCopy(fileVersionId, "image/jpeg", AGENCY);
+    await bytesOf(copy.stream);
+    await copy.cleanup();
+    const stored = await readFile(path.join(storeDir, "originals", fileVersionId));
+    expect(createHash("sha256").update(stored).digest("hex")).toBe(before);
+  });
+
+  it("rejects a copy the check finds a leak in, and deletes the temp file", async () => {
+    const fileVersionId = await storeOriginal(await makeJpeg());
+    plant.leak = true;
+    await expect(buildClientCopy(fileVersionId, "image/jpeg", AGENCY)).rejects.toThrow("location check");
+    expect(await tmpFiles()).toEqual([]);
+  });
+
+  it("throws NotFound for a missing original and throws for an unwritable one, leaving nothing in tmp/", async () => {
+    await expect(buildClientCopy(randomUUID(), "image/jpeg", AGENCY)).rejects.toBeInstanceOf(NotFound);
+    const broken = await storeOriginal(Buffer.from("not an image at all"));
+    await expect(buildClientCopy(broken, "image/jpeg", AGENCY)).rejects.toThrow();
+    expect(await tmpFiles()).toEqual([]);
+  });
+});

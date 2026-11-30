@@ -83,8 +83,9 @@ async function findFirstContact(tx: Tx, client: FixtureClientKey): Promise<Actor
   return row?.clientId ? { userId: row.id, role: "contact", clientId: row.clientId } : null;
 }
 
-// Grants the fixture licences (A3, A6, A8, A10, A12) through licences.grantLicence, as a purchase by the
-// client's first contact at the current price (AD-18). Only for images that seeded completely: a licence
+// Grants the fixture licences through licences.grantLicence, by the client's first contact (AD-18): a paid
+// image (A3, A6, A8, A10, A12) as a purchase at the current price, a free one (the location files, Story
+// 5.2) as a free download at 0. Only for images that seeded completely: a licence
 // on a row left `uploading` would block the stale-upload sweep (foreign key restrict). One transaction per
 // licence; a failure is logged and the next goes on.
 async function grantFixtureLicences(db: Db, rows: { id: string; file: string }[]): Promise<void> {
@@ -96,11 +97,12 @@ async function grantFixtureLicences(db: Db, rows: { id: string; file: string }[]
           const contact = await findFirstContact(tx, client);
           const type = await currentLicenceType(tx);
           if (!row || !contact || !type) throw new Error(`Seed licence for ${image.file} has no image, contact or licence type.`);
+          const free = image.priceTier === "free";
           await grantLicence(tx, contact, {
             imageId: row.id,
-            source: "purchase",
+            source: free ? "free_download" : "purchase",
             licenceTypeId: type.id,
-            priceMinor: type.priceMinor,
+            priceMinor: free ? 0 : type.priceMinor,
             currency: type.currency,
           });
         });
