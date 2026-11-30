@@ -13,7 +13,7 @@ import { createTestClient, createTestContact } from "@/test/factories";
 import { chunksOf, makeJpeg, useTempFileStore } from "@/test/images";
 import { createLibraryImage } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
-import { clientMaySeeLocation, getClientImage, listClientImages, type ClientImage } from ".";
+import { clientMaySeeLocation, countOwnImages, getClientImage, listClientImages, parseClientQuery, type ClientFilters, type ClientImage } from ".";
 
 const db = getDb();
 let ida: Actor;
@@ -75,6 +75,10 @@ const EXPECTED: Record<string, Record<"listed" | "other", Expected>> = {
 
 const ids = new Map<string, string>();
 
+// A word only this file's images hold (in the access rows' alt text), so a search for it lists them and
+// none of the images other test files publish at the same time.
+const TOKEN = `tok${crypto.randomUUID().replaceAll("-", "")}`;
+
 const CLIENT_IMAGE_KEYS = [
   "id",
   "title",
@@ -104,6 +108,7 @@ async function createRow(row: Row): Promise<string> {
     visibility: row.visibility,
     priceTier: row.priceTier,
     title: `Access ${row.row}`,
+    altText: `Boats moored in a harbour ${TOKEN}.`,
     publishedAt: row.status === "draft" ? null : new Date(),
   });
   // GPS on every row, so the location check below has something to leak.
@@ -124,12 +129,20 @@ async function grant(actor: Actor, imageId: string) {
 }
 
 // Every page of the contact's Find images list.
-async function listAll(actor: Actor): Promise<{ items: ClientImage[]; total: number }> {
-  const first = await listClientImages(actor, 1);
+async function listAll(actor: Actor, query: { q?: string; filters?: ClientFilters } = {}): Promise<{ items: ClientImage[]; total: number }> {
+  const first = await listClientImages(actor, { page: 1, ...query });
   const items = [...first.items];
-  for (let page = 2; page <= first.pageCount; page += 1) items.push(...(await listClientImages(actor, page)).items);
+  for (let page = 2; page <= first.pageCount; page += 1) items.push(...(await listClientImages(actor, { page, ...query })).items);
   return { items, total: first.total };
 }
+
+// The access rows (A1…S4) a list holds, by row name, in list order.
+function rowsIn(items: ClientImage[]): string[] {
+  const byId = new Map(ROWS.map((row) => [ids.get(row.row), row.row]));
+  return items.flatMap((item) => (byId.has(item.id) ? [byId.get(item.id)!] : []));
+}
+
+const filters = (change: Partial<ClientFilters>): ClientFilters => ({ price: [], own: false, ...change });
 
 beforeAll(async () => {
   storeDir = await useTempFileStore();
@@ -169,10 +182,10 @@ describe("the access table", () => {
     // between the two reads compared.
     let difference: number | null = null;
     for (let attempt = 0; attempt < 5 && difference === null; attempt += 1) {
-      const other = (await listClientImages(contacts.other, 1)).total;
-      const listed = (await listClientImages(contacts.listed, 1)).total;
-      const otherAgain = (await listClientImages(contacts.other, 1)).total;
-      const listedAgain = (await listClientImages(contacts.listed, 1)).total;
+      const other = (await listClientImages(contacts.other, { page: 1 })).total;
+      const listed = (await listClientImages(contacts.listed, { page: 1 })).total;
+      const otherAgain = (await listClientImages(contacts.other, { page: 1 })).total;
+      const listedAgain = (await listClientImages(contacts.listed, { page: 1 })).total;
       if (other === otherAgain && listed === listedAgain) difference = listed - other;
     }
     expect(difference).toBe(4);
@@ -197,14 +210,128 @@ describe("listClientImages", () => {
     const order = items.map((item) => item.id).filter((id) => ["A1", "A2", "A4", "A5"].some((row) => ids.get(row) === id));
     expect(order).toEqual(["A5", "A4", "A2", "A1"].map((row) => ids.get(row)));
 
-    const last = await listClientImages(contacts.listed, 9999);
+    const last = await listClientImages(contacts.listed, { page: 9999 });
     expect(last.page).toBe(last.pageCount);
     expect(last.items.length).toBeGreaterThan(0);
   });
 
   it("is refused to staff", async () => {
-    await expect(listClientImages(ida, 1)).rejects.toThrow(Forbidden);
+    await expect(listClientImages(ida, { page: 1 })).rejects.toThrow(Forbidden);
     await expect(getClientImage(ida, ids.get("A1")!)).rejects.toThrow(Forbidden);
+  });
+});
+
+describe("client search and filters (Story 4.4)", () => {
+  // The rows the listed client may see, newest first (created in table order), and its own ones.
+  const visible = ROWS.filter((row) => EXPECTED[row.row].listed !== null).map((row) => row.row).toReversed();
+  const own = ROWS.filter((row) => EXPECTED[row.row].listed?.own).map((row) => row.row).toReversed();
+
+  // A published public image with the given fields, for the search cases.
+  async function searchImage(fields: { title?: string; description?: string; altText?: string; keywords?: string[]; placeName?: string }) {
+    const { placeName, ...state } = fields;
+    const id = await createLibraryImage(ida, {
+      status: "published",
+      visibility: "public",
+      title: "Search case",
+      description: null,
+      altText: null,
+      keywords: [],
+      publishedAt: new Date(),
+      ...state,
+    });
+    if (placeName) await db.update(images).set({ placeName }).where(eq(images.id, id));
+    return id;
+  }
+
+  it("matches alt text; hidden rows never match; the total is the number of items, newest first", async () => {
+    const { items, total } = await listAll(contacts.listed, { q: TOKEN.toUpperCase() });
+    expect(rowsIn(items)).toEqual(visible);
+    for (const hidden of ["A7", "A9", "A11", "A13", "S4"]) expect(rowsIn(items)).not.toContain(hidden);
+    expect(total).toBe(items.length);
+  });
+
+  it("never matches place name", async () => {
+    const word = `place${crypto.randomUUID().replaceAll("-", "")}`;
+    const id = await searchImage({ placeName: `Harbour ${word}` });
+    expect(await getClientImage(contacts.listed, id)).not.toBeNull();
+    expect(await listClientImages(contacts.listed, { page: 1, q: word })).toMatchObject({ items: [], total: 0 });
+  });
+
+  it("matches title, description and keywords, and needs every term, in any letter case", async () => {
+    const tok = crypto.randomUUID().replaceAll("-", "");
+    const both = await searchImage({ title: `Fjord${tok} view`, description: `Early morning${tok} light.` });
+    const keyword = await searchImage({ keywords: [`fjord${tok}`, `morning${tok}`] });
+    await searchImage({ title: `fjord${tok} only` });
+    const { items, total } = await listAll(contacts.listed, { q: `fjord${tok} MORNING${tok.toUpperCase()}` });
+    expect(items.map((item) => item.id)).toEqual([keyword, both]);
+    expect(total).toBe(2);
+  });
+
+  it("Only my images gives the client's own images, the same number countOwnImages gives", async () => {
+    const mine = await listAll(contacts.listed, { filters: filters({ own: true }) });
+    expect(rowsIn(mine.items)).toEqual(own);
+    expect(mine.items.every((item) => item.own)).toBe(true);
+    expect(mine.total).toBe(6);
+    expect(await countOwnImages(contacts.listed)).toBe(6);
+    // The other client owns A7 only (free, restricted to it); A8 is listed to it but licensed to "listed".
+    expect(rowsIn((await listAll(contacts.other, { filters: filters({ own: true }) })).items)).toEqual(["A7"]);
+  });
+
+  it("filters by price tier: an own paid image is Paid", async () => {
+    const paid = await listAll(contacts.listed, { q: TOKEN, filters: filters({ price: ["paid"] }) });
+    expect(rowsIn(paid.items)).toEqual(visible.filter((row) => ROWS.find((r) => r.row === row)!.priceTier === "paid"));
+    expect(rowsIn(paid.items)).toEqual(expect.arrayContaining(["A3", "A6", "A8", "A10", "A12"]));
+    const free = await listAll(contacts.listed, { q: TOKEN, filters: filters({ price: ["free"] }) });
+    expect(rowsIn(free.items)).toEqual(["A4", "A1"]);
+    const either = await listAll(contacts.listed, { q: TOKEN, filters: filters({ price: ["free", "paid"] }) });
+    expect(rowsIn(either.items)).toEqual(visible);
+  });
+
+  it("filters by date taken, both days inclusive, and leaves out undated images", async () => {
+    const tok = `dated${crypto.randomUUID().replaceAll("-", "")}`;
+    const january = await searchImage({ title: tok });
+    const june = await searchImage({ title: tok });
+    await searchImage({ title: tok });
+    await db.update(images).set({ dateTaken: "2025-01-01 08:00:00" }).where(eq(images.id, january));
+    await db.update(images).set({ dateTaken: "2025-06-15 23:30:00" }).where(eq(images.id, june));
+    const listed = async (change: Partial<ClientFilters>) =>
+      (await listAll(contacts.listed, { q: tok, filters: filters(change) })).items.map((item) => item.id);
+    expect(await listed({})).toHaveLength(3);
+    expect(await listed({ from: "2025-01-01", to: "2025-06-15" })).toEqual([june, january]);
+    expect(await listed({ from: "2025-01-02" })).toEqual([june]);
+    expect(await listed({ to: "2025-01-01" })).toEqual([january]);
+    expect(await listed({ from: "2025-06-16" })).toEqual([]);
+  });
+
+  it("a client with no own images has none to list and counts 0", async () => {
+    const { userId, clientId } = await createTestContact(await createTestClient("No Own Images AS"));
+    const contact: Actor = { userId, role: "contact", clientId };
+    expect(await countOwnImages(contact)).toBe(0);
+    expect(await listClientImages(contact, { page: 1, filters: filters({ own: true }) })).toMatchObject({ items: [], total: 0, page: 1 });
+  });
+
+  it("countOwnImages is refused to staff", async () => {
+    await expect(countOwnImages(ida)).rejects.toThrow(Forbidden);
+  });
+});
+
+describe("parseClientQuery", () => {
+  it("reads the search, the price tiers, the dates and Only my images", () => {
+    expect(parseClientQuery({ q: "  fjord   morning ", price: ["paid", "free"], from: "2025-01-01", to: "2025-12-31", own: "1" })).toEqual({
+      q: "fjord morning",
+      filters: { price: ["free", "paid"], from: "2025-01-01", to: "2025-12-31", own: true },
+    });
+    expect(parseClientQuery({})).toEqual({ q: "", filters: { price: [], own: false } });
+  });
+
+  it("drops bad values without an error", () => {
+    expect(
+      parseClientQuery({ q: ["first", "second"], price: ["bogus", "paid", "paid"], from: "2025-13-01", to: "0000-01-01", own: "yes", page: "x" }),
+    ).toEqual({ q: "first", filters: { price: ["paid"], own: false } });
+    expect(parseClientQuery({ price: "free", from: ["2025-02-03", "2025-04-05"], own: ["1", "0"] })).toEqual({
+      q: "",
+      filters: { price: ["free"], from: "2025-02-03", own: true },
+    });
   });
 });
 

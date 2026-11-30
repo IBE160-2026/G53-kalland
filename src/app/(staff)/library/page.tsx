@@ -4,6 +4,8 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { ContextSidebar } from "@/app/_components/shell/sidebar";
 import { EmptyState, PageMain } from "@/app/_components/shell/shell";
+import { ActiveFilters, type ActiveFilterChip } from "@/app/_components/wall/active-filters";
+import { formatDay } from "@/app/_components/wall/format-day";
 import { listClientsForStaff } from "@/modules/accounts";
 import { requireStaff } from "@/modules/auth";
 import {
@@ -18,15 +20,9 @@ import {
 } from "@/modules/images";
 import { DetailsPanel } from "./details-panel";
 import { FilterSidebar, type FilterClient, type FilterGroup } from "./filters";
-import { ActiveFilters, ImageWall, type ActiveFilterChip } from "./image-wall";
+import { ImageWall } from "./image-wall";
 import { imagePageHref, libraryHref, libraryPageParam } from "./library-href";
 import { loadImageDetails, loadPaidPrice } from "./load-image";
-
-// "1 Jan 2025" for a calendar day (YYYY-MM-DD), whatever the server's time zone.
-const dayFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
-function formatDay(day: string): string {
-  return dayFormat.format(new Date(`${day}T00:00:00Z`));
-}
 
 type Translate = Awaited<ReturnType<typeof getTranslations<"library">>>;
 

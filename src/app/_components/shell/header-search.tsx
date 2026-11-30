@@ -4,7 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Search } from "@digdir/designsystemet-react";
 
 // Header search: a plain GET to its surface (`/library?q=…`, `/find-images?q=…`). On that surface the box
-// shows the current search, and the params in `keep` (the Library's filters) go along as hidden fields, so
+// shows the current search, and the params in `keep` (its filters) go along as hidden fields, so
 // a new search keeps them and starts on page 1.
 export function HeaderSearch({ action, label, keep = [] }: { action: string; label: string; keep?: readonly string[] }) {
   const pathname = usePathname();

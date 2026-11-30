@@ -21,9 +21,9 @@ const contacts = {} as Record<"holder" | "other", Actor>;
 const ids = {} as Record<"public" | "restricted", string>;
 
 async function listAll(actor: Actor): Promise<ClientImage[]> {
-  const first = await listClientImages(actor, 1);
+  const first = await listClientImages(actor, { page: 1 });
   const items = [...first.items];
-  for (let page = 2; page <= first.pageCount; page += 1) items.push(...(await listClientImages(actor, page)).items);
+  for (let page = 2; page <= first.pageCount; page += 1) items.push(...(await listClientImages(actor, { page })).items);
   return items;
 }
 
@@ -40,10 +40,10 @@ async function listed(actor: Actor, id: string): Promise<ClientImage | undefined
 // totals include; a reading counts only when each total is the same before and after the other's read.
 async function countDifference(): Promise<number | null> {
   for (let attempt = 0; attempt < 5; attempt += 1) {
-    const other = (await listClientImages(contacts.other, 1)).total;
-    const holder = (await listClientImages(contacts.holder, 1)).total;
-    const otherAgain = (await listClientImages(contacts.other, 1)).total;
-    const holderAgain = (await listClientImages(contacts.holder, 1)).total;
+    const other = (await listClientImages(contacts.other, { page: 1 })).total;
+    const holder = (await listClientImages(contacts.holder, { page: 1 })).total;
+    const otherAgain = (await listClientImages(contacts.other, { page: 1 })).total;
+    const holderAgain = (await listClientImages(contacts.holder, { page: 1 })).total;
     if (other === otherAgain && holder === holderAgain) return holder - other;
   }
   return null;

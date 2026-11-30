@@ -74,3 +74,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-3-staff-open-an-image-s-full-page.md`
   summary: The Details panel's unsaved-changes guard does not catch the browser Back button, on the Library panel or the image page, so unsaved edits are lost without the dialog.
   evidence: The dirty effect in `src/app/(staff)/library/details-panel.tsx` handles link clicks, `library:leave` and `beforeunload`, but has no `popstate` handler; pre-existing since Story 3.4 (review 4.3 pass 1, finding 15).
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-4-contacts-browse-my-images-and-find-images.md`
+  summary: The staff Library date filters clear themselves when staff edit one segment of a set date, because the incomplete input reports "" and `setDay` applies it as a clear.
+  evidence: `src/app/(staff)/library/filters.tsx:49` guards partial years but not an empty value with `validity.badInput`; pre-existing since Story 4.1. The client sidebar got the guard in Story 4.4 (review EC3).

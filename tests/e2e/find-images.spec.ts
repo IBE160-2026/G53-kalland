@@ -72,3 +72,65 @@ test("an image the client may not see, or no image at all, gives the Not found p
   await expect(page.getByText("We could not find what you asked for.")).toBeVisible();
   expect((await page.goto("/find-images?image=not-a-uuid"))?.status()).toBe(404);
 });
+
+// Search and filters (Story 4.4, FR-29). Other tests upload and publish images meanwhile, so these use
+// words and filters the sample library answers the same way whatever else is there.
+test.describe("search and filters", () => {
+  const chips = (page: Page) => page.getByRole("list", { name: "Active filters" });
+  const filters = (page: Page) => page.getByRole("complementary", { name: "Filters" });
+  const noMatch = (page: Page) => page.getByText("No images match your search and filters.");
+
+  test("filters apply at once, each shows as a chip, and removing one keeps the others", async ({ page }) => {
+    const search = page.getByRole("searchbox", { name: "Search images" });
+    await search.fill("jellyfish");
+    await search.press("Enter");
+    await expect(page).toHaveURL(/\/find-images\?q=jellyfish$/);
+    await expect(tile(page, A1)).toBeVisible();
+
+    await filters(page).getByRole("checkbox", { name: "Free" }).check();
+    await expect(page).toHaveURL(/\/find-images\?q=jellyfish&price=free$/);
+    await expect(chips(page).getByRole("link", { name: "Remove filter: Free" })).toBeVisible();
+    await expect(tile(page, A1)).toBeVisible();
+
+    // The seed images have no date taken, so a date filter matches none of them.
+    await filters(page).getByLabel("From").fill("2025-01-01");
+    await expect(page).toHaveURL(/\/find-images\?q=jellyfish&price=free&from=2025-01-01$/);
+    await expect(noMatch(page)).toBeVisible();
+    await expect(filters(page).getByRole("checkbox", { name: "Free" })).toBeChecked();
+
+    // A new header search on Find images keeps the filters.
+    await search.fill("moon jellyfish");
+    await search.press("Enter");
+    await expect(page).toHaveURL(/\/find-images\?q=moon\+jellyfish&price=free&from=2025-01-01$/);
+    await expect(chips(page).getByRole("link", { name: "Remove filter: Search: moon jellyfish" })).toBeVisible();
+    await expect(noMatch(page)).toBeVisible();
+
+    // Removing the date chip clears that filter alone.
+    await chips(page).getByRole("link", { name: "Remove filter: Taken from 1 Jan 2025" }).click();
+    await expect(page).toHaveURL(/\/find-images\?q=moon\+jellyfish&price=free$/);
+    await expect(tile(page, A1)).toBeVisible();
+
+    // The search chip removes the search alone.
+    await chips(page).getByRole("link", { name: "Remove filter: Search: moon jellyfish" }).click();
+    await expect(page).toHaveURL(/\/find-images\?price=free$/);
+    await expect(search).toHaveValue("");
+    await expect(tile(page, A2)).toHaveCount(0);
+  });
+
+  test("a search and filters that match nothing offer Clear filters, which leads to the plain page", async ({ page }) => {
+    await page.goto("/find-images?q=jellyfish&price=paid&to=2020-12-31");
+    await expect(noMatch(page)).toBeVisible();
+    await expect(chips(page).getByRole("link")).toHaveText(["Search: jellyfish", "Paid", "Taken until 31 Dec 2020"]);
+    await page.getByRole("link", { name: "Clear filters" }).click();
+    await expect(page).toHaveURL(/\/find-images$/);
+    await expect(chips(page)).toHaveCount(0);
+    await expect(page.getByText(/^\d+ images, newest first$/)).toBeVisible();
+  });
+
+  test("bad params are ignored, never an error", async ({ page }) => {
+    const response = await page.goto("/find-images?price=bogus&from=2025-99-99&to=0000-01-01&own=yes&page=x&q=");
+    expect(response?.status()).toBe(200);
+    await expect(page.getByText(/^\d+ images, newest first$/)).toBeVisible();
+    await expect(chips(page)).toHaveCount(0);
+  });
+});

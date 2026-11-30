@@ -112,7 +112,7 @@ for (const user of CONTACTS) {
       const own = visible && ownedBy(image, user.client);
       const canBuy = visible && !own && image.priceTier === "paid";
       const state = !visible ? "404 and absent" : own ? "own" : canBuy ? "buyable" : "visible";
-      test(`${image.row} is ${state}: image page, checkout, thumbnail, preview and list`, async ({ page }) => {
+      test(`${image.row} is ${state}: image page, checkout, thumbnail, preview, My images and Find images`, async ({ page }) => {
         const id = ids.get(key)!;
         const imagePage = await get(page.request, `/find-images?image=${id}`);
         expect(imagePage.status()).toBe(visible ? 200 : 404);
@@ -128,6 +128,11 @@ for (const user of CONTACTS) {
           expect(file.headers()["cache-control"]).toBe("private, no-store");
           if (visible) expect(file.headers()["content-type"]).toBe("image/webp");
         }
+
+        // My images lists exactly the own images (Story 4.4).
+        const mine = await (await get(page.request, "/my-images")).text();
+        expect(mine.includes(TITLES[key]), "My images").toBe(own);
+        if (!visible) expect(mine).not.toContain(id);
 
         const wall = await (await get(page.request, "/find-images")).text();
         if (visible) {

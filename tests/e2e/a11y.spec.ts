@@ -159,7 +159,11 @@ const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; set
   { name: "Upload accordion at 1000 px", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: narrowAccordion },
   { name: "Upload with a duplicate selected", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: selectDuplicateRow },
   { name: "Overview", path: "/overview", h1: "Overview", as: fixtureUsers.jonas },
+  { name: "My images", path: "/my-images", h1: "My images", as: fixtureUsers.jonas },
   { name: "Find images", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas },
+  // A search and filters: the chips on the toolbar and the checked filters in the sidebar.
+  { name: "Find images filtered", path: "/find-images?q=crab&own=1&price=paid", h1: "Find images", as: fixtureUsers.jonas },
+  { name: "Find images with no match", path: "/find-images?q=no-such-image&from=2025-01-01", h1: "Find images", as: fixtureUsers.jonas },
   { name: "Find images with the Details panel", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas, setup: openClientPanel },
   { name: "Find images licence terms dialog", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas, setup: openLicenceTerms },
   { name: "Checkout", path: "/find-images", h1: "Check out", as: fixtureUsers.jonas, setup: openCheckout },

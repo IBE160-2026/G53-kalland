@@ -93,6 +93,7 @@ test.beforeAll(async ({ browser }) => {
   const jonasConfirmation = new URL(await buy(jonasPage, jonasImage));
 
   clientUrls["/overview"] = "/overview";
+  clientUrls["/my-images"] = "/my-images";
   clientUrls["/find-images"] = `/find-images?image=${buyable}`;
   clientUrls["/checkout"] = `/checkout?image=${buyable}`;
   clientUrls["/checkout/confirmation"] = `${jonasConfirmation.pathname}${jonasConfirmation.search}`;
