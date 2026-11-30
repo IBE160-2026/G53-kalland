@@ -813,3 +813,141 @@ Template:
 - **Rationale:** Review showed that 4,000 tokens can be used up by thinking at `high`/`xhigh`/`max`; 16,000 leaves room while the 30 s timeout still bounds each call. The hand run (18 of 20 images) gave valid answers for all 18, kept the people rule on 07–09 and named no place from coordinates; the keyword and alt-text overruns are left to Story 3.8's output checks, which apply to every provider.
 - **Consequences:** `AI_EFFORT` above `medium` works without cut-off answers but costs more per image. A prompt change later bumps `PROMPT_VERSION` to v4. Images 11 and 12 are run after the location-check fix (#78).
 - **Trace:** PR #79, story 3.5 spec, session log [2026-11-29-3-5-claude-prompt-v3](sessions/2026-11-29-3-5-claude-prompt-v3.md)
+
+## D-079: Library search uses ILIKE substring matching, measured at 500 images
+- **Date:** 2026-11-30
+- **Status:** Accepted
+- **Context:** Story 4.1 had to choose the matching technique inside `buildSearchCondition` (AD-6): ILIKE or Postgres full-text. The deciding factor was the measured 1 s target at 500 images and 10 clients (NFR-4, SC-9).
+- **Alternatives:** ILIKE `%term%` with no index; ILIKE with a `pg_trgm` GIN index (needs a migration); Postgres full-text (`tsvector`, needs a language configuration and a migration).
+- **Decision:** ILIKE substring matching with escaped `\ % _`, AND over terms and OR over fields, with keywords matched through `EXISTS`. No index and no migration. `scripts/generate-scale-data.ts` (`npm run scale`) is the repeatable, manual check; it is not run in CI.
+- **Rationale:** On 2026-11-30 (Docker on a MacBook, Postgres 18.7, 500 images, 4,418 keywords), the worst of 10 searches run 5 times each was 19 ms (ten one-letter terms); "drone city winter" took 17 ms. Substring matching finds part of a word ("win" → "winter") and needs no language configuration for Norwegian place names. Full-text would stem English words but miss partial words.
+- **Consequences:** Story 4.4 reuses the same builder with the client field set. If the library grows well past the v1 scale, the next step is a `pg_trgm` GIN index (migration), measured with the same script before considering full-text. Story 7.2 records the README numbers.
+- **Trace:** PR #83, story 4.1 spec (Implementation Notes), session log [2026-11-30-4-1-staff-search-and-filter](sessions/2026-11-30-4-1-staff-search-and-filter.md)
+
+## D-080: Archive accepts finished drafts, and Archive and Restore need no confirmation
+- **Date:** 2026-11-30
+- **Status:** Accepted
+- **Context:** Story 4.2's acceptance criterion says "a published or draft image" can be archived, but `archiveImage` only accepted published images. A draft that is still uploading, queued or generating holds a generation lease, and the generation save requires `status = 'draft'`. The more-actions menu also needed a rule on whether Archive and Restore ask first (UX-DR-46 lists the confirm dialogs).
+- **Alternatives:** Archive any draft; archive published images only; archive drafts only once processing is `ready` or `failed`. For confirmation: a confirm dialog for Archive (or both), or none.
+- **Decision:** Archive accepts a published image, or a draft whose processing is `ready` or `failed`; any other draft gets "This image is still being processed. Archive it when it is ready." Restore returns an image to published if `publishedAt` is set, else to draft (AD-8). Neither action has a confirm dialog; the status line says "Image archived" / "Image restored".
+- **Rationale:** Archiving a draft mid-generation would leave it stuck in `generating` (the generation's save would no longer match the row). Both actions can be undone in one click, and UX-DR-46 does not list them among the dialogs, so a confirmation would only add a step.
+- **Consequences:** On the Upload page an archived draft that was never published is counted under the batch's "Published" (`batch-progress.ts` maps `archived` → `published`); left as is for now and recorded as an open item. Story 3.12 (discard a draft) remains the only way to remove a never-published draft.
+- **Trace:** PR #84, story 4.2 spec (Boundaries), session log [2026-11-30-4-2-archive-restore-and-access](sessions/2026-11-30-4-2-archive-restore-and-access.md)
+
+## D-081: Staff views keep "None" for empty fields
+- **Date:** 2026-11-30
+- **Status:** Accepted
+- **Context:** Story 4.3's acceptance criterion says "empty fields are left out" on the staff image page. The Library Details panel (Story 3.4) shows "None" for an empty description, alt text, keywords and date taken, and the image page reuses that panel, so both views change or neither does.
+- **Alternatives:** (a) Leave empty fields out in the panel and the page, word for word as the criterion says. (b) Keep "None" in staff views, and apply "left out" to client views.
+- **Decision:** (b). Staff views keep "None"; for staff, "left out" means no empty sections (Place and "How the metadata was made" stay hidden when empty). Client views leave empty fields out (EXPERIENCE.md, Story 4.5).
+- **Rationale:** Staff need to see at a glance which metadata is missing before publishing; clients only need what is there.
+- **Consequences:** Story 4.5's client panel leaves empty fields out; the staff panel and page do not.
+- **Trace:** PR #85, story 4.3 spec (Boundaries), session log [2026-11-30-story-4-3-image-full-page](sessions/2026-11-30-story-4-3-image-full-page.md)
+
+## D-082: The image page's Back keeps the Library place; the review change was applied on top
+- **Date:** 2026-11-30
+- **Status:** Accepted
+- **Context:** In Story 4.3's review, both the Blind Hunter and the Edge Case Hunter found that "Back to Library" always went to plain `/library`, so staff lost their search, filters, page and selected image. The spec did not say where Back goes (an intent gap). The BMad build workflow's rule for an intent gap is to undo the code and rebuild it from the amended spec.
+- **Alternatives:** Back to plain `/library`, or back to the view it was opened from. For the process: a strict loopback (undo and rebuild), or apply the answer on top of the reviewed code.
+- **Decision:** The open link carries the Library's search, filters and page; the page rebuilds the Back address from them with `libraryHref` (never a raw URL) and selects the image. A shared address with none of them backs to plain `/library`. The change was applied on top of the reviewed code, and the deviation from the workflow is recorded in the spec's Spec Change Log.
+- **Rationale:** Opening an image from a search is the everyday use, and losing the search costs staff time. Everything else had passed review and the full test suites, so rebuilding it would only repeat work.
+- **Consequences:** Library tiles always carry `page`, so the open link from the wall does too. In a later story, an intent gap found in review may likewise be settled on top when the rest of the change has passed review; this is decided per case and recorded in the spec.
+- **Trace:** PR #85, story 4.3 spec (Spec Change Log, review finding 1), session log [2026-11-30-story-4-3-image-full-page](sessions/2026-11-30-story-4-3-image-full-page.md)
+
+## D-083: The client Price filter filters by the image's price tier
+- **Date:** 2026-11-30
+- **Status:** Accepted
+- **Context:** Story 4.4 adds a Price filter (Free / Paid) for contacts. A client sees its own paid images (A3, A6, A8, A10, A12) as "Yours to download", not with a price, so it was unclear which choice they should match.
+- **Alternatives:** (a) by the image's price tier; (b) by what the client would pay, so own images match neither; (c) three choices, Free, Paid and Yours.
+- **Decision:** (a). Free = free tier and Paid = paid tier, also for own images.
+- **Rationale:** It is simple and works like the staff Library filter. "Only my images" already covers the own-image view.
+- **Consequences:** An own paid image appears under "Paid" on My images and Find images. Tested in `access.test.ts` and `my-images.spec.ts`.
+- **Trace:** Story 4.4, PR #86, `spec-4-4-contacts-browse-my-images-and-find-images.md` (frozen block), session log 2026-11-30-4-4-contacts-browse-my-images-and-find-images
+
+## D-084: Wall tiles stay links with toggle-button semantics
+- **Date:** 2026-11-30
+- **Status:** Accepted
+- **Context:** Story 4.7 and EXPERIENCE.md describe the wall tile as a button with `aria-pressed` (and `aria-expanded` at ≤ 1240 px). The tiles were links with `aria-current`, and the Library's unsaved-changes guard works by catching clicks on same-origin links.
+- **Alternatives:** A real `<button>` that navigates with `router.push` and dispatches the Library leave event; keep plain links with `aria-current`.
+- **Decision:** The tile stays an `<a href>` with `role="button"`, `aria-pressed`, `aria-expanded` at ≤ 1240 px and a Space handler. At ≤ 1240 px the selected tile's href closes the details. The guard skips a pressed tile unless it is expanded.
+- **Rationale:** It meets the UX's toggle-button pattern while keeping the existing guard, deep links and middle-click without a second navigation path.
+- **Consequences:** Tests find tiles with `getByRole("button")` in the "Images" list. Own tiles' names contain "Yours to download", so loose `name: "Download"` locators must be exact.
+- **Trace:** story 4.7, PR #89, commit `776c05c`, [session log](sessions/2026-11-30-4-7-image-walls-adapt.md)
+
+## D-085: Staff copy metadata comes only from the image row; place name in XMP only
+- **Date:** 2026-11-30
+- **Status:** Accepted
+- **Context:** Story 5.1 writes the current metadata into a staff copy (FR-34, AD-16, D-028). Three choices were left open: where the single `images.place_name` (D-076) goes, what happens to tags in the original that hold an older value for a field staff can edit, and how a failed download is shown.
+- **Alternatives:**
+  - Place name: also in IIM `Sub-location` (2:92), or in `XMP-iptcExt:LocationCreated`.
+  - Old tags: overwrite only the mapped tags, or replace and clear every alternate tag of a row field.
+  - Failed download: a plain `<a download>` link, or a fetch-based download that shows an in-app error.
+- **Decision:**
+  - Place name goes to `XMP-iptcCore:Location` only.
+  - Every tag the original carries for a row field is set from the row or removed: all date tags (EXIF, XMP, IIM), all EXIF GPS and `XMP-exif:GPS*` tags, and any IIM in a PNG. Other location tags (City, Country, Sub-location) are kept, since a staff copy carries all location.
+  - The button is a plain download link; in v1 a failed download shows only the browser's message.
+- **Rationale:**
+  - IIM Sub-location allows only 32 bytes, so shortening would mangle Norwegian place names.
+  - Replacing alternate tags makes the copy read back as the row in any tool, which the review found was not true at first.
+  - A failed staff copy is rare (a broken original or a deleted image), and an in-app message needs a new download component.
+- **Consequences:** Story 5.2 reuses `shortenToBytes`, `attachmentDisposition` and the tag mapping for client copies. The in-app download error is an open item to decide.
+- **Trace:** PR #90, story 5.1 spec (Boundaries, Review Triage Log), session log [2026-11-30-5-1-staff-download-staff-copy](sessions/2026-11-30-5-1-staff-download-staff-copy.md)
+
+## D-086: Client copies are rebuilt from a whitelist and checked fail-closed; the access check sits in downloads
+- **Date:** 2026-11-30
+- **Status:** Accepted
+- **Context:** Story 5.2 lets contacts download client copies that must carry the current agency fields and no location (FR-34, FR-35, SC-6, NFR-10). The spec planned `images.getClientCopySource` to call `access.getClientImage`, but `access` already imports `images`, and AD-3 forbids import cycles.
+- **Alternatives:**
+  - Building the copy: remove only the known location tags, or strip all metadata and copy back a whitelist.
+  - Trusting the strip: trust it as is, or check every finished copy before sending it.
+  - The access check: let `images` call `access` (an import cycle), or pass a branded access result, or let `downloads` ask `access` and pass the result on.
+- **Decision:**
+  - The copy runs `-all=`, then `-tagsFromFile @` with a fixed whitelist: copyright, creator, credit, camera and lens make/model, exposure, ICC profile and EXIF Orientation.
+  - The agency fields and date taken are then written from the row in a second ExifTool write. GPS and place name are never written.
+  - `findClientCopyLeaks` checks every copy for location tags, thumbnails and previews, maker notes, serial numbers and owner names. A hit gives a 500 with a plain message, nothing is sent, and the temp file is deleted.
+  - `downloads.clientCopy` calls `getClientImage` (null gives 404) and passes `{ id, own }` to `images.getClientCopySource`, which asserts the contact role and answers 404 when the image is not own.
+  - The download is a POST with an Origin check; the panel fetches it and shows an inline error.
+- **Rationale:**
+  - A whitelist removes location data that no list of known tags would name. ExifTool's removal is incomplete for some formats, so only a check of the finished copy proves SC-6.
+  - Keeping the check in `downloads` follows AD-3 without new public surface. Its only caller is `downloads`.
+- **Consequences:**
+  - Story 5.3 reuses `buildClientCopy` for the free first download, and 5.8 for ZIP downloads.
+  - Code that passes a made-up `{ own: true }` to `getClientCopySource` would skip the access check. The review rejected a branded type as extra surface (Review Triage Log #8).
+  - Open: client copies keep the original file name.
+- **Trace:** PR #91, story 5.2 spec (Implementation Notes, Review Triage Log), session log [2026-11-30-5-2-client-copy-no-location](sessions/2026-11-30-5-2-client-copy-no-location.md)
+
+## D-087: The seed's three location files are licensed to Fjordkaffe as free downloads
+- **Date:** 2026-11-30
+- **Status:** Accepted
+- **Context:** SC-6 asks that the seed's GPS JPEG, thumbnail JPEG and location PNG are downloaded by a contact and checked. In the seed they were public and free with no licence (row A1), so no contact owned them and the 5.2 route answered 404.
+- **Alternatives:**
+  - Test SC-6 at media level only, and leave the route test until 5.3.
+  - Have the test create a licence.
+  - License the files to Fjordkaffe in the seed.
+- **Decision:** The seed licenses the three files to Fjordkaffe AS through `grantLicence`, as `free_download` at 0 USD by Jonas.
+- **Rationale:**
+  - The SC-6 check runs through the real route and the real seed files.
+  - Nothing else depended on the files being unowned. Row A1 (`jellyfish-tank.jpg`) still covers a free image that is not owned.
+- **Consequences:**
+  - Fjordkaffe owns 9 images, and staff see 8 licences on a fresh start (README and the My images tests updated).
+  - Staff Licences shows these licences as "0.00 USD" (deferred to 5.3–5.5).
+  - Story 5.3 should check that its free licences match these seed rows.
+- **Trace:** PR #91, story 5.2 spec, session log [2026-11-30-5-2-client-copy-no-location](sessions/2026-11-30-5-2-client-copy-no-location.md)
+
+## D-088: A free first download builds the copy and grants the licence in one locked transaction
+- **Date:** 2026-11-30
+- **Status:** Accepted
+- **Context:** Story 5.3 records a free licence on the first download of a free image (FR-23). AD-19 orders it as build and check the copy, then grant, then stream, and S5 asks for exactly one active licence when two contacts of one client download at once. The 4.5 panel showed a disabled Download on free images (A1) until this story.
+- **Alternatives:**
+  - Build the copy first, then lock, re-check access and grant.
+  - Take the lock and transaction only for free images the client holds no licence for.
+  - One path for every client download: one transaction under the client's advisory lock, with the copy built inside it.
+- **Decision:** One path. `downloads.clientCopy` takes the client's advisory lock (the one checkout uses), re-checks access in the transaction, builds and checks the copy, calls `licences.grantFreeLicence` for a free image (idempotent), commits, then streams. A failed build, grant or commit records nothing and deletes the copy. The disabled placeholder is removed; A1 and A4 without a licence show the terms note.
+- **Rationale:**
+  - A licence is recorded only for a copy that passed its location check, as AD-19 orders.
+  - One code path for free and paid downloads; the lock plus the partial unique index give S5.
+  - Holding the lock and a connection for the few hundred ms of an ExifTool build is acceptable with a handful of contacts.
+- **Consequences:**
+  - One client's downloads and checkouts run one at a time, also for paid own images. Revisit if downloads become slow or many (review finding 6 in the 5.3 spec, rejected for now).
+  - E2e tests on the shared seed must not download free images the client holds no licence for (A1, A4, A7), since that records a licence. `free-download.spec.ts` uses a fresh client and image.
+- **Trace:** PR #92, story 5.3 spec, session log [2026-11-30-5-3-free-licence](sessions/2026-11-30-5-3-free-licence.md)
