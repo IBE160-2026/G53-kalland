@@ -73,7 +73,8 @@ test("setting a client inactive refuses its logged-in contact; setting it active
     await expect(contact.getByText("Your account is not active. Contact the agency.")).toBeVisible();
   } finally {
     await main.getByRole("button", { name: "Set active" }).click();
-    await expect(main.getByText("Active", { exact: true })).toBeVisible();
+    // The client's status line, not the bare word: the contact row's own "Active" tag also matches that.
+    await expect(main.getByText("Active. Its contacts can log in.")).toBeVisible();
   }
 
   await loginAs(contact, fixtureUsers.emil);
