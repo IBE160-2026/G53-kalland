@@ -64,3 +64,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-6-files-that-need-you-come-first.md`
   summary: Check with a screen reader whether Show on the ready group (un-hiding many rows inside the `aria-live="polite"` file list) announces every row; if it does, keep the group's rows out of the announcement.
   evidence: Story 3.6 review (BH12), unverified; it would be medium for a 65-file batch. Settle it with VoiceOver/NVDA on a batch with 20+ ready files.
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-1-staff-search-and-filter-the-library.md`
+  summary: Test the unfiltered empty-Library branch of `src/app/(staff)/library/page.tsx` (`total === 0 && !filtering`: "Upload images" and "Filters appear when the library has images."); Story 4.1 covered only the no-match half and multi-page pagination.
+  evidence: Review triage 4.1 #11. The e2e database always holds the sample library, so swapping the page's first two empty-state cases or dropping `&& !filtering` from the sidebar condition passes every test. Needs an unseeded app-test instance (`SEED_ON_START=false`) or a page-level render test.
