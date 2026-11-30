@@ -71,3 +71,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-2-staff-archive-and-restore-images-and-change-access-after-publishing.md`
   summary: The Library Details panel closes when an action (archive, restore, or an edit) leaves the selected image outside the active search and filters, so its status line and focus are lost.
   evidence: `src/app/(staff)/library/page.tsx` renders no panel when the filtered total is 0 (e.g. restoring the only match under Status = Archived); pre-existing for edits, now also reachable through Archive/Restore.
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-3-staff-open-an-image-s-full-page.md`
+  summary: The Details panel's unsaved-changes guard does not catch the browser Back button, on the Library panel or the image page, so unsaved edits are lost without the dialog.
+  evidence: The dirty effect in `src/app/(staff)/library/details-panel.tsx` handles link clicks, `library:leave` and `beforeunload`, but has no `popstate` handler; pre-existing since Story 3.4 (review 4.3 pass 1, finding 15).
