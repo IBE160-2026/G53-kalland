@@ -757,6 +757,18 @@ a.file-row-body:hover {
   display: grid;
   gap: 16px;
 }
+/* The client sidebars' own-image count note (UX-DR-8, UX-DR-39). */
+.own-count {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 24px 0 0;
+  font-size: 0.875rem;
+}
+.own-count .own-tick-inline {
+  flex: none;
+  margin-top: 1px;
+}
 
 /* ---------- Library (UX-DR-11, UX-DR-13, UX-DR-16, UX-DR-18, UX-DR-23) ---------- */
 .library {

@@ -80,7 +80,7 @@ test.describe("client shell", () => {
     expect((await box(name.getByText("Fjordkaffe AS"))).y).toBeLessThan((await box(name.getByText("Image portal"))).y);
 
     const nav = bar.getByRole("navigation", { name: "Main" });
-    await expect(nav.getByRole("link")).toHaveText(["Overview", "Find images"]);
+    await expect(nav.getByRole("link")).toHaveText(["Overview", "My images", "Find images"]);
     await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
     await expect(bar.getByRole("searchbox", { name: "Search images" })).toHaveAttribute("placeholder", "Search images");
     await expect(bar.getByRole("button", { name: firstName(fixtureUsers.jonas) })).toBeVisible();
@@ -91,14 +91,21 @@ test.describe("client shell", () => {
     await expect(page.getByRole("main").getByRole("link")).toHaveCount(0);
   });
 
-  test("the header search submits a GET to Find images", async ({ page }) => {
+  test("the header search submits a GET to Find images, from any client page", async ({ page }) => {
     await loginAs(page, fixtureUsers.jonas);
-    await page.getByRole("searchbox", { name: "Search images" }).fill("boat");
+    await page.getByRole("searchbox", { name: "Search images" }).fill("jellyfish");
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/find-images\?q=boat$/);
+    await expect(page).toHaveURL(/\/find-images\?q=jellyfish$/);
     await expect(page.getByRole("link", { name: "Find images" })).toHaveAttribute("aria-current", "page");
-    // Search arrives with Story 4.4; until then Find images shows the whole wall.
-    await expect(page.getByRole("list", { name: "Images" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Active filters" }).getByRole("link", { name: "Remove filter: Search: jellyfish" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Images" }).getByText("Moon jellyfish close up", { exact: true })).toBeVisible();
+
+    // From My images it still goes to Find images.
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My images" }).click();
+    await expect(page).toHaveURL(/\/my-images$/);
+    await page.getByRole("searchbox", { name: "Search images" }).fill("crab");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/find-images\?q=crab$/);
   });
 
   test("Log out in the account menu ends the session", async ({ page }) => {

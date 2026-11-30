@@ -4,7 +4,8 @@ import { getDb, type Tx } from "@/db/client";
 import { fileVersions, imageKeywords, images, licenceTypes } from "@/db/schema";
 import { DEFAULT_TENANT_ID } from "@/db/tenant";
 import { assertContact, type Actor } from "@/modules/auth";
-import { displayTitle, LIBRARY_PAGE_SIZE, pageWindow } from "@/modules/images";
+import { buildSearchCondition, CLIENT_SEARCH_FIELDS, displayTitle, LIBRARY_PAGE_SIZE, pageWindow, parseTerms } from "@/modules/images";
+import { clientFilterCondition, NO_CLIENT_FILTERS, type ClientFilters } from "./client-filters";
 import { accessFlags, ownedBy, visibleTo, type AccessFlags } from "./visibility";
 
 // A paid image's price from its licence type (AD-6, AD-18), or "free".
@@ -107,24 +108,39 @@ function toClientImage(row: ClientRow, paidPrice: PaidPrice | null): ClientImage
   };
 }
 
-// Find images (FR-28, first cut): the images visible to the contact's client, newest first, 48 a page,
-// with the total from the same condition. A page past the end gives the last page.
+// Find images and My images (FR-28, FR-29): the images visible to the contact's client, narrowed by the
+// search (title, description, alt text and keywords; never place name or staff notes) and the filters,
+// newest first, 48 a page, with the total from the same condition. A page past the end gives the last page.
 export async function listClientImages(
   actor: Actor,
-  page: number,
+  { page, q = "", filters = NO_CLIENT_FILTERS }: { page: number; q?: string; filters?: ClientFilters },
 ): Promise<{ items: ClientImage[]; total: number; page: number; pageCount: number }> {
   assertContact(actor);
   const db = getDb();
-  const visible = visibleTo(actor.clientId);
-  const [{ total }] = await db.select({ total: count() }).from(images).where(visible);
+  const where = and(
+    visibleTo(actor.clientId),
+    buildSearchCondition(parseTerms(q), CLIENT_SEARCH_FIELDS),
+    clientFilterCondition(actor.clientId, filters),
+  );
+  const [{ total }] = await db.select({ total: count() }).from(images).where(where);
   const window = pageWindow(page, total);
   const rows = await selectClientRows(db, actor.clientId)
-    .where(visible)
+    .where(where)
     .orderBy(desc(images.createdAt), desc(images.id))
     .limit(LIBRARY_PAGE_SIZE)
     .offset(window.offset);
   const paidPrice = await currentPrice(db);
   return { items: rows.map((row) => toClientImage(row, paidPrice)), total, page: window.page, pageCount: window.pageCount };
+}
+
+// How many of the visible images are the client's own (the sidebars' note, UX-DR-8).
+export async function countOwnImages(actor: Actor): Promise<number> {
+  assertContact(actor);
+  const [{ total }] = await getDb()
+    .select({ total: count() })
+    .from(images)
+    .where(and(visibleTo(actor.clientId), ownedBy(actor.clientId)));
+  return total;
 }
 
 // One image for the contact's client, or null when it does not exist or is not visible to them. Every

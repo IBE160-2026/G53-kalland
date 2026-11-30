@@ -1,34 +1,11 @@
 "use client";
 
-import NextLink from "next/link";
 import { useTranslations } from "next-intl";
-import { Chip } from "@digdir/designsystemet-react";
 import { StatusTag } from "@/app/_components/status-tag";
+import { ActiveFilters, type ActiveFilterChip } from "@/app/_components/wall/active-filters";
 import { Wall, WallTile } from "@/app/_components/wall/wall";
 import type { LibraryItem, LibraryQuery } from "@/modules/images";
 import { libraryHref } from "./library-href";
-
-// One active search or filter on the toolbar, with the address that clears it alone.
-export type ActiveFilterChip = { key: string; label: string; href: string };
-
-// The active search and filters as removable chips (UX-DR-11), on the wall's toolbar or above the
-// no-match state. Each is a link, so leaving unsaved edits in the Details panel asks first.
-export function ActiveFilters({ chips }: { chips: ActiveFilterChip[] }) {
-  const t = useTranslations("library.filter");
-  return (
-    <ul className="filter-chips active-filters" aria-label={t("active")}>
-      {chips.map((chip) => (
-        <li key={chip.key}>
-          <Chip.Removable asChild aria-label={t("remove", { label: chip.label })}>
-            <NextLink href={chip.href} scroll={false}>
-              {chip.label}
-            </NextLink>
-          </Chip.Removable>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 // One Library tile (UX-DR-13): status tags on the image, and the meta line (visibility and price).
 function Tile({ item, href, selected, paidPrice }: { item: LibraryItem; href: string; selected: boolean; paidPrice: string | null }) {

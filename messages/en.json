@@ -35,6 +35,7 @@
     "upload": "Upload",
     "clients": "Clients",
     "overview": "Overview",
+    "myImages": "My images",
     "findImages": "Find images",
     "licences": "Licences"
   },
@@ -48,7 +49,9 @@
     "pagination": "Pages",
     "previous": "Previous",
     "next": "Next",
-    "pageLabel": "Page {n}"
+    "pageLabel": "Page {n}",
+    "activeFilters": "Active filters",
+    "removeFilter": "Remove filter: {label}"
   },
   "library": {
     "title": "Library",
@@ -71,8 +74,6 @@
       "dateTaken": "Date taken",
       "from": "From",
       "to": "To",
-      "active": "Active filters",
-      "remove": "Remove filter: {label}",
       "searchChip": "Search: {q}",
       "clientChip": "Client: {name}",
       "fromChip": "Taken from {date}",
@@ -347,6 +348,11 @@
     "title": "Overview",
     "empty": "The agency has not shared any images with you yet."
   },
+  "myImages": {
+    "title": "My images",
+    "empty": "You have no images of your own yet. Images the agency makes for you, and images you license, show up here.",
+    "findLink": "Find images"
+  },
   "findImages": {
     "title": "Find images",
     "empty": "There are no images to show yet.",
@@ -380,6 +386,26 @@
       "termsTitle": "Licence terms: {name}",
       "close": "Close",
       "licenseImage": "License this image"
+    }
+  },
+  "client": {
+    "filters": "Filters",
+    "filtersToggle": "Show or hide filters",
+    "noMatch": "No images match your search and filters.",
+    "clearFilters": "Clear filters",
+    "filter": {
+      "onlyMine": "Only my images",
+      "price": "Price",
+      "free": "Free",
+      "paid": "Paid",
+      "dateTaken": "Date taken",
+      "from": "From",
+      "to": "To",
+      "yourImages": "Your images",
+      "ownCount": "{n, plural, =0 {You have no images of your own yet.} one {# image is yours to download.} other {# images are yours to download.}}",
+      "searchChip": "Search: {q}",
+      "fromChip": "Taken from {date}",
+      "toChip": "Taken until {date}"
     }
   },
   "checkout": {

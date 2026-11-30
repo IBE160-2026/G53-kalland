@@ -92,7 +92,8 @@ const STAFF_ONLY: Lists = {
 const CONTACT_ONLY: Lists = {
   access: {
     getClientImage: (tx, actor) => access.getClientImage(actor, none(), tx),
-    listClientImages: (_tx, actor) => access.listClientImages(actor, 1),
+    listClientImages: (_tx, actor) => access.listClientImages(actor, { page: 1 }),
+    countOwnImages: (_tx, actor) => access.countOwnImages(actor),
   },
   auth: {
     assertContact: async (_tx, actor) => auth.assertContact(actor),
@@ -110,6 +111,7 @@ const CONTACT_ONLY: Lists = {
 const EXEMPT: Record<string, Record<string, string>> = {
   access: {
     clientMaySeeLocation: "pure rule: false in v1, for every caller",
+    parseClientQuery: "pure input check of the client lists' search params",
   },
   accounts: {
     createClient: "seed and test factories only; never imported under src/app (checked below)",
