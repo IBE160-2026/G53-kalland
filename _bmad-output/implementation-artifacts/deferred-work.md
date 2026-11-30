@@ -67,3 +67,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-staff-search-and-filter-the-library.md`
   summary: Test the unfiltered empty-Library branch of `src/app/(staff)/library/page.tsx` (`total === 0 && !filtering`: "Upload images" and "Filters appear when the library has images."); Story 4.1 covered only the no-match half and multi-page pagination.
   evidence: Review triage 4.1 #11. The e2e database always holds the sample library, so swapping the page's first two empty-state cases or dropping `&& !filtering` from the sidebar condition passes every test. Needs an unseeded app-test instance (`SEED_ON_START=false`) or a page-level render test.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-2-staff-archive-and-restore-images-and-change-access-after-publishing.md`
+  summary: The Library Details panel closes when an action (archive, restore, or an edit) leaves the selected image outside the active search and filters, so its status line and focus are lost.
+  evidence: `src/app/(staff)/library/page.tsx` renders no panel when the filtered total is 0 (e.g. restoring the only match under Status = Archived); pre-existing for edits, now also reachable through Archive/Restore.
