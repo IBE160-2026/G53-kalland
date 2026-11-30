@@ -77,3 +77,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-4-contacts-browse-my-images-and-find-images.md`
   summary: The staff Library date filters clear themselves when staff edit one segment of a set date, because the incomplete input reports "" and `setDay` applies it as a clear.
   evidence: `src/app/(staff)/library/filters.tsx:49` guards partial years but not an empty value with `validity.badInput`; pre-existing since Story 4.1. The client sidebar got the guard in Story 4.4 (review EC3).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-6-every-read-rule-of-the-access-table-is-proven-through-real-routes.md`
+  summary: `tests/e2e/my-images.spec.ts:35` checks the count with `getByText("6 images, newest first")`, a substring match that "16 images, newest first" also passes.
+  evidence: Pre-existing (Story 4.4). Found by the 4.6 verification-gap review; the new 4.6 count test is anchored, so the count is now covered. The fix is `exact: true` on that `getByText`.

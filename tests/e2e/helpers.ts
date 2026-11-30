@@ -1,4 +1,4 @@
-import { expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { DEMO_PASSWORD, fixtureUsers, type FixtureUser } from "../../src/db/seed/fixture.ts";
 import { makePng } from "./png.ts";
 
@@ -25,21 +25,92 @@ export function firstName(user: FixtureUser): string {
   return user.name.split(/\s+/)[0];
 }
 
+// A GET as the logged-in user of `request`, with the app's Origin and without following redirects, so a
+// test sees the status a route answers (Not found, a redirect to Login) rather than where it leads.
+export async function get(request: APIRequestContext, path: string) {
+  return request.get(path, { headers: { Origin: process.env.APP_ORIGIN ?? "http://localhost:3000" }, maxRedirects: 0 });
+}
+
 // Toggle group items are radios inside their labels; the label takes the click.
 export async function chooseOption(panel: Locator, option: string) {
   await panel.locator("label", { hasText: new RegExp(`^${option}$`) }).click();
   await expect(panel.getByRole("radio", { name: option })).toBeChecked();
 }
 
-// As Ida, in a page of its own: uploads one PNG, makes it public and paid, publishes it (confirming the
-// missing-metadata dialog when it shows) and returns the image id, read from the file row's thumbnail.
-// A `fail-` file name keeps the embedded title, so a unique title finds the tile; otherwise the mock
-// succeeds and the title is its placeholder.
-export async function publishPaidImage(
+// Fixture factories (AD-7): tests that change state make their own clients, contacts and images, never
+// touching the seeded access-table rows or the seeded clients.
+
+// As staff, on any page: adds a client and leaves the page on its client page.
+export async function addClient(page: Page, name: string) {
+  await page.goto("/clients/new");
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Billing email").fill("faktura@contacts.example");
+  await page.getByLabel("Account manager").selectOption({ label: fixtureUsers.ida.name });
+  await page.getByRole("button", { name: "Save client" }).click();
+  await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
+}
+
+// As staff, on a client page: adds a contact and returns their setup link.
+export async function addContact(page: Page, contactName: string, email: string): Promise<string> {
+  const main = page.getByRole("main");
+  await main.getByRole("link", { name: "Add contact" }).click();
+  await page.getByLabel("Name").fill(contactName);
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Save contact" }).click();
+  await expect(main.getByText("Contact added")).toBeVisible();
+  const panel = main.getByRole("group", { name: `Setup link for ${contactName}` });
+  await expect(panel).toContainText("the app sends no email");
+  return panel.getByLabel("Setup link", { exact: true }).inputValue();
+}
+
+export type FactoryContact = {
+  clientName: string;
+  clientUrl: string;
+  contactName: string;
+  // The contact's own browser context, logged in on Overview. The caller closes it.
+  context: BrowserContext;
+  page: Page;
+};
+
+// As Ida, in a page of its own: adds a new active client with one contact, who sets a password from the
+// setup link in a browser context of their own and is left logged in.
+export async function createClientWithContact(browser: Browser, prefix: string): Promise<FactoryContact> {
+  const unique = crypto.randomUUID().slice(0, 8);
+  const clientName = `${prefix} ${unique} AS`;
+  const contactName = `${prefix} Contact ${unique}`;
+  const ida = await browser.newPage();
+  await loginAs(ida, fixtureUsers.ida);
+  await addClient(ida, clientName);
+  const clientUrl = new URL(ida.url()).pathname;
+  const link = await addContact(ida, contactName, `contact-${unique}@factory.example`);
+  await ida.close();
+
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(link);
+  await page.getByLabel("New password").fill(`factory-password-${unique}`);
+  await page.getByRole("button", { name: "Set password" }).click();
+  await expect(page).toHaveURL(/\/overview$/);
+  return { clientName, clientUrl, contactName, context, page };
+}
+
+export type ImageAccess = {
+  title?: string;
+  visibility: "Internal" | "Restricted" | "Public";
+  // Client names for Restricted.
+  clients?: string[];
+  price: "Free" | "Paid";
+};
+
+// As Ida, in a page of its own: uploads one PNG, gives it the visibility, clients and price, publishes it
+// (confirming the missing-metadata dialog when it shows) and returns the image id, read from the file
+// row's thumbnail. A `fail-` file name keeps the embedded title, so a unique title finds the tile;
+// otherwise the mock succeeds and the title is its placeholder.
+export async function publishImage(
   browser: Browser,
   filename: string,
-  title?: string,
-  buffer: Buffer = makePng({ title }),
+  access: ImageAccess,
+  buffer: Buffer = makePng({ title: access.title }),
 ): Promise<string> {
   const page = await browser.newPage();
   await loginAs(page, fixtureUsers.ida);
@@ -54,8 +125,12 @@ export async function publishPaidImage(
   await page.goto(`/library?image=${imageId}`);
   const panel = page.locator(".details-panel");
   await panel.getByRole("button", { name: "Edit" }).click();
-  await chooseOption(panel, "Public");
-  await chooseOption(panel, "Paid");
+  await chooseOption(panel, access.visibility);
+  for (const client of access.clients ?? []) {
+    await panel.getByLabel("Add client").selectOption({ label: client });
+    await expect(panel.getByRole("button", { name: `Remove ${client}` })).toBeVisible();
+  }
+  await chooseOption(panel, access.price);
   await panel.getByRole("button", { name: "Save changes" }).click();
   await expect(panel.getByRole("status")).toHaveText("Changes saved");
   await panel.getByRole("button", { name: "Publish this image" }).click();
@@ -66,4 +141,9 @@ export async function publishPaidImage(
   await expect(published).toBeVisible();
   await page.close();
   return imageId;
+}
+
+// A public, paid image (see publishImage).
+export async function publishPaidImage(browser: Browser, filename: string, title?: string, buffer?: Buffer): Promise<string> {
+  return publishImage(browser, filename, { title, visibility: "Public", price: "Paid" }, buffer);
 }
