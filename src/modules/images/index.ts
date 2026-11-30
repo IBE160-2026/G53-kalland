@@ -36,7 +36,7 @@ export {
   type LibraryFilters,
   type LibraryQuery,
 } from "./library-filters";
-export { archiveImage, publishImage, saveAccess, type AccessInput } from "./publish";
+export { archiveImage, publishImage, restoreImage, saveAccess, type AccessInput } from "./publish";
 export { buildSearchCondition, CLIENT_SEARCH_FIELDS, parseTerms, STAFF_SEARCH_FIELDS, type SearchField } from "./search";
 export {
   completeUpload,

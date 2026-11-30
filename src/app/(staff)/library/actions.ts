@@ -3,10 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireStaff } from "@/modules/auth";
-import { DraftFieldInvalid, publishImage, saveImageEdits, type DraftFieldErrors } from "@/modules/images";
+import { archiveImage, DraftFieldInvalid, publishImage, restoreImage, saveImageEdits, type DraftFieldErrors } from "@/modules/images";
 import { toFormState, type FormState } from "@/modules/shared/errors";
 
-const publishInput = z.object({ imageId: z.uuid() });
+const imageInput = z.object({ imageId: z.uuid() });
 
 const clientIds = z.array(z.uuid()).max(500);
 
@@ -41,10 +41,39 @@ export type SaveImageEditsResult = { ok: true; version: number } | { ok: false; 
 // "Publish this image" (FR-19a). Publishing an image that is already published changes nothing.
 export async function publishImageAction(input: { imageId: string }): Promise<FormState> {
   const actor = await requireStaff();
-  const parsed = publishInput.safeParse(input);
+  const parsed = imageInput.safeParse(input);
   if (!parsed.success) return { error: "errors.validation" };
   try {
     await publishImage(actor, parsed.data.imageId);
+  } catch (error) {
+    return toFormState(error);
+  }
+  revalidatePath("/library");
+  return {};
+}
+
+// "Archive" in the Details panel's more-actions menu (FR-26): a published image, or a draft that is not
+// being processed. Archiving an archived image gives Conflict.
+export async function archiveImageAction(input: { imageId: string }): Promise<FormState> {
+  const actor = await requireStaff();
+  const parsed = imageInput.safeParse(input);
+  if (!parsed.success) return { error: "errors.validation" };
+  try {
+    await archiveImage(actor, parsed.data.imageId);
+  } catch (error) {
+    return toFormState(error);
+  }
+  revalidatePath("/library");
+  return {};
+}
+
+// "Restore" in the same menu (FR-26): published again if it was ever published, else a draft.
+export async function restoreImageAction(input: { imageId: string }): Promise<FormState> {
+  const actor = await requireStaff();
+  const parsed = imageInput.safeParse(input);
+  if (!parsed.success) return { error: "errors.validation" };
+  try {
+    await restoreImage(actor, parsed.data.imageId);
   } catch (error) {
     return toFormState(error);
   }

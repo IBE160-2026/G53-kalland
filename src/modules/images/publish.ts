@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { getDb, type Tx } from "@/db/client";
 import { clients, imageClients, images } from "@/db/schema";
 import { assertStaff, type Actor } from "@/modules/auth";
@@ -45,18 +45,55 @@ export async function publishImage(actor: Actor, imageId: string): Promise<boole
   throw new Conflict();
 }
 
-// Archives a published image (FR-26, AD-8): one conditional update from `published` to `archived`,
-// bumping `version`. An image in any other state is refused with Conflict; a missing one is NotFound.
-// No UI yet (Story 4.2 adds it); the seed uses it for the A11 row.
+// Archives a published image or a draft (FR-26, AD-8): one conditional update from `published`, or from
+// `draft` with processing `ready` or `failed`, to `archived`, bumping `version`. `publishedAt` is kept, so
+// restoring knows whether the image was ever published. A draft still `uploading`, `queued` or
+// `generating` is refused with a reason (its generation save needs `status = 'draft'`); an archived image
+// with Conflict; a missing one is NotFound. The Library's more-actions menu (Story 4.2) and the seed use it.
 export async function archiveImage(actor: Actor, imageId: string): Promise<void> {
   assertStaff(actor);
   const db = getDb();
   const archived = await db
     .update(images)
     .set({ status: "archived", version: sql`${images.version} + 1`, updatedAt: new Date() })
-    .where(and(eq(images.id, imageId), eq(images.status, "published")))
+    .where(
+      and(
+        eq(images.id, imageId),
+        inArray(images.status, ["published", "draft"]),
+        or(eq(images.status, "published"), inArray(images.processingState, ["ready", "failed"])),
+      ),
+    )
     .returning({ id: images.id });
   if (archived.length > 0) return;
+
+  // Nothing was written; the row only tells why.
+  const [row] = await db
+    .select({ status: images.status, processingState: images.processingState })
+    .from(images)
+    .where(eq(images.id, imageId));
+  if (!row) throw new NotFound();
+  if (row.status === "draft" && row.processingState !== "ready" && row.processingState !== "failed") {
+    throw new Validation("errors.archiveNotReady");
+  }
+  throw new Conflict();
+}
+
+// Restores an archived image (FR-26, AD-8): one conditional update from `archived` to `published` when it
+// was ever published (`publishedAt` set), else to `draft`, bumping `version`. `publishedAt` never changes.
+// An image that is not archived is refused with Conflict; a missing one is NotFound.
+export async function restoreImage(actor: Actor, imageId: string): Promise<void> {
+  assertStaff(actor);
+  const db = getDb();
+  const restored = await db
+    .update(images)
+    .set({
+      status: sql`case when ${images.publishedAt} is not null then 'published' else 'draft' end`,
+      version: sql`${images.version} + 1`,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(images.id, imageId), eq(images.status, "archived")))
+    .returning({ id: images.id });
+  if (restored.length > 0) return;
 
   const [row] = await db.select({ id: images.id }).from(images).where(eq(images.id, imageId));
   if (!row) throw new NotFound();

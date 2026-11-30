@@ -112,6 +112,12 @@
       "unsaved": "Unsaved changes ({n, plural, one {# field} other {# fields}})",
       "publish": "Publish this image",
       "notReady": "This image is still being processed. Publish it when it is ready.",
+      "moreActionsArchive": "More actions: archive",
+      "moreActionsRestore": "More actions: restore",
+      "archive": "Archive",
+      "restore": "Restore",
+      "archived": "Image archived",
+      "restored": "Image restored",
       "changed": "Changed",
       "place": "Place",
       "placeName": "Place name",
@@ -142,7 +148,11 @@
       "chooseClient": "Choose a client",
       "removeClient": "Remove {name}",
       "noClients": "No clients are chosen, so this image behaves as internal only. Add a client, or choose another visibility.",
-      "pricePerLicence": "{price} per licence, ex VAT"
+      "pricePerLicence": "{price} per licence, ex VAT",
+      "consequence": {
+        "price": "Changing the price does not affect the {n, plural, one {# licence} other {# licences}} already sold.",
+        "visibility": "Changing who can see it does not affect the {n, plural, one {# licence} other {# licences}} already sold; those clients keep the image."
+      }
     },
     "publishDialog": {
       "title": "Publish without all metadata?",
@@ -509,6 +519,7 @@
     "locked": "Someone else is editing this right now. Try again in a few minutes.",
     "unexpected": "Something went wrong. Try again, and contact the agency if it keeps happening.",
     "publishNotReady": "This image is still being processed. Publish it when it is ready.",
+    "archiveNotReady": "This image is still being processed. Archive it when it is ready.",
     "saveFailed": "Your change was not saved. Try again.",
     "altTextTooLong": "Alt text can be at most 250 characters.",
     "dateInvalid": "Enter a real date that is not in the future.",

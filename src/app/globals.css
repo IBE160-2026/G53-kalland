@@ -917,6 +917,19 @@ a.file-row-body:hover {
   display: grid;
   gap: 2px;
 }
+/* View mode: the more-actions menu right of the title and file name (Story 4.2). */
+.panel-header[data-actions] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+}
+.panel-header[data-actions] > :not(.panel-actions) {
+  grid-column: 1;
+}
+.panel-actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: start;
+}
 .panel-title {
   margin: 0;
   font-size: 1.125rem;

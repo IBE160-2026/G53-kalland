@@ -15,12 +15,14 @@ export type AccessValue = {
 // The access controls in edit mode (UX-DR-23): Visibility and Price toggle groups, a one-line hint under
 // Visibility, client chips and "Add client" only for Restricted with the S4 warning when none is chosen,
 // and for Paid the current licence price, read-only. There is no per-image amount (AD-18). A group that
-// differs from the loaded value has the changed-field marker (UX-DR-20).
+// differs from the loaded value has the changed-field marker (UX-DR-20). On an image with active licences,
+// a changed Visibility group (or restricted list) or Price group says that the licences already sold are not affected (FR-24, UX-DR-5).
 export function AccessControls({
   value,
   changed,
   onChange,
   activeClients,
+  activeLicences,
   paidPrice,
   visibilityRef,
 }: {
@@ -28,6 +30,7 @@ export function AccessControls({
   changed: Record<"visibility" | "clients" | "priceTier", boolean>;
   onChange: (value: AccessValue) => void;
   activeClients: { id: string; name: string }[];
+  activeLicences: number;
   paidPrice: string | null;
   visibilityRef?: Ref<HTMLFieldSetElement>;
 }) {
@@ -58,6 +61,7 @@ export function AccessControls({
         <p id={ids.hint} className="access-hint">
           {t(`hint.${value.visibility}`)}
         </p>
+        {(changed.visibility || changed.clients) && activeLicences > 0 && <p className="access-hint">{t("consequence.visibility", { n: activeLicences })}</p>}
       </div>
 
       {value.visibility === "restricted" && (
@@ -123,6 +127,7 @@ export function AccessControls({
           <ToggleGroup.Item value="paid">{t("option.paid")}</ToggleGroup.Item>
         </ToggleGroup>
         {value.priceTier === "paid" && paidPrice && <p className="access-price price">{t("pricePerLicence", { price: paidPrice })}</p>}
+        {changed.priceTier && activeLicences > 0 && <p className="access-hint">{t("consequence.price", { n: activeLicences })}</p>}
       </div>
     </div>
   );
