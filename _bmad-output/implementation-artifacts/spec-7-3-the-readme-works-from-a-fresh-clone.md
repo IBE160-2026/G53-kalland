@@ -78,6 +78,7 @@ context:
 - Docker's layer cache on this machine is warm, so a cold first build was timed separately with `docker compose build --no-cache --pull` before the README's `up --build`.
 - Cut-list facts checked in code rather than copied from the PRD: FR-10b's fallback (a plain warning) was never built, so the README says a same-name file uploads with no warning; FR-18's fallback is not "last save wins", since Story 3.4 refuses a save from an older version; uploads default to Internal only and free (`batches` defaults in `src/db/schema/images.ts`).
 - `src/config.test.ts` still lists `WORKER_CONCURRENCY` and `APP_ENCRYPTION_KEY`; it only checks that `.env.example` names every variable, so they stay, marked unused.
+- Marthe walked SC-3 and SC-4 by hand from the README on 2026-12-01, on the branch's app started on fresh volumes (`COMPOSE_PROJECT_NAME=crm-dam-walk`): 5 min 13 s for both walks, recorded in the README.
 - `npx tsc` in a new worktree needs `npx next typegen` first (Next's generated `PageProps` types); not a README issue, since the README runs everything in Docker.
 
 ## Review Triage Log
