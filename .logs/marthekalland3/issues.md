@@ -156,7 +156,7 @@
 - [ ] 2026-12-01 [7-2-scale-and-ai-timing](945-2026-12-01-17-11-16-7-2-scale-and-ai-timing.md) — flaky unit test: `archive-access.test.ts` "archiving a licensed image … restoring brings it back" failed once in a full run
 - [x] 2026-12-01 [sprint-status](945-2026-12-01-14-18-17-sprint-status.md) — draw the checkpoint cut line (D-052, due 2026-11-30) after 7.2 and 7.3 using real spine hours; record it as a D-entry (løst 2026-12-01)
 - [ ] 2026-12-01 [sprint-status](945-2026-12-01-14-18-17-sprint-status.md) — run the fresh-clone README check (7.3) again shortly before the deadline on 2026-12-15
-- [ ] 2026-12-01 [7-3-readme-fresh-clone](944-2026-12-01-18-29-06-7-3-readme-fresh-clone.md) — walk SC-3 and SC-4 in the README by hand, time it, and add the time to the README (PR #100)
+- [x] 2026-12-01 [7-3-readme-fresh-clone](944-2026-12-01-18-29-06-7-3-readme-fresh-clone.md) — walk SC-3 and SC-4 in the README by hand, time it, and add the time to the README (PR #100) (løst 2026-12-01)
 - [ ] 2026-12-01 [7-3-readme-fresh-clone](944-2026-12-01-18-29-06-7-3-readme-fresh-clone.md) — set the freeze date (D-094 leaves it open)
 - [ ] 2026-12-01 [7-3-readme-fresh-clone](944-2026-12-01-18-29-06-7-3-readme-fresh-clone.md) — bring the PRD, epics and sprint-status.yaml in line with the cut line through `bmad-correct-course` (cut stories still say backlog)
 - [ ] 2026-12-01 [7-3-readme-fresh-clone](944-2026-12-01-18-29-06-7-3-readme-fresh-clone.md) — the shared `crm-dam-app:local` image was rebuilt from the 7.3 branch; rebuild from `main` before using the normal stack
