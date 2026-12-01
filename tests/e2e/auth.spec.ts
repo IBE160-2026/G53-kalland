@@ -9,7 +9,7 @@ const INACTIVE = message("login.inactive");
 test("a staff user logs in to the staff landing page and logs out again", async ({ page, context }) => {
   await loginAs(page, fixtureUsers.ida);
   await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
-  await expect(page.getByRole("button", { name: firstName(fixtureUsers.ida) })).toBeVisible();
+  await expect(page.getByRole("button", { name: firstName(fixtureUsers.ida), exact: true })).toBeVisible();
 
   const [cookie] = await context.cookies();
   expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax", secure: false });
@@ -27,7 +27,7 @@ test("a staff user logs in to the staff landing page and logs out again", async 
 test("a contact lands on My images", async ({ page }) => {
   await loginAs(page, fixtureUsers.emil);
   await expect(page.getByRole("heading", { level: 1, name: "My images" })).toBeVisible();
-  await expect(page.getByRole("button", { name: firstName(fixtureUsers.emil) })).toBeVisible();
+  await expect(page.getByRole("button", { name: firstName(fixtureUsers.emil), exact: true })).toBeVisible();
 });
 
 test("an unknown email and a wrong password get the same message", async ({ page }) => {

@@ -17,7 +17,7 @@ export async function loginAs(page: Page, user: FixtureUser) {
 
 // Logs out through the account menu in the top bar (avatar and first name).
 export async function logOutVia(page: Page, user: FixtureUser) {
-  await page.getByRole("button", { name: firstName(user) }).click();
+  await page.getByRole("button", { name: firstName(user), exact: true }).click();
   await page.getByRole("button", { name: "Log out" }).click();
 }
 
