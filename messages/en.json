@@ -34,7 +34,6 @@
     "library": "Library",
     "upload": "Upload",
     "clients": "Clients",
-    "overview": "Overview",
     "myImages": "My images",
     "findImages": "Find images",
     "licences": "Licences"
@@ -347,10 +346,6 @@
       "next": "Next image",
       "closeDetails": "Close details"
     }
-  },
-  "overview": {
-    "title": "Overview",
-    "empty": "The agency has not shared any images with you yet."
   },
   "myImages": {
     "title": "My images",

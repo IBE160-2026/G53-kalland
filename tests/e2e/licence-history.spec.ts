@@ -61,7 +61,7 @@ test("contacts of one client see its licences, with the terms accepted, and a ro
   await second.goto(link);
   await second.getByLabel("New password").fill(`factory-password-${crypto.randomUUID().slice(0, 8)}`);
   await second.getByRole("button", { name: "Set password" }).click();
-  await expect(second).toHaveURL(/\/overview$/);
+  await expect(second).toHaveURL(/\/my-images$/);
   await second.goto("/licence-history");
   const secondRow = rowFor(second, title);
   await expect(secondRow).toHaveCount(1);

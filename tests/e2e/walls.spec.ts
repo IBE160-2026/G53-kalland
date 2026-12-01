@@ -158,7 +158,7 @@ test("a contact turns off Show captions: captions are hidden visually only, and 
   const otherPage = await other.newPage();
   await otherPage.goto("/login");
   await fillLogin(otherPage, contact.email, contact.password);
-  await expect(otherPage).toHaveURL(/\/overview$/);
+  await expect(otherPage).toHaveURL(/\/my-images$/);
   await otherPage.goto("/find-images");
   await expect(otherPage.getByRole("switch", { name: "Show captions" })).not.toBeChecked();
   await expect(otherPage.locator(".wall[data-captions='off']")).toBeVisible();

@@ -77,18 +77,15 @@ test.describe("client shell", () => {
     const bar = topBar(page);
     const name = bar.getByRole("link", { name: "Fjordkaffe AS Image portal" });
     await expect(name).toBeVisible();
+    await expect(name).toHaveAttribute("href", "/my-images");
     expect((await box(name.getByText("Fjordkaffe AS"))).y).toBeLessThan((await box(name.getByText("Image portal"))).y);
 
     const nav = bar.getByRole("navigation", { name: "Main" });
-    await expect(nav.getByRole("link")).toHaveText(["Overview", "My images", "Find images", "Licences"]);
-    await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link")).toHaveText(["My images", "Find images", "Licences"]);
+    await expect(nav.getByRole("link", { name: "My images" })).toHaveAttribute("aria-current", "page");
     await expect(bar.getByRole("searchbox", { name: "Search images" })).toHaveAttribute("placeholder", "Search images");
     await expect(bar.getByRole("button", { name: firstName(fixtureUsers.jonas) })).toBeVisible();
-    // Overview has no Context sidebar, so no toggle.
-    await expect(bar.getByRole("button", { name: FILTERS_TOGGLE })).toHaveCount(0);
-
-    await expect(page.getByRole("main").getByText("The agency has not shared any images with you yet.")).toBeVisible();
-    await expect(page.getByRole("main").getByRole("link")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: "My images" })).toBeVisible();
   });
 
   test("the header search submits a GET to Find images, from any client page", async ({ page }) => {
@@ -112,8 +109,8 @@ test.describe("client shell", () => {
     await loginAs(page, fixtureUsers.jonas);
     await logOutVia(page, fixtureUsers.jonas);
     await expect(page).toHaveURL(/\/login$/);
-    await page.goto("/overview");
-    await expect(page).toHaveURL(/\/login\?returnTo=%2Foverview$/);
+    await page.goto("/my-images");
+    await expect(page).toHaveURL(/\/login\?returnTo=%2Fmy-images$/);
   });
 });
 

@@ -59,7 +59,7 @@ describe("login", () => {
     const { actor } = await login(`  ${fixtureUsers.jonas.email.toUpperCase()} `, DEMO_PASSWORD);
     expect(actor.role).toBe("contact");
     expect(actor.clientId).toEqual(expect.any(String));
-    expect(landingPathFor(actor)).toBe("/overview");
+    expect(landingPathFor(actor)).toBe("/my-images");
   });
 
   it("records the previous login time", async () => {

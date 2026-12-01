@@ -63,6 +63,10 @@ async function clientWithOwnImage(browser: Browser, prefix: string) {
   });
   await expectVisible(contact.page.request, imageId);
   expect(await (await get(contact.page.request, "/my-images")).text()).toContain(`image=${imageId}`);
+  // The contact lands on the My images wall, whose prefetches and lazy thumbnails could meet the inactive
+  // check before the test's own first request does. The tests use only `contact.page.request`, so the page
+  // is parked on a blank page.
+  await contact.page.goto("about:blank");
   return { contact, imageId, title };
 }
 
