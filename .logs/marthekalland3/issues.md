@@ -160,3 +160,4 @@
 - [ ] 2026-12-01 [7-3-readme-fresh-clone](944-2026-12-01-18-29-06-7-3-readme-fresh-clone.md) — set the freeze date (D-094 leaves it open)
 - [ ] 2026-12-01 [7-3-readme-fresh-clone](944-2026-12-01-18-29-06-7-3-readme-fresh-clone.md) — bring the PRD, epics and sprint-status.yaml in line with the cut line through `bmad-correct-course` (cut stories still say backlog)
 - [ ] 2026-12-01 [7-3-readme-fresh-clone](944-2026-12-01-18-29-06-7-3-readme-fresh-clone.md) — the shared `crm-dam-app:local` image was rebuilt from the 7.3 branch; rebuild from `main` before using the normal stack
+- [ ] 2026-12-01 [7-3-readme-fresh-clone](944-2026-12-01-18-29-06-7-3-readme-fresh-clone.md) — S2 in `access-rules.spec.ts` failed once on PR #100; the fix (park the contact page) rests on an unconfirmed cause, so watch for it again
