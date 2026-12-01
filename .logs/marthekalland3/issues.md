@@ -151,3 +151,6 @@
 - [ ] 2026-12-01 [7-1-accessibility](946-2026-12-01-12-59-39-7-1-accessibility.md) — Details panel comes after every tile in the tab order (Library, Find images); needs a UX decision
 - [ ] 2026-12-01 [7-1-accessibility](946-2026-12-01-12-59-39-7-1-accessibility.md) — focus restarts at the top of the page after the header search
 - [ ] 2026-12-01 [7-1-accessibility](946-2026-12-01-12-59-39-7-1-accessibility.md) — duplicate id in `aria-describedby` on invalid fields in six forms (form plus Designsystemet field)
+- [ ] 2026-12-01 [7-2-scale-and-ai-timing](945-2026-12-01-17-11-16-7-2-scale-and-ai-timing.md) — `WORKER_CONCURRENCY` is documented (README, `.env.example`) but no code reads it; remove it or make generation use it
+- [ ] 2026-12-01 [7-2-scale-and-ai-timing](945-2026-12-01-17-11-16-7-2-scale-and-ai-timing.md) — no test runs `scripts/measure-ai-timing.ts` itself against the test database with the mock
+- [ ] 2026-12-01 [7-2-scale-and-ai-timing](945-2026-12-01-17-11-16-7-2-scale-and-ai-timing.md) — flaky unit test: `archive-access.test.ts` "archiving a licensed image … restoring brings it back" failed once in a full run
