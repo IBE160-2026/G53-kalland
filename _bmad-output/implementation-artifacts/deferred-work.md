@@ -108,3 +108,15 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-4-contacts-see-their-client-s-licence-history.md`
   summary: README's story list stops at 4.1 and its test counts are stale (782 Vitest / 173 Playwright).
   evidence: README.md lines 15 and 38; stories 4.2–5.3 added features and tests without updating them.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-5-staff-filter-the-transaction-log.md`
+  summary: Test the partial-year guard of the Licences (and Library) date inputs: a half-typed year must not change the URL.
+  evidence: `licence-filters.tsx` and `library/filters.tsx` return early on `/^[1-9]\d{3}-/`; e2e uses `fill`, which sets a full date, so removing the guard passes every test.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-5-staff-filter-the-transaction-log.md`
+  summary: Test the "(inactive)" client label in the Licences and Library client filters.
+  evidence: `inactiveClient` is rendered in `licences/page.tsx` and `library/page.tsx`; no test asserts it.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-5-staff-filter-the-transaction-log.md`
+  summary: Announce filter results on Licences and Library with an always-present live region ("Showing …" / no match).
+  evidence: The no-match `role="status"` span is inserted together with its text, which some screen readers ignore, and a change that still returns rows is not announced; belongs to 7.1 (accessibility pass).

@@ -10,8 +10,18 @@ export {
   type ActiveImageLicence,
   type ClientLicence,
   type ClientLicenceRow,
+  type LicenceLogPage,
+  type LicenceLogQuery,
   type LicenceLogRow,
 } from "./log";
+export {
+  hasLicenceLogFilters,
+  LICENCE_LOG_PAGE_SIZE,
+  licenceLogPageParam,
+  NO_LICENCE_LOG_FILTERS,
+  parseLicenceLogQuery,
+  type LicenceLogFilters,
+} from "./log-filters";
 export { formatAmount, formatPrice } from "./money";
 export {
   currentLicenceText,

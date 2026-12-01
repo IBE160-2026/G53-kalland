@@ -133,7 +133,7 @@ test("staff see the seeded licences in Licences, newest first", async ({ page })
   await loginAs(page, fixtureUsers.ida);
   await page.goto("/licences");
   const headers = page.getByRole("table").getByRole("columnheader");
-  await expect(headers).toHaveText(["Client", "Contact", "Image", "Licence", "Price", "Date"]);
+  await expect(headers).toHaveText(["Client", "Contact", "Image", "Licence", "Price", "Source", "Date"]);
   for (const title of ["Coastline from a plane window", "Birch-lined path in the thaw", "King crab at the glass", "Seal swimming past the window", "Starfish and sea anemone"]) {
     await expect(licenceRows(page, title)).toContainText("Jonas Fjell");
   }

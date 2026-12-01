@@ -6,6 +6,7 @@ import { fixtureUsers } from "@/db/seed/fixture";
 import { DEFAULT_TENANT_ID } from "@/db/tenant";
 import type { Actor } from "@/modules/auth";
 import { Forbidden } from "@/modules/shared/errors";
+import { createUploadRows } from "@/modules/images";
 import { createTestClient, createTestContact } from "@/test/factories";
 import { createLibraryImage } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
@@ -22,7 +23,10 @@ import {
   grantFreeLicence,
   grantLicence,
   listClientLicences,
+  LICENCE_LOG_PAGE_SIZE,
   listLicences,
+  NO_LICENCE_LOG_FILTERS,
+  type LicenceLogFilters,
   type LicenceType,
 } from ".";
 
@@ -304,8 +308,44 @@ describe("activeLicenceCount", () => {
   });
 });
 
+// Story 5.5: the staff transaction log, filtered and paged. Each test filters on its own fresh client, so
+// licences from other tests never land in its rows.
 describe("listLicences", () => {
-  it("lists every licence newest first, with client, contact, title (or the fallback), licence type and price", async () => {
+  function filters(set: Partial<LicenceLogFilters> = {}): LicenceLogFilters {
+    return { ...NO_LICENCE_LOG_FILTERS, ...set };
+  }
+
+  async function ofClient(clientId: string, set: Partial<LicenceLogFilters> = {}, page = 1) {
+    return listLicences(ida, { page, filters: filters({ client: clientId, ...set }) });
+  }
+
+  // Licences inserted for this test's own client and images, with the price and time given.
+  async function insertLicences(clientId: string, contactId: string, rows: { priceMinor: number; createdAt?: Date }[]) {
+    const {
+      images: created,
+    } = await createUploadRows(db, ida, { filenames: rows.map(() => `log-${crypto.randomUUID()}.jpg`) });
+    const text = (await currentLicenceText(db, type.id))!;
+    return db
+      .insert(licences)
+      .values(
+        rows.map((row, n) => ({
+          tenantId: DEFAULT_TENANT_ID,
+          clientId,
+          contactId,
+          imageId: created[n].id,
+          imageTitle: `Log ${n}`,
+          licenceTypeId: type.id,
+          licenceTextId: text.id,
+          source: row.priceMinor > 0 ? ("purchase" as const) : ("free_download" as const),
+          priceMinor: row.priceMinor,
+          currency: "USD",
+          ...(row.createdAt && { createdAt: row.createdAt }),
+        })),
+      )
+      .returning({ id: licences.id });
+  }
+
+  it("lists the client's licences newest first, with client, contact, title (or the fallback), licence type, price and source", async () => {
     const contact = await newContact();
     const first = await newImage();
     const second = await newImage({ title: null });
@@ -314,20 +354,32 @@ describe("listLicences", () => {
 
     const ours = await db.select({ id: licences.id, imageId: licences.imageId }).from(licences).where(eq(licences.clientId, contact.clientId));
     const idOf = (imageId: string) => ours.find((row) => row.imageId === imageId)!.id;
-    const rows = (await listLicences(ida)).filter((row) => ours.some((own) => own.id === row.id));
-    expect(rows.map((row) => row.id)).toEqual([idOf(second), idOf(first)]);
-    expect(rows[0]).toMatchObject({ clientName: "Licence Client AS", contactName: "Factory Contact" });
-    expect(rows.find((row) => row.id === idOf(second))).toMatchObject({
+    const result = await ofClient(contact.clientId);
+    expect(result).toMatchObject({ total: 2, page: 1, pageCount: 1 });
+    expect(result.rows.map((row) => row.id)).toEqual([idOf(second), idOf(first)]);
+    expect(result.rows[0]).toMatchObject({ clientName: "Licence Client AS", contactName: "Factory Contact", source: "purchase" });
+    expect(result.rows[0]).toMatchObject({
       imageTitle: "Untitled image",
       licenceTypeName: "Standard commercial use",
       priceMinor: 9000,
       currency: "USD",
     });
-    expect(rows.find((row) => row.id === idOf(first))?.imageTitle).toBe(await titleOf(first));
+    expect(result.rows[1].imageTitle).toBe(await titleOf(first));
+  });
+
+  it("without filters counts every client's licences and gives at most 50 on a page", async () => {
+    const contact = await newContact();
+    await insertLicences(contact.clientId, contact.userId, [{ priceMinor: 9000 }]);
+    // Other test files may grant licences meanwhile, so the total is at least the count read first.
+    const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(licences);
+    const all = await listLicences(ida, { page: 1, filters: filters() });
+    expect(all.total).toBeGreaterThanOrEqual(n);
+    expect(all.rows).toHaveLength(Math.min(all.total, LICENCE_LOG_PAGE_SIZE));
+    expect(all.pageCount).toBe(Math.ceil(all.total / LICENCE_LOG_PAGE_SIZE));
   });
 
   it("is refused to contacts", async () => {
-    await expect(listLicences(await newContact())).rejects.toThrow(Forbidden);
+    await expect(listLicences(await newContact(), { page: 1, filters: filters() })).rejects.toThrow(Forbidden);
   });
 
   it("keeps the facts from grant time: a later title change does not change the licence (AD-18)", async () => {
@@ -338,8 +390,91 @@ describe("listLicences", () => {
     // The image is this test's own, so renaming it touches nothing another test reads.
     await db.update(images).set({ title: "Renamed after the grant" }).where(eq(images.id, imageId));
 
-    expect((await listLicences(ida)).find((row) => row.id === licenceId)?.imageTitle).toBe(title);
+    expect((await ofClient(contact.clientId)).rows.find((row) => row.id === licenceId)?.imageTitle).toBe(title);
     expect((await getClientLicence(contact, licenceId))?.imageTitle).toBe(title);
+  });
+
+  it("filters on one client: only its licences, and none for a client id that does not exist", async () => {
+    const a = await newContact();
+    const b = await newContact();
+    const [mine] = await insertLicences(a.clientId, a.userId, [{ priceMinor: 9000 }]);
+    const [theirs] = await insertLicences(b.clientId, b.userId, [{ priceMinor: 9000 }]);
+    expect((await ofClient(a.clientId)).rows.map((row) => row.id)).toEqual([mine.id]);
+    expect((await ofClient(b.clientId)).rows.map((row) => row.id)).toEqual([theirs.id]);
+    expect(await ofClient(crypto.randomUUID())).toEqual({ rows: [], total: 0, page: 1, pageCount: 1 });
+  });
+
+  it("filters on the licence's Europe/Oslo day, both ends inclusive: 23:30 UTC on 31 January is 1 February", async () => {
+    const contact = await newContact();
+    const [late] = await insertLicences(contact.clientId, contact.userId, [{ priceMinor: 9000, createdAt: new Date("2025-01-31T23:30:00Z") }]);
+    const ids = async (set: Partial<LicenceLogFilters>) => (await ofClient(contact.clientId, set)).rows.map((row) => row.id);
+
+    expect(await ids({ from: "2025-02-01", to: "2025-02-01" })).toEqual([late.id]);
+    expect(await ids({ from: "2025-02-01" })).toEqual([late.id]);
+    expect(await ids({ to: "2025-02-01" })).toEqual([late.id]);
+    expect(await ids({ to: "2025-01-31" })).toEqual([]);
+    expect(await ids({ from: "2025-02-02" })).toEqual([]);
+    // An inverted range is not applied.
+    expect(await ids({ from: "2025-03-01", to: "2025-01-01", rangeInverted: true })).toEqual([late.id]);
+  });
+
+  it("Paid only keeps licences with a price above 0, ANDed with the other filters", async () => {
+    const contact = await newContact();
+    const [paid, free] = await insertLicences(contact.clientId, contact.userId, [
+      { priceMinor: 9000, createdAt: new Date("2025-05-10T10:00:00Z") },
+      { priceMinor: 0, createdAt: new Date("2025-05-11T10:00:00Z") },
+    ]);
+    expect((await ofClient(contact.clientId)).rows.map((row) => row.id)).toEqual([free.id, paid.id]);
+    expect((await ofClient(contact.clientId, { paid: true })).rows.map((row) => row.id)).toEqual([paid.id]);
+    expect((await ofClient(contact.clientId, { paid: true, from: "2025-05-11" })).rows).toEqual([]);
+    expect((await ofClient(contact.clientId, { from: "2025-05-11" })).rows.map((row) => row.id)).toEqual([free.id]);
+  });
+
+  it("pages at 50 with the filters kept: 51 matching licences give 50 and 1, and a page past the end gives the last", async () => {
+    const contact = await newContact();
+    const base = Date.parse("2025-06-01T08:00:00Z");
+    const inserted = await insertLicences(contact.clientId, contact.userId, [
+      ...Array.from({ length: 51 }, (_, n) => ({ priceMinor: 9000, createdAt: new Date(base + n * 60_000) })),
+      { priceMinor: 0, createdAt: new Date(base + 51 * 60_000) },
+    ]);
+    const paidIds = inserted.slice(0, 51).map((row) => row.id).reverse();
+
+    const first = await ofClient(contact.clientId, { paid: true }, 1);
+    expect(first).toMatchObject({ total: 51, page: 1, pageCount: 2 });
+    expect(first.rows.map((row) => row.id)).toEqual(paidIds.slice(0, 50));
+    const second = await ofClient(contact.clientId, { paid: true }, 2);
+    expect(second).toMatchObject({ total: 51, page: 2, pageCount: 2 });
+    expect(second.rows.map((row) => row.id)).toEqual([paidIds[50]]);
+    expect(await ofClient(contact.clientId, { paid: true }, 99)).toEqual(second);
+    expect(await ofClient(contact.clientId)).toMatchObject({ total: 52, pageCount: 2 });
+  });
+
+  // SC-5: a licence by checkout and one by free download carry every FR-23 fact, and show in both logs.
+  it("records a checkout and a free download with every fact, in the client's history and the staff log (SC-5)", async () => {
+    const contact = await newContact();
+    const paidImage = await newImage();
+    const freeImage = await newImage({ priceTier: "free" });
+    const paidTitle = await titleOf(paidImage);
+    const before = new Date(Date.now() - 1000);
+    const { licenceId: paidId } = (await checkOut(contact, line(paidImage, paidTitle))) as { licenceId: string };
+    const { licence: free } = await db.transaction((tx) => grantFreeLicence(tx, contact, freeImage));
+    const text = (await currentLicenceText(db, type.id))!;
+
+    const stored = await db.select().from(licences).where(eq(licences.clientId, contact.clientId));
+    const facts = { tenantId: DEFAULT_TENANT_ID, clientId: contact.clientId, contactId: contact.userId, licenceTypeId: type.id, licenceTextId: text.id, currency: "USD" };
+    expect(stored.find((row) => row.id === paidId)).toMatchObject({ ...facts, imageId: paidImage, imageTitle: paidTitle, source: "purchase", priceMinor: 9000 });
+    expect(stored.find((row) => row.id === free.id)).toMatchObject({ ...facts, imageId: freeImage, imageTitle: await titleOf(freeImage), source: "free_download", priceMinor: 0 });
+    for (const row of stored) expect(row.createdAt.getTime()).toBeGreaterThanOrEqual(before.getTime());
+
+    expect((await listClientLicences(contact)).map((row) => row.id).toSorted()).toEqual([paidId, free.id].toSorted());
+    const log = await ofClient(contact.clientId);
+    expect(log.rows.map((row) => [row.id, row.source, row.priceMinor]).toSorted()).toEqual(
+      [
+        [paidId, "purchase", 9000],
+        [free.id, "free_download", 0],
+      ].toSorted(),
+    );
+    expect((await ofClient(contact.clientId, { paid: true })).rows.map((row) => row.id)).toEqual([paidId]);
   });
 });
 

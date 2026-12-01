@@ -457,7 +457,26 @@
     "price": "Price",
     "date": "Date",
     "noContact": "None",
-    "free": "Free"
+    "free": "Free",
+    "source": "Source",
+    "sources": {
+      "purchase": "Purchase",
+      "free_download": "Free download",
+      "staff_grant": "Given by the agency"
+    },
+    "filter": {
+      "label": "Filter licences",
+      "client": "Client",
+      "allClients": "All clients",
+      "inactiveClient": "{name} (inactive)",
+      "from": "From",
+      "to": "To",
+      "paidOnly": "Paid only",
+      "rangeInverted": "The start date is after the end date, so the date range is not applied. Change one of the dates."
+    },
+    "clearFilters": "Clear filters",
+    "noMatch": "No licences match these filters.",
+    "showing": "Showing {from}–{to} of {total}"
   },
   "licenceHistory": {
     "title": "Licences",
