@@ -951,3 +951,53 @@ Template:
   - One client's downloads and checkouts run one at a time, also for paid own images. Revisit if downloads become slow or many (review finding 6 in the 5.3 spec, rejected for now).
   - E2e tests on the shared seed must not download free images the client holds no licence for (A1, A4, A7), since that records a licence. `free-download.spec.ts` uses a fresh client and image.
 - **Trace:** PR #92, story 5.3 spec, session log [2026-11-30-5-3-free-licence](sessions/2026-11-30-5-3-free-licence.md)
+
+## D-089: The client Licences tab lives at `/licence-history`
+- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Context:** Story 5.4 adds the client's licence history. The UX prototype uses `/licences` for both roles, but the staff Licences tab (`(staff)/licences`, Story 1.9) already owns that URL, and two Next.js route groups cannot serve the same path.
+- **Alternatives:** One shared `/licences` page that branches on the role; another client path such as `/our-licences` or `/client-licences`.
+- **Decision:** The client page is `src/app/(client)/licence-history/page.tsx` at `/licence-history`; only its nav tab label says "Licences".
+- **Rationale:** A shared page would mix the staff layout (with the upload queue) and the client layout, and blur the role separation the guard tests read from the route tree. "Licence history" matches the story title and FR-33.
+- **Consequences:** Links to the client's licences (e.g. a later "See all licences" from Overview or the checkout confirmation) point to `/licence-history`. The role-separation, shell and a11y tests list the path.
+- **Trace:** Story 5.4, PR #94, [sessions/2026-12-01-licence-history.md](sessions/2026-12-01-licence-history.md)
+
+## D-090: How the staff transaction log filters dates, prices and an inverted range
+- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Context:** Story 5.5 adds filters for client, date range and "Paid only" to the staff Licences tab. The PRD (FR-41) names the filters but not how a date or "paid" is decided.
+- **Alternatives:** Dates: the UTC day of `created_at`, or the Europe/Oslo day. Paid: `source = purchase`, or price above 0. Inverted range: an error with no rows, an empty table, or ignoring the range with a message.
+- **Decision:** A licence's date is its Europe/Oslo calendar day, both ends inclusive; the bounds are turned into instants so the `created_at` index is used. "Paid only" means `priceMinor > 0`. When From is after To, the range is not applied and the To field says so (as the UX prototype does).
+- **Rationale:** Staff think in local days; a UTC day would move licences granted after 23:00 (00:00 in summer) to the wrong day. Price is what billing cares about and matches the prototype. Ignoring a broken range keeps the table useful while the message tells staff why.
+- **Consequences:** The filters live in the URL (`?client=&from=&to=&paid=1&page=`) and bad values are dropped. The 50-per-page `TablePagination` is ready for the client licence history, which still has no paging (deferred work).
+- **Trace:** Story 5.5, PR #95, [session log 2026-12-01](sessions/2026-12-01-staff-filter-transaction-log.md)
+
+## D-091: NFR-7 message 7 ("locked") is cut with Story 3.13
+- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Context:** Story 7.1 pins the NFR-7 messages word for word. Message 7 ("locked") belongs to the account-lockout flow of Story 3.13, which is cut, so no route can show it.
+- **Alternatives:** (a) Pin it anyway as an unused string. (b) Cut it with 3.13.
+- **Decision:** (b). `src/messages.test.ts` checks the other NFR-7 messages; "locked" is excluded and noted in the spec.
+- **Rationale:** A pinned message with no route proves nothing and is dead text.
+- **Consequences:** If 3.13 comes back, it adds the message and its test.
+- **Trace:** S-7.1, PR #96, [session log](sessions/2026-12-01-7-1-accessibility.md)
+
+## D-092: Claude walks the keyboard pass; three findings left open
+- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Context:** The 7.1 spec froze that Marthe walks the keyboard pass. Marthe asked Claude to do it instead, through Claude in Chrome. The pass found six issues.
+- **Alternatives:** (a) Marthe walks it by hand. (b) Claude walks it and records the method and its limits. Of the findings: fix all now, or fix the cheap ones and leave the rest open.
+- **Decision:** (b), recorded as such in `docs/accessibility.md` and the spec. Three findings fixed; three left open: the Details panel comes after every tile in the tab order, focus restarts at the top after the header search, and a duplicate `aria-describedby` id in six forms.
+- **Rationale:** The panel order needs a UX decision ("Go to details" link or focus on open); the other two are low impact and not shown to break a screen reader.
+- **Consequences:** No screen reader was used; that and the open items stay listed in `docs/accessibility.md` and `.logs/marthekalland3/issues.md`. The walk changed dev data once (an accidental publish, reverted).
+- **Trace:** S-7.1, PR #96, [session log](sessions/2026-12-01-7-1-accessibility.md)
+
+## D-093: How NFR-4's AI timing is measured
+- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Context:** Story 7.2 needs Claude's time per image and per batch of 100, measured once with a key. Uploads and generation run one file at a time (`completeUpload` generates inline), so a batch takes about the sum of its images.
+- **Alternatives:** Batch: (a) a script uploads a folder into its own database, or (b) Marthe uploads 100 files by hand on the Upload page. Images: Marthe's own photos, 100 free photos from the web, or variants of the 22 sample images. Who runs it: Marthe, or Claude with the key from `.env`.
+- **Decision:** (a) `npm run ai-timing -- <folder>` uploads the first 100 JPEG/PNG files as Ida, one at a time through `createUploadRows` + `completeUpload`, into `crm_dam_ai_timing` and a temporary file folder, and exits 1 on a missed target. Images: first Marthe's own photos, then changed by Marthe to 100 photos Claude collected from Openverse (CC0 or public domain mark, never committed; Wikimedia Commons refused the anonymous script). Claude ran it with the key from `.env`. For a batch of another size the 15-minute target scales to 9 s per file sent to the provider.
+- **Rationale:** Repeatable, keeps the dev library clean, and measures the same server path as the Upload page. Free photos let anyone repeat the run; scaling the target lets a smaller trial run be judged fairly.
+- **Consequences:** The browser upload itself is not timed. Result recorded in the README: median 3.1 s, slowest 7.7 s, batch 6 min 14 s, 0 failed. `WORKER_CONCURRENCY` turned out to be unused (deferred).
+- **Trace:** S-7.2, PR #98, [session log](sessions/2026-12-01-7-2.md)

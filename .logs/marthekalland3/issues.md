@@ -154,3 +154,5 @@
 - [ ] 2026-12-01 [7-2-scale-and-ai-timing](945-2026-12-01-17-11-16-7-2-scale-and-ai-timing.md) — `WORKER_CONCURRENCY` is documented (README, `.env.example`) but no code reads it; remove it or make generation use it
 - [ ] 2026-12-01 [7-2-scale-and-ai-timing](945-2026-12-01-17-11-16-7-2-scale-and-ai-timing.md) — no test runs `scripts/measure-ai-timing.ts` itself against the test database with the mock
 - [ ] 2026-12-01 [7-2-scale-and-ai-timing](945-2026-12-01-17-11-16-7-2-scale-and-ai-timing.md) — flaky unit test: `archive-access.test.ts` "archiving a licensed image … restoring brings it back" failed once in a full run
+- [ ] 2026-12-01 [sprint-status](945-2026-12-01-14-18-17-sprint-status.md) — draw the checkpoint cut line (D-052, due 2026-11-30) after 7.2 and 7.3 using real spine hours; record it as a D-entry
+- [ ] 2026-12-01 [sprint-status](945-2026-12-01-14-18-17-sprint-status.md) — run the fresh-clone README check (7.3) again shortly before the deadline on 2026-12-15
