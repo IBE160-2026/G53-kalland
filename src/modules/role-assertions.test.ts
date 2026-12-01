@@ -99,6 +99,7 @@ const CONTACT_ONLY: Lists = {
     getClientImage: (tx, actor) => access.getClientImage(actor, none(), tx),
     listClientImages: (_tx, actor) => access.listClientImages(actor, { page: 1 }),
     countOwnImages: (_tx, actor) => access.countOwnImages(actor),
+    visibleImageIds: (_tx, actor) => access.visibleImageIds(actor, [none()]),
   },
   auth: {
     assertContact: async (_tx, actor) => auth.assertContact(actor),
@@ -111,6 +112,7 @@ const CONTACT_ONLY: Lists = {
     grantFreeLicence: (tx, actor) => licences.grantFreeLicence(tx, actor, none()),
     getClientLicence: (_tx, actor) => licences.getClientLicence(actor, none()),
     getActiveImageLicence: (_tx, actor) => licences.getActiveImageLicence(actor, none()),
+    listClientLicences: (_tx, actor) => licences.listClientLicences(actor),
   },
   images: {
     getClientCopySource: (_tx, actor) => images.getClientCopySource(actor, { id: none(), canDownload: true }),

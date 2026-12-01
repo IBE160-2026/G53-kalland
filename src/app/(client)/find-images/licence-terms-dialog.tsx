@@ -6,13 +6,14 @@ import { Button, Dialog, Heading, Paragraph } from "@digdir/designsystemet-react
 
 // "Read the licence terms" (or the shorter `label`, "Read the terms") and the dialog with the licence
 // text (UX-DR-35). Escape or Close closes it; focus returns to the button. The text is rendered as escaped React text.
-export function LicenceTermsDialog({ name, text, label }: { name: string; text: string; label?: string }) {
+// `ariaLabel` names the button where several sit side by side (one per row of the Licences tab).
+export function LicenceTermsDialog({ name, text, label, ariaLabel }: { name: string; text: string; label?: string; ariaLabel?: string }) {
   const t = useTranslations("findImages.licence");
   const headingId = useId();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="tertiary" data-size="sm" onClick={() => setOpen(true)}>
+      <Button variant="tertiary" data-size="sm" aria-label={ariaLabel} onClick={() => setOpen(true)}>
         {label ?? t("readTerms")}
       </Button>
       <Dialog open={open} onClose={() => setOpen(false)} closeButton={t("close")} aria-labelledby={headingId}>

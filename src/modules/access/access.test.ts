@@ -13,7 +13,16 @@ import { createTestClient, createTestContact } from "@/test/factories";
 import { chunksOf, makeJpeg, useTempFileStore } from "@/test/images";
 import { createLibraryImage } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
-import { clientMaySeeLocation, countOwnImages, getClientImage, listClientImages, parseClientQuery, type ClientFilters, type ClientImage } from ".";
+import {
+  clientMaySeeLocation,
+  countOwnImages,
+  getClientImage,
+  listClientImages,
+  parseClientQuery,
+  visibleImageIds,
+  type ClientFilters,
+  type ClientImage,
+} from ".";
 
 const db = getDb();
 let ida: Actor;
@@ -371,6 +380,38 @@ describe("getClientImage", () => {
 
     expect(await getClientImage(contacts.other, row.id)).toMatchObject({ fileVersionId: version.id, width: 64, height: 48 });
     expect(await getClientImage(contacts.other, ids.get("A1")!)).toMatchObject({ fileVersionId: null, width: null, height: null });
+  });
+});
+
+// Story 5.4: the Licences tab links a row to its image only when it is visible now, decided in one query.
+describe("visibleImageIds", () => {
+  it.each(["listed", "other"] as const)("gives the %s client exactly the rows getClientImage returns, ignoring bad ids", async (client) => {
+    const visible = await visibleImageIds(contacts[client], [...ids.values(), "not-a-uuid", crypto.randomUUID()]);
+    const expected = ROWS.filter((row) => EXPECTED[row.row][client] !== null).map((row) => ids.get(row.row)!);
+    expect([...visible].sort()).toEqual(expected.sort());
+    // Archived and licensed (A12) stays visible to the holder; archived without a licence (A11) and internal (A9) do not.
+    if (client === "listed") {
+      expect(visible.has(ids.get("A12")!)).toBe(true);
+      expect(visible.has(ids.get("A11")!)).toBe(false);
+      expect(visible.has(ids.get("A9")!)).toBe(false);
+    }
+  });
+
+  it("gives an empty set for no ids or only bad ids, and is refused to staff", async () => {
+    expect(await visibleImageIds(contacts.listed, [])).toEqual(new Set());
+    expect(await visibleImageIds(contacts.listed, ["not-a-uuid"])).toEqual(new Set());
+    await expect(visibleImageIds(ida, [ids.get("A1")!])).rejects.toThrow(Forbidden);
+  });
+
+  it("drops an image once its only licence is revoked", async () => {
+    const id = await createLibraryImage(ida, { status: "published", visibility: "internal", priceTier: "paid", title: "Access revoked", publishedAt: new Date() });
+    // A fresh client, so the access table's clients keep their counts.
+    const { userId, clientId } = await createTestContact(await createTestClient("Revoked Client AS"));
+    const holder: Actor = { userId, role: "contact", clientId };
+    const { licence } = await grant(holder, id);
+    expect(await visibleImageIds(holder, [id])).toEqual(new Set([id]));
+    await db.update(licences).set({ revokedAt: new Date() }).where(eq(licences.id, licence.id));
+    expect(await visibleImageIds(holder, [id])).toEqual(new Set());
   });
 });
 

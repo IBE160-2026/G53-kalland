@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
-import { imageClients, images, licences, licenceTexts, licenceTypes } from "@/db/schema";
+import { imageClients, images, licences, licenceTexts, licenceTypes, users } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
 import { DEFAULT_TENANT_ID } from "@/db/tenant";
 import type { Actor } from "@/modules/auth";
@@ -21,6 +21,7 @@ import {
   getClientLicence,
   grantFreeLicence,
   grantLicence,
+  listClientLicences,
   listLicences,
   type LicenceType,
 } from ".";
@@ -380,6 +381,99 @@ describe("getActiveImageLicence", () => {
 
     await db.update(licences).set({ revokedAt: new Date() }).where(eq(licences.id, result.licenceId));
     expect(await getActiveImageLicence(contact, imageId)).toBeNull();
+  });
+});
+
+// Story 5.4: the client's Licences tab, from the facts stored with each licence (FR-24, FR-33, SC-5).
+describe("listClientLicences", () => {
+  async function named(name: string, clientId?: string) {
+    const contact = await newContact(clientId);
+    await db.update(users).set({ name }).where(eq(users.id, contact.userId));
+    return contact;
+  }
+
+  it("gives every contact of the client the same rows, newest first, with the acquiring contact; never another client's", async () => {
+    const anna = await named("Anna Licence");
+    const bo = await named("Bo Licence", anna.clientId);
+    const stranger = await newContact();
+    const first = await newImage();
+    const second = await newImage({ priceTier: "free" });
+    const theirs = await newImage();
+    const firstTitle = await titleOf(first);
+    const { licenceId: firstId } = (await checkOut(anna, line(first, firstTitle))) as { licenceId: string };
+    const { licence: free } = await db.transaction((tx) => grantFreeLicence(tx, bo, second));
+    await checkOut(stranger, line(theirs, await titleOf(theirs)));
+
+    const text = (await currentLicenceText(db, type.id))!.body;
+    const expected = [
+      { id: free.id, imageId: second, imageTitle: await titleOf(second), licenceTypeName: "Standard commercial use", priceMinor: 0, currency: "USD", contactName: "Bo Licence", text },
+      { id: firstId, imageId: first, imageTitle: firstTitle, licenceTypeName: "Standard commercial use", priceMinor: 9000, currency: "USD", contactName: "Anna Licence", text },
+    ];
+    expect(await listClientLicences(anna)).toMatchObject(expected);
+    expect(await listClientLicences(bo)).toMatchObject(expected);
+    expect((await listClientLicences(anna)).map((row) => row.imageId)).not.toContain(theirs);
+    expect((await listClientLicences(stranger)).map((row) => row.imageId)).toEqual([theirs]);
+    expect(await listClientLicences(await newContact())).toEqual([]);
+  });
+
+  it("keeps the facts from grant time: title change, untitled image, deactivated contact, revoke, archive and a new text version", async () => {
+    const contact = await named("Cleo Licence");
+    const titled = await newImage();
+    const untitled = await newImage({ title: null });
+    const title = await titleOf(titled);
+    await checkOut(contact, line(titled, title));
+    const { licenceId: untitledId } = (await checkOut(contact, line(untitled, "Untitled image"))) as { licenceId: string };
+    const before = await listClientLicences(contact);
+
+    await db.update(images).set({ title: "Renamed after the grant", status: "archived", visibility: "internal", priceTier: "free" }).where(eq(images.id, titled));
+    await db.update(users).set({ status: "inactive" }).where(eq(users.id, contact.userId));
+    await db.update(licences).set({ revokedAt: new Date() }).where(eq(licences.id, untitledId));
+
+    const after = await listClientLicences(contact);
+    expect(after).toEqual(before);
+    expect(after.map((row) => [row.imageTitle, row.contactName])).toEqual([
+      ["Untitled image", "Cleo Licence"],
+      [title, "Cleo Licence"],
+    ]);
+
+    // A new text version and a new licence price, in a transaction that is rolled back so other test files
+    // never see them: the rows still show the version accepted and the price paid at grant time.
+    const rollback = new Error("rollback");
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.insert(licenceTexts).values({ licenceTypeId: type.id, version: 2, body: "Version two." });
+        expect((await currentLicenceText(tx, type.id))?.body).toBe("Version two.");
+        await tx.update(licenceTypes).set({ priceMinor: 12000 }).where(eq(licenceTypes.id, type.id));
+        const inside = await listClientLicences(contact, tx);
+        expect(inside.map((row) => row.text)).toEqual(before.map((row) => row.text));
+        expect(inside.map((row) => row.priceMinor)).toEqual([9000, 9000]);
+        expect(before[0].text).not.toBe("Version two.");
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+  });
+
+  it("gives a licence granted without a contact a null contact name", async () => {
+    const contact = await newContact();
+    const imageId = await newImage();
+    const text = (await currentLicenceText(db, type.id))!;
+    await db.insert(licences).values({
+      tenantId: DEFAULT_TENANT_ID,
+      clientId: contact.clientId,
+      contactId: null,
+      imageId,
+      imageTitle: await titleOf(imageId),
+      licenceTypeId: type.id,
+      licenceTextId: text.id,
+      source: "staff_grant",
+      priceMinor: 0,
+      currency: "USD",
+    });
+    expect(await listClientLicences(contact)).toMatchObject([{ imageId, contactName: null }]);
+  });
+
+  it("is refused to staff", async () => {
+    await expect(listClientLicences(ida)).rejects.toThrow(Forbidden);
   });
 });
 

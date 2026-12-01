@@ -97,6 +97,7 @@ test.beforeAll(async ({ browser }) => {
   clientUrls["/find-images"] = `/find-images?image=${buyable}`;
   clientUrls["/checkout"] = `/checkout?image=${buyable}`;
   clientUrls["/checkout/confirmation"] = `${jonasConfirmation.pathname}${jonasConfirmation.search}`;
+  clientUrls["/licence-history"] = "/licence-history";
 });
 
 test.afterAll(async () => {

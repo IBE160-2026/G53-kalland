@@ -1321,10 +1321,14 @@ li.wall-details .panel-loupe {
   color: var(--ds-color-neutral-text-subtle);
 }
 
-/* ---------- Staff Licences (UX-DR-42, first cut) ---------- */
+/* ---------- Staff and client Licences tabs (UX-DR-42, UX-DR-40) ---------- */
 .licence-table {
   width: 100%;
   margin-top: 16px;
+}
+/* The client table scrolls sideways on narrow screens instead of widening the page. */
+.licence-table-scroll {
+  overflow-x: auto;
 }
 
 /* ---------- Staff Clients (UX-DR-8, FR-1) ---------- */

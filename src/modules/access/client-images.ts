@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type Tx } from "@/db/client";
 import { fileVersions, imageKeywords, images, licenceTypes } from "@/db/schema";
@@ -152,4 +152,18 @@ export async function getClientImage(actor: Actor, imageId: string, db: Tx = get
   const [row] = await selectClientRows(db, actor.clientId).where(and(eq(images.id, imageId), visibleTo(actor.clientId)));
   if (!row) return null;
   return toClientImage(row, await currentPrice(db));
+}
+
+// Which of the given images are visible to the contact's client now, by the same rule as getClientImage, in
+// one query. The client's Licences tab links a row to its image only when the id is in the set (FR-33).
+// Ids that are not UUIDs are ignored.
+export async function visibleImageIds(actor: Actor, ids: string[]): Promise<Set<string>> {
+  assertContact(actor);
+  const valid = [...new Set(ids)].filter((id) => z.uuid().safeParse(id).success);
+  if (valid.length === 0) return new Set();
+  const rows = await getDb()
+    .select({ id: images.id })
+    .from(images)
+    .where(and(inArray(images.id, valid), visibleTo(actor.clientId)));
+  return new Set(rows.map((row) => row.id));
 }

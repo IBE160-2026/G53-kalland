@@ -5,9 +5,11 @@ export { grantFreeLicence, grantLicence, type GrantInput, type Licence, type Lic
 export {
   getActiveImageLicence,
   getClientLicence,
+  listClientLicences,
   listLicences,
   type ActiveImageLicence,
   type ClientLicence,
+  type ClientLicenceRow,
   type LicenceLogRow,
 } from "./log";
 export { formatAmount, formatPrice } from "./money";

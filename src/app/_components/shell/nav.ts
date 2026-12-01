@@ -18,6 +18,7 @@ export const tabs: Record<Surface, readonly Tab[]> = {
     { href: "/overview", labelKey: "overview" },
     { href: "/my-images", labelKey: "myImages" },
     { href: "/find-images", labelKey: "findImages" },
+    { href: "/licence-history", labelKey: "licences" },
   ],
 };
 

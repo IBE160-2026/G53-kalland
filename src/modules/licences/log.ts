@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db/client";
+import { getDb, type Tx } from "@/db/client";
 import { clients, licences, licenceTexts, licenceTypes, users } from "@/db/schema";
 import { assertContact, assertStaff, type Actor } from "@/modules/auth";
 import { displayTitle } from "@/modules/images";
@@ -101,4 +101,45 @@ export async function getActiveImageLicence(actor: Actor, imageId: string): Prom
     .orderBy(desc(licences.createdAt), desc(licences.id))
     .limit(1);
   return row ?? null;
+}
+
+// One row of the client's Licences tab (FR-33), from the facts stored with the licence: the title at the
+// time, the licence type, price and date, the contact who acquired it, and the licence text accepted.
+export type ClientLicenceRow = {
+  id: string;
+  imageId: string;
+  imageTitle: string;
+  licenceTypeName: string;
+  priceMinor: number;
+  currency: string;
+  createdAt: Date;
+  // Null when the agency granted it without a contact.
+  contactName: string | null;
+  text: string;
+};
+
+// Every licence of the contact's client, newest first (AD-5: the client comes from the Actor). Not filtered
+// by visibility, status or revocation: later changes never touch a licence (FR-24, SC-5). `db` lets a test
+// read inside a transaction it rolls back (a new licence text version must never reach other test files).
+export async function listClientLicences(actor: Actor, db: Tx = getDb()): Promise<ClientLicenceRow[]> {
+  assertContact(actor);
+  const rows = await db
+    .select({
+      id: licences.id,
+      imageId: licences.imageId,
+      imageTitle: licences.imageTitle,
+      licenceTypeName: licenceTypes.name,
+      priceMinor: licences.priceMinor,
+      currency: licences.currency,
+      createdAt: licences.createdAt,
+      contactName: users.name,
+      text: licenceTexts.body,
+    })
+    .from(licences)
+    .innerJoin(licenceTypes, eq(licenceTypes.id, licences.licenceTypeId))
+    .innerJoin(licenceTexts, eq(licenceTexts.id, licences.licenceTextId))
+    .leftJoin(users, eq(users.id, licences.contactId))
+    .where(eq(licences.clientId, actor.clientId))
+    .orderBy(desc(licences.createdAt), desc(licences.id));
+  return rows.map((row) => ({ ...row, imageTitle: displayTitle(row.imageTitle) }));
 }
