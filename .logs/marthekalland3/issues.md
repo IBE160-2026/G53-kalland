@@ -144,3 +144,7 @@
 - [ ] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — client licence history has no paging; adopt Story 5.5's table pager
 - [ ] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — no page test renders a non-visible licence row as plain text or "Given by the agency"; add with 5.7's revoke / a staff-grant flow
 - [ ] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — README's story list stops at 4.1 and its test counts are stale
+- [ ] 2026-12-01 [5-5-filter-transaction-log](947-2026-12-01-07-48-03-5-5-filter-transaction-log.md) — check story 5.5 by hand with `docker compose up` as Ida: filter Licences by client, dates and Paid only; check at 360 px
+- [ ] 2026-12-01 [5-5-filter-transaction-log](947-2026-12-01-07-48-03-5-5-filter-transaction-log.md) — test the partial-year guard of the Licences and Library date inputs
+- [ ] 2026-12-01 [5-5-filter-transaction-log](947-2026-12-01-07-48-03-5-5-filter-transaction-log.md) — test the "(inactive)" client label in the Licences and Library client filters
+- [ ] 2026-12-01 [5-5-filter-transaction-log](947-2026-12-01-07-48-03-5-5-filter-transaction-log.md) — announce filter results on Licences and Library with an always-present live region (7.1)
