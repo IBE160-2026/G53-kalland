@@ -409,6 +409,8 @@ Epics depend only on earlier epics (1 → 2 → 3 → 4 → 5 → 6 → 7). The 
 
 Rows below the cut line take their PRD fallback at once; each cut is a D-entry and PRD changes go through `bmad-correct-course`.
 
+**After the spine (2026-12-01, D-096).** The spine is done. Committed, in this order: 3.7 → 3.8 → 3.9 → 5.6 → 5.7 → 4.8. 5.7 moves ahead of 4.8 for its access-rule tests (S11–S14), and 4.8 re-adds the Overview page removed by D-095. If time, in this order: 3.12 → 2.7 → 6.1 → 2.5 → 5.8 (after 5.6) → 2.6 → 6.2. Cut for v1: 3.10, 3.11, 3.13, 3.14, 3.15, 6.3, 6.4, 6.5, 7.4 and FR-43. Code freeze at the end of 2026-12-10; a story not merged by then keeps its fallback.
+
 ### Hours and cut candidates (for the 2026-11-30 checkpoint)
 
 Estimates from story writing (2026-11-23), including tests and the per-story routine. They are higher than the PRD's: the spine comes to about 99 h against the PRD's 75 h and the ~87 h build budget, mostly because Epic 1 and the UX surfaces were priced in more detail. Nothing is cut now. At the checkpoint, Epic 1's actual hours are compared with its ~45 h estimate to see which estimates hold, and the cut line is drawn by rank (PRD Release Stages).
@@ -418,6 +420,20 @@ Estimates from story writing (2026-11-23), including tests and the per-story rou
 | Spine | Epic 1 (1.1–1.9) ~45; Epic 2 (2.1–2.4) ~8.5; Epic 3 (3.1–3.6) ~14; Epic 4 (4.1–4.7) ~13.5; Epic 5 (5.1–5.5) ~10.5; Epic 7 (7.1–7.3) ~7.5 | ~99 |
 | Planned, ranks 1–5 | 3.7, 3.8, 3.9, 4.8, 5.6 | ~10.5 |
 | Bonus, ranks 6–22 | 5.7, 3.10, 6.1, 2.5, 3.11, 2.6, 3.12, 6.2, 6.3, 3.13, 3.14, 5.8, 3.15, 6.4, 6.5, 2.7, 7.4 | ~34 |
+
+**Actuals (measured 2026-12-01).** Active session time from the prompt logs, a lower bound (it leaves out work outside Claude sessions):
+
+| Epic | Est. h | Actual h |
+|---|---|---|
+| 1 (1.1–1.9) | ~45 | ~7 |
+| 2 (2.1–2.4) | ~8.5 | ~1.6 |
+| 3 (3.1–3.6) | ~14 | ~3.7 |
+| 4 (4.1–4.7) | ~13.5 | ~5.8 |
+| 5 (5.1–5.5) | ~10.5 | ~4.3 |
+| 7 (7.1–7.3) | ~7.5 | ~5.4 |
+| Spine | ~99 | ~28–32 |
+
+None of the three spine cut candidates below was cut. See the [Sprint Change Proposal](sprint-change-proposal-2026-12-01.md).
 
 **Spine cut candidates** (UX polish the PRD did not price; each has a stated fallback): 3.6 Files that need you come first (~2.5 h), 4.7 Image walls adapt to the screen and the viewer (~2 h), and the drawer and breakpoint work in 1.3 (~2 h). Cutting them saves about 6.5 h. Any cut is a D-entry, and PRD changes go through `bmad-correct-course`.
 
@@ -1628,6 +1644,8 @@ I want a start page that shows my client's images, licences and what is new,
 So that I see at once what the agency has made available since I last looked.
 
 **Traces to:** FR-38a, AD-3 (`lastLoginAt`, `previousLoginAt`), AD-6 ("visible since"), UJ-3, UJ-4, SC-12 (dashboard), UX-DR-38 · planned (rank 4) · ~2.5 h · Fallback: the contact lands on My images
+
+**Note (2026-12-01):** D-095 removed the Overview page and made My images the landing page. This story brings back `/overview`, its tab and its strings, moves the landing (login, setup link, client wordmark) back to Overview, and reverts the tests and `docs/accessibility.md` entries that 7.3 changed for D-095.
 
 **Acceptance Criteria:**
 

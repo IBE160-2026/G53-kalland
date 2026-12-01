@@ -44,6 +44,12 @@
 # Stories below the checkpoint cut line take their PRD fallback; each cut is a D-entry.
 # Story keys carry the heading's tier tag, cut at a fixed length (e.g. "...-rank-1" on
 # 6.3 is rank 14); the ranks above are the right ones.
+#
+# AFTER THE SPINE (D-096, 2026-12-01) — this replaces items 3 and 4 above:
+#   Committed:  3.7 3.8 3.9 5.6 5.7 4.8
+#   If time:    3.12 2.7 6.1 2.5 5.8 2.6 6.2
+#   Cut for v1: 3.10 3.11 3.13 3.14 3.15 6.3 6.4 6.5 7.4 (they stay 'backlog'; there is no cut status)
+# Code freeze: end of 2026-12-10. A story not merged by then keeps its PRD fallback.
 generated: 11-23-2026 10:20
 last_updated: 2026-12-01
 project: g53-kalland
@@ -124,6 +130,6 @@ development_status:
   epic-7: in-progress
   7-1-accessibility-pass-and-error-messages: done
   7-2-scale-and-ai-timing-are-measured-and-recorded: done
-  7-3-the-readme-works-from-a-fresh-clone: review
+  7-3-the-readme-works-from-a-fresh-clone: done
   7-4-pages-meet-wcag-2-2-aa-bonus-rank-22: backlog
   epic-7-retrospective: optional
