@@ -52,34 +52,34 @@ tracking_system: file-system
 story_location: _bmad-output/implementation-artifacts
 development_status:
   epic-1: in-progress
-  1-1-the-app-starts-from-one-command: review
-  1-2-staff-and-contacts-log-in-and-out: review
-  1-3-staff-and-client-shells-in-the-graphite-theme: review
-  1-4-staff-upload-an-image-and-the-library-stores-it-safely: review
-  1-5-uploaded-images-get-ai-metadata-from-the-mock-provider: review
-  1-6-staff-publish-an-image-with-its-visibility-and-price: review
-  1-7-the-examiner-starts-with-a-sample-library: review
-  1-8-a-contact-finds-the-images-their-client-may-see: review
-  1-9-a-contact-checks-out-a-paid-image-and-staff-see-the-licence: review
+  1-1-the-app-starts-from-one-command: done
+  1-2-staff-and-contacts-log-in-and-out: done
+  1-3-staff-and-client-shells-in-the-graphite-theme: done
+  1-4-staff-upload-an-image-and-the-library-stores-it-safely: done
+  1-5-uploaded-images-get-ai-metadata-from-the-mock-provider: done
+  1-6-staff-publish-an-image-with-its-visibility-and-price: done
+  1-7-the-examiner-starts-with-a-sample-library: done
+  1-8-a-contact-finds-the-images-their-client-may-see: done
+  1-9-a-contact-checks-out-a-paid-image-and-staff-see-the-licence: done
   epic-1-retrospective: optional
 
   epic-2: in-progress
-  2-1-staff-create-and-manage-clients: review
-  2-2-staff-add-and-manage-contacts: review
-  2-3-contacts-set-their-password-from-a-setup-link: review
-  2-4-contacts-can-never-reach-staff-routes-or-data: review
+  2-1-staff-create-and-manage-clients: done
+  2-2-staff-add-and-manage-contacts: done
+  2-3-contacts-set-their-password-from-a-setup-link: done
+  2-4-contacts-can-never-reach-staff-routes-or-data: done
   2-5-staff-see-everything-about-a-client-on-one-card-bonus-rank-9: backlog
   2-6-staff-manage-staff-accounts-bonus-rank-11: backlog
   2-7-repeated-failed-logins-are-slowed-down-bonus-rank-21: backlog
   epic-2-retrospective: optional
 
   epic-3: in-progress
-  3-1-staff-follow-a-batch-on-the-upload-page: review
-  3-2-problem-files-are-explained-identical-files-and-ai-failures: review
-  3-3-staff-review-drafts-with-autosave: review
-  3-4-staff-edit-any-image-in-the-library: review
-  3-5-claude-writes-the-metadata-with-prompt-v3: review
-  3-6-files-that-need-you-come-first: review
+  3-1-staff-follow-a-batch-on-the-upload-page: done
+  3-2-problem-files-are-explained-identical-files-and-ai-failures: done
+  3-3-staff-review-drafts-with-autosave: done
+  3-4-staff-edit-any-image-in-the-library: done
+  3-5-claude-writes-the-metadata-with-prompt-v3: done
+  3-6-files-that-need-you-come-first: done
   3-7-staff-set-batch-settings-once-for-a-whole-shoot-planned-rank: backlog
   3-8-generated-metadata-is-checked-before-it-is-saved-planned-ran: backlog
   3-9-staff-retry-failed-images-planned-rank-3: backlog
@@ -92,22 +92,22 @@ development_status:
   epic-3-retrospective: optional
 
   epic-4: in-progress
-  4-1-staff-search-and-filter-the-library: review
-  4-2-staff-archive-and-restore-images-and-change-access-after-pub: review
-  4-3-staff-open-an-image-s-full-page: review
-  4-4-contacts-browse-my-images-and-find-images: review
-  4-5-contacts-see-the-right-details-and-actions-for-each-image: review
-  4-6-every-read-rule-of-the-access-table-is-proven-through-real-r: review
-  4-7-image-walls-adapt-to-the-screen-and-the-viewer: review
+  4-1-staff-search-and-filter-the-library: done
+  4-2-staff-archive-and-restore-images-and-change-access-after-pub: done
+  4-3-staff-open-an-image-s-full-page: done
+  4-4-contacts-browse-my-images-and-find-images: done
+  4-5-contacts-see-the-right-details-and-actions-for-each-image: done
+  4-6-every-read-rule-of-the-access-table-is-proven-through-real-r: done
+  4-7-image-walls-adapt-to-the-screen-and-the-viewer: done
   4-8-contacts-land-on-their-client-s-overview-planned-rank-4: backlog
   epic-4-retrospective: optional
 
   epic-5: in-progress
-  5-1-staff-download-a-staff-copy-with-the-current-metadata: review
-  5-2-contacts-download-client-copies-with-no-location-data: review
-  5-3-a-first-download-of-a-free-image-records-a-free-licence: review
-  5-4-contacts-see-their-client-s-licence-history: review
-  5-5-staff-filter-the-transaction-log: review
+  5-1-staff-download-a-staff-copy-with-the-current-metadata: done
+  5-2-contacts-download-client-copies-with-no-location-data: done
+  5-3-a-first-download-of-a-free-image-records-a-free-licence: done
+  5-4-contacts-see-their-client-s-licence-history: done
+  5-5-staff-filter-the-transaction-log: done
   5-6-contacts-collect-images-in-a-cart-and-check-out-together-pla: backlog
   5-7-staff-revoke-a-licence-bonus-rank-6: backlog
   5-8-contacts-download-several-images-as-one-zip-bonus-rank-17: backlog
@@ -122,7 +122,7 @@ development_status:
   epic-6-retrospective: optional
 
   epic-7: in-progress
-  7-1-accessibility-pass-and-error-messages: review
+  7-1-accessibility-pass-and-error-messages: done
   7-2-scale-and-ai-timing-are-measured-and-recorded: backlog
   7-3-the-readme-works-from-a-fresh-clone: backlog
   7-4-pages-meet-wcag-2-2-aa-bonus-rank-22: backlog
