@@ -35,7 +35,7 @@ Stop with `Ctrl+C`, or `docker compose down`. Add `-v` to also delete the databa
 docker compose -p crm-dam-test --profile test down -v && docker compose -p crm-dam-test --profile test run --rm --build unit && docker compose -p crm-dam-test --profile test run --rm --build e2e
 ```
 
-This runs as its own Compose project (`crm-dam-test`), with its own database, so it never touches the running app. The first part removes any earlier test stack. `unit` runs Vitest against a freshly migrated and seeded test database. `e2e` resets the test database again, starts `app-test` on it with an empty file directory, and runs Playwright (image `v1.65.0-noble`) against it. The command exits non-zero if any test fails. At story 7.1 there are 986 Vitest tests (in 70 files, including the theme token test, the upload, draft and Library editing, batch progress, media, AI, AI provider contract (the mock and Claude, Claude against saved API responses in the API's own shape, with no network), generation, Library, Library search, filter and search-quality, publish, licence, checkout and access tests, the client, contact, setup-link, route and action tests, the role-assertion, Server Action and Route Handler guard tests, and the sample library tests, which seed a database of their own) and 241 Playwright tests (including the shell, upload, draft editing, batch, Library editing, Library search and filters, Find images, checkout, Clients, contact and setup-link tests, the role-separation tests, the SC-3 checkpoint test, the client access table, the fixed NFR-7 messages read from messages/en.json, the reduced-motion check and the axe scans). `app-test` seeds the sample library when it starts, so the e2e database always has images; the seeded-library test and the client access table run first, as their own Playwright project, and count them before other tests upload more. The Clients tests run last, as a third project, because they set Nordlys Sykkel AS and its contact Emil Strand inactive for a moment. Apart from the sample images in `src/db/seed/images/`, the tests make their images on the fly. Afterwards, stop the test stack with `docker compose -p crm-dam-test --profile test down -v`.
+This runs as its own Compose project (`crm-dam-test`), with its own database, so it never touches the running app. The first part removes any earlier test stack. `unit` runs Vitest against a freshly migrated and seeded test database. `e2e` resets the test database again, starts `app-test` on it with an empty file directory, and runs Playwright (image `v1.65.0-noble`) against it. The command exits non-zero if any test fails. At story 7.2 there are 1008 Vitest tests (in 71 files, including the AI timing check's summary, targets and refused input, the theme token test, the upload, draft and Library editing, batch progress, media, AI, AI provider contract (the mock and Claude, Claude against saved API responses in the API's own shape, with no network), generation, Library, Library search, filter and search-quality, publish, licence, checkout and access tests, the client, contact, setup-link, route and action tests, the role-assertion, Server Action and Route Handler guard tests, and the sample library tests, which seed a database of their own) and 241 Playwright tests (including the shell, upload, draft editing, batch, Library editing, Library search and filters, Find images, checkout, Clients, contact and setup-link tests, the role-separation tests, the SC-3 checkpoint test, the client access table, the fixed NFR-7 messages read from messages/en.json, the reduced-motion check and the axe scans). `app-test` seeds the sample library when it starts, so the e2e database always has images; the seeded-library test and the client access table run first, as their own Playwright project, and count them before other tests upload more. The Clients tests run last, as a third project, because they set Nordlys Sykkel AS and its contact Emil Strand inactive for a moment. Apart from the sample images in `src/db/seed/images/`, the tests make their images on the fly. Afterwards, stop the test stack with `docker compose -p crm-dam-test --profile test down -v`.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same steps on every pull request and on pushes to `main`.
 
@@ -45,7 +45,53 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same steps 
 docker compose run --rm --build app npm run scale
 ```
 
-[`scripts/generate-scale-data.ts`](scripts/generate-scale-data.ts) makes a separate database, `crm_dam_scale` (dropped and made again on every run, never the app's own database), fills it with 10 clients and 500 generated images with keywords, place names and dates (the same data every run), then runs a fixed set of staff Library searches 5 times each and prints the median and worst time of each in milliseconds. It exits non-zero if any search's worst time is 1 second or more. Remove the database with `docker compose exec db dropdb -U crm_dam crm_dam_scale`.
+[`scripts/generate-scale-data.ts`](scripts/generate-scale-data.ts) makes a separate database, `crm_dam_scale` (dropped and made again on every run, never the app's own database), fills it with 10 clients and 500 generated images with keywords, place names and dates (the same data every run), and gives Fjordkaffe AS free licences for 20 of them. Then it runs a fixed set of staff Library searches (as Ida) and client Find images searches (as Jonas, Fjordkaffe AS) 5 times each, through the same module functions as the pages, and prints the median and worst time of each in milliseconds. It exits non-zero if any search's worst time is 1 second or more, and marks that search. Remove the database with `docker compose exec db dropdb -U crm_dam crm_dam_scale`.
+
+**Measured on 2026-12-01** (NFR-4: every search under 1 s), on a MacBook Pro (MacBookPro18,2, Apple M1 Max, 10 cores, 64 GB RAM, macOS 26.7.3) with Docker 29.7.2 and Compose 5.4.0, Docker given 10 CPUs and 7.7 GB, in the app image (Node.js 26) against PostgreSQL 18.7. Every search's worst time was under 22 ms. Total is the number of matching images. The client table has no place-name or client-filter row, because a client's search never matches the place name and clients have no client filter:
+
+| Staff search (Library) | q | Total | Median ms | Worst ms |
+| --- | --- | ---: | ---: | ---: |
+| one term | `fjord` | 38 | 8.4 | 11.1 |
+| partial word | `win` | 109 | 8.3 | 8.4 |
+| three terms | `drone city winter` | 2 | 17.7 | 17.8 |
+| place name | `Tromsø` | 80 | 8.9 | 9.6 |
+| no match | `zzzz-no-such-word` | 0 | 8.6 | 9.3 |
+| ten terms | `a e i o n r s t l d` | 463 | 19.8 | 20.8 |
+| filters only (published, paid) | – | 136 | 2.0 | 2.3 |
+| search + client | `harbour` | 2 | 2.1 | 2.6 |
+| search + date range | `calm` | 26 | 7.1 | 7.7 |
+| no search, last page | – | 500 | 6.5 | 6.6 |
+
+| Client search (Find images) | q | Total | Median ms | Worst ms |
+| --- | --- | ---: | ---: | ---: |
+| one term | `fjord` | 11 | 7.8 | 8.7 |
+| partial word | `win` | 34 | 8.0 | 8.0 |
+| three terms | `drone city winter` | 0 | 13.0 | 13.3 |
+| no match | `zzzz-no-such-word` | 0 | 7.9 | 8.0 |
+| ten terms | `a e i o n r s t l d` | 144 | 20.7 | 21.0 |
+| paid only | – | 70 | 2.7 | 3.3 |
+| search + own images | `calm` | 5 | 7.3 | 7.9 |
+| search + date range | `calm` | 11 | 7.6 | 8.1 |
+| no search, last page | – | 160 | 3.6 | 3.8 |
+
+### AI timing check
+
+```bash
+docker compose run --rm --build -e AI_PROVIDER=claude -v /path/to/photos:/photos:ro app npm run ai-timing -- /photos
+```
+
+[`scripts/measure-ai-timing.ts`](scripts/measure-ai-timing.ts) uploads the JPEG and PNG files of a folder (the first 100 by name; add a number after the folder for another count) as Ida, in one batch and one file at a time, as the Upload page does: each file's metadata is generated before the next is sent, so a batch takes about the sum of its images' times. It works in its own database, `crm_dam_ai_timing` (dropped and made again on every run), and a temporary file folder, so the app's data is never touched. It prints each file's outcome and time, then the median and slowest provider time per image (from `metadata_generations`), the batch time from the first upload to the last metadata, failures by reason, files rejected on upload, and any NFR-4 target missed: a median under 10 s, no image over the 30 s timeout, a batch of 100 within 15 minutes (9 s a file for another count, counting only the files that reached the provider). It exits non-zero if a target is missed or no image got metadata. With `AI_PROVIDER=claude` it needs `ANTHROPIC_API_KEY` in `.env` and costs a little per image; use `-e AI_PROVIDER=mock` instead to run it with the mock and no key (without `-e`, the provider in `.env` is used). Remove the database with `docker compose exec db dropdb -U crm_dam crm_dam_ai_timing`.
+
+**Measured on 2026-12-01** (NFR-4), once, with a key, on the MacBook Pro above: Claude Haiku 5.5 (`claude-haiku-5-5`) at effort `medium` with prompt v3, on 100 public-domain photos (CC0 or public domain mark, JPEG, about 1024 px wide, 60–490 KB; 10 each of harbour, coffee, mountain, city street, bicycle, forest, beach, winter snow, boat and architecture, from [Openverse](https://openverse.org); not in the repo). All 100 got metadata; none failed and none was rejected on upload. One earlier pick was refused on upload by the location check (`unsafePreview`) and replaced before the run. Every NFR-4 AI target is met:
+
+| | App, 2026-12-01 (100 images, prompt v3) | [Pilot](_bmad-output/planning-artifacts/research/pilot-haiku-metadata-2026-10-28/results.md), 2026-10-28 (20 images, prompt v2) | NFR-4 target |
+| --- | ---: | ---: | --- |
+| Median per image (provider time) | 3.1 s | 5.9 s | under 10 s |
+| Slowest image (provider time) | 7.7 s | 8.9 s | at most the 30 s timeout |
+| Whole batch, first upload to last metadata | 6 min 14 s | – | 100 within 15 min |
+| Failed | 0 | 0 of 20 | – |
+
+The pilot called the API one image at a time from a script outside the app, with the same model and effort. Per file, the whole upload (storing, thumbnail and preview, AI) took 2.3–7.8 s.
 
 ### Environment variables
 
@@ -124,7 +170,7 @@ src/worker/         background worker (later)
 messages/en.json    every UI string
 tests/e2e/          Playwright tests
 data/places/        place-name data (later)
-scripts/            developer scripts: the search scale check (npm run scale)
+scripts/            developer scripts: the search scale check (npm run scale) and the AI timing check (npm run ai-timing)
 docker/             database init script
 _bmad-output/       planning (PRD, architecture, UX, epics) and implementation specs
 docs/accessibility.md  the axe scan list and the manual keyboard pass
