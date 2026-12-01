@@ -1,7 +1,7 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureClients, fixtureUsers } from "../../src/db/seed/fixture.ts";
 import { addClient, addContact, fillLogin, loginAs } from "./helpers.ts";
+import { message } from "./messages.ts";
 
 // Story 2.1: staff create and manage clients (FR-1, FR-5, S2).
 function sidebar(page: Page) {
@@ -50,6 +50,8 @@ test("an invalid org number and billing email show inline errors, keep the value
   await expect(page.getByText("Enter a valid org number: nine digits, for example 921 456 786.")).toBeVisible();
   await expect(page.getByText("Enter a valid email address, for example faktura@example.com.")).toBeVisible();
   await expect(page.getByLabel("Org number (optional)")).toHaveAttribute("aria-invalid", "true");
+  // Save was disabled while the action ran; focus goes to the first invalid field, not back to the page (Story 7.1).
+  await expect(page.getByLabel("Org number (optional)")).toBeFocused();
   await expect(page.getByLabel("Name")).toHaveValue(name);
   await expect(page.getByLabel("Org number (optional)")).toHaveValue("123456789");
   await expect(page).toHaveURL(/\/clients\/new$/);
@@ -170,6 +172,7 @@ test("a duplicate email shows an inline error, keeps the values and saves nothin
 
   await expect(page.getByText("This email is already used by another user.")).toBeVisible();
   await expect(page.getByLabel("Email")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel("Email")).toBeFocused();
   await expect(page.getByLabel("Name")).toHaveValue("Copy of Ida");
   await expect(page).toHaveURL(/\/contacts\/new$/);
   await page.goto(clientUrl);
@@ -217,16 +220,8 @@ test("a contact page under the wrong client, or with an unknown or malformed id,
   }
 });
 
-// Story 2.3: contacts set their password from a setup link (FR-4, FR-5, S8, UJ-4).
-async function expectNoBlockingAxeViolations(page: Page, include?: string) {
-  const builder = new AxeBuilder({ page });
-  if (include) builder.include(include);
-  const results = await builder.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  const blocking = results.violations
-    .filter((violation) => violation.impact === "serious" || violation.impact === "critical")
-    .map((violation) => ({ id: violation.id, targets: violation.nodes.map((node) => node.target.join(" ")) }));
-  expect(blocking).toEqual([]);
-}
+// Story 2.3: contacts set their password from a setup link (FR-4, FR-5, S8, UJ-4). The axe scans of the
+// setup link panel and Set password are in a11y.spec.ts.
 
 test("UJ-4: staff onboard a client with two contacts; a contact sets a password from the copied link", async ({ page, browser }) => {
   // The test origin (http://app-test:3000) is not a secure context, so the browser has no Clipboard API;
@@ -253,7 +248,6 @@ test("UJ-4: staff onboard a client with two contacts; a contact sets a password 
   await main.getByRole("button", { name: "Copy link" }).click();
   await expect(main.getByRole("status")).toHaveText("Copied");
   expect(await page.evaluate(() => (window as unknown as { copiedTexts: string[] }).copiedTexts)).toEqual([olaLink]);
-  await expectNoBlockingAxeViolations(page, ".setup-link");
 
   // Staff make Kari a new link from her row; it cancels the first one.
   await main.getByRole("link", { name: `Back to ${clientName}` }).click();
@@ -273,7 +267,6 @@ test("UJ-4: staff onboard a client with two contacts; a contact sets a password 
   await ola.getByRole("button", { name: "Set password" }).click();
   await expect(ola.getByText("Use at least 12 characters.")).toBeVisible();
   await expect(ola.getByLabel("New password")).toHaveAttribute("aria-invalid", "true");
-  await expectNoBlockingAxeViolations(ola);
 
   const password = "ola-sets-a-long-password";
   await ola.getByLabel("New password").fill(password);
@@ -284,11 +277,11 @@ test("UJ-4: staff onboard a client with two contacts; a contact sets a password 
   for (const link of [olaLink, kariFirstLink]) {
     await ola.goto(link);
     await expect(ola).toHaveURL(/\/login\?reason=expired$/);
-    await expect(ola.getByText("Link expired. Contact the agency for a new one.")).toBeVisible();
+    await expect(ola.getByText(message("login.expired"))).toBeVisible();
   }
 
   await fillLogin(ola, olaEmail, "not the password at all");
-  await expect(ola.getByText("Incorrect email or password. Contact the agency to set up a new password.")).toBeVisible();
+  await expect(ola.getByText(message("login.incorrect"))).toBeVisible();
   await fillLogin(ola, olaEmail, password);
   await expect(ola).toHaveURL(/\/overview$/);
   await olaContext.close();

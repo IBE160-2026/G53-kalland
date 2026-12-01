@@ -19,6 +19,7 @@ import {
 import { isUniqueViolation } from "@/modules/shared/db-errors";
 import { Conflict, Forbidden, ModuleError, NotFound } from "@/modules/shared/errors";
 import { log } from "@/modules/shared/log";
+import { altFor } from "./display";
 import { generateMetadata } from "./generation";
 
 // Why an upload was not added. Each reason has one NFR-7 message, `upload.rejected.<reason>`.
@@ -34,8 +35,9 @@ const REJECTION_STATUS: Record<UploadRejectionReason, number> = {
 
 type Image = typeof images.$inferSelect;
 
-// The stored image a duplicate is identical to, for the Upload page's link and card (Story 3.2).
-export type ExistingImage = Pick<Image, "id" | "title" | "status" | "visibility" | "priceTier">;
+// The stored image a duplicate is identical to, for the Upload page's link and card (Story 3.2), with the
+// card thumbnail's alt attribute (altFor, NFR-5a).
+export type ExistingImage = Pick<Image, "id" | "title" | "status" | "visibility" | "priceTier"> & { alt: string };
 
 export class UploadRejected extends ModuleError {
   readonly status: number;
@@ -138,6 +140,7 @@ async function findImageByHash(hash: string): Promise<ExistingImage | null> {
       .select({
         id: images.id,
         title: images.title,
+        altText: images.altText,
         status: images.status,
         visibility: images.visibility,
         priceTier: images.priceTier,
@@ -146,7 +149,9 @@ async function findImageByHash(hash: string): Promise<ExistingImage | null> {
       .innerJoin(images, eq(images.id, fileVersions.imageId))
       .where(eq(fileVersions.hash, hash))
       .limit(1);
-    return existing ?? null;
+    if (!existing) return null;
+    const { altText, ...card } = existing;
+    return { ...card, alt: altFor({ altText, title: card.title }) };
   } catch (error) {
     log.error({ err: error }, "Could not look up the image a duplicate upload matches.");
     return null;

@@ -20,6 +20,7 @@ const ID = "0195f0a0-0000-7000-8000-000000000001";
 const image: LibraryImage = {
   id: ID,
   title: "Untitled image",
+  alt: "Untitled image",
   status: "draft",
   processingState: "ready",
   visibility: "internal",
@@ -96,11 +97,10 @@ describe("DetailsPanel variants", () => {
     expect(html).not.toContain("Open full image page");
   });
 
-  it("the image alt is the alt text, else the display title, never empty", () => {
+  // The module works the alt out with altFor (library.test.ts); the panel shows it as given.
+  it("the image alt is the image's alt from the module", () => {
     expect(render("page")).toContain('alt="Untitled image"');
-    expect(render("page", { altText: "A red barn under snow." })).toContain('alt="A red barn under snow."');
-    expect(render("page", { altText: "" })).toContain('alt="Untitled image"');
-    expect(render("page", { altText: "  " })).toContain('alt="Untitled image"');
+    expect(render("panel", { alt: "A red barn under snow." })).toContain('alt="A red barn under snow."');
   });
 
   it("an image still uploading shows no image but keeps its sections", () => {

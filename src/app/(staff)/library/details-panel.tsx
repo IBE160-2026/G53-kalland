@@ -402,7 +402,7 @@ export function DetailsPanel({
         {image.width !== null && image.height !== null && (
           <Image
             src={`/api/images/${image.id}/${onPage ? "preview" : "thumbnail"}`}
-            alt={image.altText?.trim() || image.title}
+            alt={image.alt}
             width={image.width}
             height={image.height}
             unoptimized
@@ -539,7 +539,9 @@ export function DetailsPanel({
             <Button variant="secondary" onClick={cancelEdit} disabled={pending}>
               {t("panel.cancel")}
             </Button>
-            <span className="save-status" data-state={dirty ? "unsaved" : undefined}>
+            {/* A polite live region, so the unsaved count is announced (UX-DR-51); not a second role="status"
+                beside the panel's save status above. */}
+            <span aria-live="polite" className="save-status" data-state={dirty ? "unsaved" : undefined}>
               {dirty ? t("panel.unsaved", { n: changes }) : t("panel.noChanges")}
             </span>
           </>

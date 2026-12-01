@@ -53,6 +53,14 @@ describe("sniffMediaType", () => {
     expect(sniffMediaType(Buffer.from([0x89, 0x50, 0x4e]))).toBeNull();
     expect(sniffMediaType(Buffer.alloc(0))).toBeNull();
   });
+
+  it("accepts a real PNG named .jpg as a PNG, without an error (FR-8)", async () => {
+    const bytes = await makePng(40, 30);
+    const file = await fileOf("renamed.jpg", bytes);
+    const received = await receiveUpload(chunksOf(await readFile(file), 7));
+    expect(received).toMatchObject({ mediaType: "image/png", hash: sha256(bytes), byteSize: bytes.length });
+    expect(await deriveImages(file)).toMatchObject({ width: 40, height: 30 });
+  });
 });
 
 describe("receiveUpload", () => {

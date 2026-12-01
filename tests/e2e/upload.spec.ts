@@ -4,12 +4,13 @@ import path from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { fixtureUsers, type FixtureUser } from "../../src/db/seed/fixture.ts";
 import { loginAs, publishPaidImage } from "./helpers.ts";
+import { message } from "./messages.ts";
 import { makeDamagedPng, makePng } from "./png.ts";
 
 // The mock provider's labelled placeholder title (src/modules/ai/providers/mock.ts).
 const PLACEHOLDER_TITLE = "Placeholder title from the mock AI";
 // The mock fails a file named `fail…` as `unavailable` (Story 3.2).
-const UNAVAILABLE = "Metadata could not be generated: the AI service could not be reached. Fill in the fields yourself or try again.";
+const UNAVAILABLE = message("upload.failure.message", { reason: message("upload.failure.reason.unavailable") });
 
 type UploadFile = { name: string; mimeType: string; buffer: Buffer };
 
@@ -100,14 +101,24 @@ test("a text file renamed to .jpg is not added", async ({ page }) => {
   const row = fileRow(page, "x.jpg");
   await expect(row.getByText("Rejected", { exact: true })).toBeVisible();
   await expect(row.getByText("Not added", { exact: true })).toBeVisible();
-  await expect(row.getByText("x.jpg was not uploaded: it is not a JPEG or PNG image.", { exact: true })).toBeVisible();
+  await expect(row.getByText(message("upload.rejected.notImage", { name: "x.jpg" }), { exact: true })).toBeVisible();
 });
 
 test("a damaged PNG is not added", async ({ page }) => {
   await startBatch(page, [png("broken.png", makeDamagedPng())]);
   const row = fileRow(page, "broken.png");
   await expect(row.getByText("Rejected", { exact: true })).toBeVisible();
-  await expect(row.getByText("broken.png was not uploaded: the file is damaged.", { exact: true })).toBeVisible();
+  await expect(row.getByText(message("upload.rejected.damaged", { name: "broken.png" }), { exact: true })).toBeVisible();
+});
+
+test("a file row's thumbnail is named by its file, and the Details panel image by its title when it has no alt text (NFR-5a)", async ({ page }) => {
+  const title = `Alt ${crypto.randomUUID()}`;
+  await startBatch(page, [png("fail-alt.png", makePng({ title }))]);
+  const row = fileRow(page, "fail-alt.png");
+  await expect(row.getByText("Failed", { exact: true })).toBeVisible();
+  await expect(row.locator("img")).toHaveAttribute("alt", "fail-alt.png");
+  await row.locator("a.file-row-body").click();
+  await expect(page.locator(".details-panel .panel-loupe img")).toHaveAttribute("alt", title);
 });
 
 test("the same bytes again are already in the library, with a link to and a card of the existing image", async ({ page }) => {
@@ -121,7 +132,7 @@ test("the same bytes again are already in the library, with a link to and a card
   await page.getByLabel("Add more files").setInputFiles([png("again.png", bytes)]);
   const row = fileRow(page, "again.png");
   await expect(row.getByText("Rejected", { exact: true })).toBeVisible();
-  await expect(row.getByText("again.png is already in the library.", { exact: true })).toBeVisible();
+  await expect(row.getByText(message("upload.rejected.duplicate", { name: "again.png" }), { exact: true })).toBeVisible();
   const open = row.getByRole("link", { name: "Open the existing image" });
   await expect(open).toHaveAttribute("href", /^\/library\?image=[0-9a-f-]{36}$/);
   const libraryHref = (await open.getAttribute("href"))!;
@@ -139,6 +150,8 @@ test("the same bytes again are already in the library, with a link to and a card
   await expect(card.getByText("Internal only", { exact: true })).toBeVisible();
   await expect(card.getByText("Free", { exact: true })).toBeVisible();
   await expect.poll(() => card.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(32);
+  // The twin has no alt text (a failed file), so the card thumbnail's alt is its title (NFR-5a).
+  await expect(card.locator("img")).toHaveAttribute("alt", title);
 
   // Remove from this list: the row leaves the list and the counts, and the panel closes.
   await panel.getByRole("button", { name: "Remove from this list" }).click();
@@ -231,7 +244,7 @@ test("a file over 50 MB is not added, and the other files still upload", async (
     const row = fileRow(page, "big.png");
     await expect(row.getByText("Rejected", { exact: true })).toBeVisible();
     await expect(row.getByText("Not added", { exact: true })).toBeVisible();
-    await expect(row.getByText("big.png was not uploaded: it is larger than 50 MB.", { exact: true })).toBeVisible();
+    await expect(row.getByText(message("upload.rejected.tooLarge", { name: "big.png" }), { exact: true })).toBeVisible();
     await showGroup(page);
     await expect(fileRow(page, "small.png").getByText("Ready", { exact: true })).toBeVisible();
   } finally {

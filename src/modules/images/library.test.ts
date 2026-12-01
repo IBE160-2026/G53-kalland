@@ -198,6 +198,33 @@ describe("getLibraryImage", () => {
   });
 });
 
+// The alt attribute of every Library tile and panel image (NFR-5a): the alt text, else the title, else
+// "Untitled image", never empty.
+describe("Library alt", () => {
+  it("is the alt text, else the title, else Untitled image, on the wall and in the panel", async () => {
+    const unique = crypto.randomUUID();
+    const cases = [
+      { title: `Fjord ${unique}`, altText: "A fjord at dawn.", alt: "A fjord at dawn." },
+      { title: `Fjord ${unique} 2`, altText: null, alt: `Fjord ${unique} 2` },
+      { title: `Fjord ${unique} 3`, altText: "  ", alt: `Fjord ${unique} 3` },
+    ];
+    for (const { title, altText, alt } of cases) {
+      const id = await createLibraryImage(ida, { title, altText });
+      const [item] = (await listLibrary(ida, { page: 1, q: title })).items.filter((listed) => listed.id === id);
+      expect(item.alt).toBe(alt);
+      expect((await getLibraryImage(ida, id))?.alt).toBe(alt);
+    }
+    // No title, or a whitespace-only one, and no alt text: "Untitled image". Found by a unique keyword.
+    for (const title of [null, "   "]) {
+      const keyword = `untitled${crypto.randomUUID().replaceAll("-", "")}`;
+      const id = await createLibraryImage(ida, { title, altText: null, keywords: [keyword] });
+      const { items } = await listLibrary(ida, { page: 1, q: keyword });
+      expect(items.map((item) => [item.id, item.alt])).toEqual([[id, "Untitled image"]]);
+      expect((await getLibraryImage(ida, id))?.alt).toBe("Untitled image");
+    }
+  });
+});
+
 describe("the Library reads need a staff Actor", () => {
   it("throw Forbidden for a contact", async () => {
     const id = await createLibraryImage(ida);

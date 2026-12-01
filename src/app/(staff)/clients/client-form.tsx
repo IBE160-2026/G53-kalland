@@ -4,6 +4,7 @@ import { useActionState, useId, useState } from "react";
 import NextLink from "next/link";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Field, Input, Label, Link, Select, Textarea, ValidationMessage } from "@digdir/designsystemet-react";
+import { useFocusFirstError } from "@/app/_components/use-focus-first-error";
 import type { ClientField, ClientInput } from "@/modules/accounts";
 import type { ClientFormState } from "./actions";
 
@@ -28,6 +29,7 @@ export function ClientForm({
   const [state, formAction, pending] = useActionState(action, {});
   const [values, setValues] = useState(initial);
   const errors: Partial<Record<ClientField, string>> = state.fieldErrors ?? {};
+  const formRef = useFocusFirstError(state);
 
   function set(field: keyof ClientInput) {
     return (event: { target: { value: string } }) => setValues((current) => ({ ...current, [field]: event.target.value }));
@@ -56,7 +58,7 @@ export function ClientForm({
   }
 
   return (
-    <form className="form-stack client-form" action={formAction} noValidate>
+    <form ref={formRef} className="form-stack client-form" action={formAction} noValidate>
       {state.error && (
         <Alert role="alert" data-color="danger" data-size="sm">
           {tRoot(state.error)}

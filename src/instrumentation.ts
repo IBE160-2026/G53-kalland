@@ -1,3 +1,5 @@
+import type { Instrumentation } from "next";
+
 // Runs once when the server starts (Node runtime only: it needs pg, argon2 and the file store).
 // Always: the upload sweep (AD-11) deletes `uploading` rows untouched for an hour and empties tmp/;
 // then every `queued` image and every `generating` image with an expired lease fails as "interrupted" (AD-12).
@@ -19,3 +21,13 @@ export async function register() {
   const { seedOnStart } = await import("./db/seed/seed");
   await seedOnStart(getDb());
 }
+
+// Every server error Next.js catches (a failed render, Route Handler or Server Action) is logged with its
+// stack, its digest and the route pattern (`/setup/[token]`), never the real path: that can hold a setup
+// token or a search (UX-DR-48).
+export const onRequestError: Instrumentation.onRequestError = async (error, _request, context) => {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { log } = await import("./modules/shared/log");
+  const digest = typeof error === "object" && error !== null && "digest" in error ? String(error.digest) : undefined;
+  log.error({ err: error, digest, routePath: context.routePath, routeType: context.routeType }, "Unexpected server error");
+};

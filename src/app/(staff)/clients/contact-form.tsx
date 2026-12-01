@@ -4,6 +4,7 @@ import { useActionState, useId, useState } from "react";
 import NextLink from "next/link";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Field, Heading, Input, Label, Link, ValidationMessage } from "@digdir/designsystemet-react";
+import { useFocusFirstError } from "@/app/_components/use-focus-first-error";
 import type { ContactField, ContactInput } from "@/modules/accounts";
 import type { ContactFormState } from "./contact-actions";
 import { SetupLinkPanel } from "./setup-link-panel";
@@ -29,6 +30,7 @@ export function ContactForm({
   const [values, setValues] = useState(initial);
   const errors: Partial<Record<ContactField, string>> = state.fieldErrors ?? {};
   const tContacts = useTranslations("contacts");
+  const formRef = useFocusFirstError(state);
 
   if (state.created) {
     return (
@@ -74,7 +76,7 @@ export function ContactForm({
   }
 
   return (
-    <form className="form-stack client-form" action={formAction} noValidate>
+    <form ref={formRef} className="form-stack client-form" action={formAction} noValidate>
       {state.error && (
         <Alert role="alert" data-color="danger" data-size="sm">
           {tRoot(state.error)}

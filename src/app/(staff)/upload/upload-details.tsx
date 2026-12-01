@@ -132,7 +132,7 @@ export function UploadDetails({
       {!inline && (
         <div className="panel-loupe">
           {image.width !== null && image.height !== null && (
-            <Image src={`/api/images/${image.id}/thumbnail`} alt={image.altText ?? ""} width={image.width} height={image.height} unoptimized />
+            <Image src={`/api/images/${image.id}/thumbnail`} alt={image.alt} width={image.width} height={image.height} unoptimized />
           )}
         </div>
       )}

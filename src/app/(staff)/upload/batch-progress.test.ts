@@ -173,7 +173,7 @@ describe("mergeRows", () => {
   });
 
   it("carries a duplicate's stored twin on its rejected row, and nothing when it was not found", () => {
-    const existing = { id: "twin", title: "Harbour", status: "archived", visibility: "public", priceTier: "paid" } as const;
+    const existing = { id: "twin", title: "Harbour", alt: "Harbour", status: "archived", visibility: "public", priceTier: "paid" } as const;
     const rows = mergeRows(
       [],
       [
@@ -208,7 +208,7 @@ describe("rowMessage", () => {
 });
 
 describe("selectionOf and removeRow", () => {
-  const existing = { id: "twin", title: null, status: "draft", visibility: "internal", priceTier: "free" } as const;
+  const existing = { id: "twin", title: null, alt: "Untitled image", status: "draft", visibility: "internal", priceTier: "free" } as const;
 
   it("selects a stored image by id, a duplicate with a found twin by its row key, and nothing else", () => {
     expect(selectionOf({ key: "a", imageId: "a", kind: "failed", existing: null })).toEqual({ image: "a" });
