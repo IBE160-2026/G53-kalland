@@ -232,7 +232,6 @@ const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; set
   { name: "Upload editor with an inline error", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: editorWithError },
   { name: "Upload accordion at 1000 px", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: narrowAccordion },
   { name: "Upload with a duplicate selected", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: selectDuplicateRow },
-  { name: "Overview", path: "/overview", h1: "Overview", as: fixtureUsers.jonas },
   { name: "My images", path: "/my-images", h1: "My images", as: fixtureUsers.jonas },
   { name: "Find images", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas },
   // A search and filters: the chips on the toolbar and the checked filters in the sidebar.

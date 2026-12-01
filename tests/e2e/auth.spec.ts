@@ -24,9 +24,9 @@ test("a staff user logs in to the staff landing page and logs out again", async 
   await expect(page).toHaveURL(/\/login\?returnTo=%2Flibrary$/);
 });
 
-test("a contact lands on the client landing page", async ({ page }) => {
+test("a contact lands on My images", async ({ page }) => {
   await loginAs(page, fixtureUsers.emil);
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "My images" })).toBeVisible();
   await expect(page.getByRole("button", { name: firstName(fixtureUsers.emil) })).toBeVisible();
 });
 
@@ -63,8 +63,16 @@ test("a contact on the staff landing page gets 403 and no data", async ({ page }
 
 test("a staff user on the client landing page gets 403", async ({ page }) => {
   await loginAs(page, fixtureUsers.per);
-  const response = await page.goto("/overview");
+  const response = await page.goto("/my-images");
   expect(response?.status()).toBe(403);
+});
+
+// FR-38a is cut (its fallback: contacts land on My images), so the old landing page is gone.
+test("the old Overview page is Not found for a contact", async ({ page }) => {
+  await loginAs(page, fixtureUsers.kari);
+  const response = await page.goto("/overview");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1, name: "Not found" })).toBeVisible();
 });
 
 test("without a session, a page sends you to Login and back after logging in", async ({ page }) => {
@@ -83,5 +91,5 @@ test("a return-to off the site is ignored", async ({ page }) => {
 test("the root page sends a logged-in user to their landing page", async ({ page }) => {
   await loginAs(page, fixtureUsers.kari);
   await page.goto("/");
-  await expect(page).toHaveURL(/\/overview$/);
+  await expect(page).toHaveURL(/\/my-images$/);
 });
