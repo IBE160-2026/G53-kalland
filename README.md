@@ -12,7 +12,16 @@ The repo contains the application and documentation of how it was developed, tes
 
 **CRM-DAM** is an image library with client management and licensing for a small design agency. Staff upload and describe images (with AI-generated metadata), decide which clients may see each image and at what price, and track licences. The agency's clients log in to find, buy and download the images they may use.
 
-v1 is under construction. Story 1.1 gave the runnable foundation (the app, its database, migrations, tests and CI); story 1.2 added logging in and out for staff and contacts, with demo users; story 1.3 added the staff and client shells (top bar, navigation, sidebar drawer) in the Graphite theme; story 1.4 added Upload: staff upload JPEG and PNG files, and each is stored unchanged as a draft with a thumbnail, a preview and its embedded metadata; story 1.5 added AI metadata: after each upload the AI provider (the mock by default) writes the title, description, alt text and keywords, and the file ends Ready, or Failed with its embedded text kept; story 1.6 added the Library: staff see every image, drafts included, newest first and 48 a page, open one in the Details panel, choose who can see it (Internal only, Restricted to chosen clients, or Public) and whether it is free or paid (the seeded licence type "Standard commercial use", 90 USD ex VAT), and publish it, with a confirm dialog when metadata is missing; story 1.7 added the [sample library](#sample-images): 22 photos that the app uploads, describes and publishes on its first start, so every access case can be tried without uploading anything. Story 1.8 adds Find images for contacts: the images their client may see, newest first and 48 a page, each with its price, "Free" or a tick and "Yours to download"; selecting one opens a read-only Details panel with the preview, the image's description and technical details, and for a paid image the licence option with its terms. Anything the client may not see answers Not found. Story 1.9 adds licensing: a contact chooses "License this image" on a paid image, accepts the licence terms on the checkout page and checks it out (no payment is taken); the image then becomes the client's own, with a tick and "Yours to download". Staff see every licence in the new Licences tab, newest first. Story 2.1 adds the Clients tab: staff see every client in the sidebar, newest first, add a client (name, optional org number, billing email, account manager, staff notes), edit it and set it inactive or active again; a contact of an inactive client is refused on their next request. Clients are never deleted. Story 2.2 adds contacts: the client page lists the client's contacts by name (email, phone, Active or Inactive), and staff add a contact (name, email, optional phone), edit one, and deactivate or reactivate one; a deactivated contact is refused on their next request. Each email belongs to one user, staff or contact. Users are never deleted. Story 2.3 adds setup links: the app sends no email, so saving a new contact shows staff a single-use link to copy into their own email, and "New setup link" on a contact's row makes a new one (for a forgotten password) that cancels the earlier link. A link is valid for 7 days; on it the contact sets a password of at least 12 characters, which ends their other sessions and logs them in. A used, expired or replaced link goes to Login with "Link expired. Contact the agency for a new one." Story 2.4 adds the role-separation guard tests: they find every staff page, Route Handler, client page, Server Action and module function from the code itself (no hand-kept list). Staff pages, staff Route Handlers and staff module functions are called as a contact and must answer 403 or throw `Forbidden` with no data; Server Actions and Route Handlers are also checked statically, from their source, for the guard of their route group as their first statement; and contact pages must hold no other client, staff notes or account manager. A new staff route, action or module function fails the tests by name until it is guarded and classified. Story 3.1 makes Upload a batch workspace: the sidebar has "New batch" on top, "To do in this batch" (failed, need alt text, ready to publish, still processing, not added) and the batch lists "Your batches" and "Other staff", newest first, each batch named from its start time ("Batch from 29 Nov, 10:31") with when it was started, what is left and its file count. A batch shows a progress legend with the same counts as the to-do list, a meter and every file row with its status tag (Uploading with a percentage for the uploader, Queued, Generating, Ready, Needs alt text, Failed, Published, Rejected). Any staff user can open any batch; only its owner adds files. Selecting a file opens a Details panel with "Publish this image" (the Library's rules: the missing-metadata dialog and the warning for Restricted without clients). Uploads keep going while staff visit other staff pages, and closing the tab while files upload asks first. Story 3.2 explains problem files: a byte-identical file (to any stored image, archived ones and files earlier in the same batch included) is not added, and its row says "*name* is already in the library." with "Open the existing image" (the image in the Library); selecting the row shows a card of the existing image (thumbnail, title, status, visibility and price) and "Remove from this list". A failed image says why on its row and in the Details panel ("Metadata could not be generated: the AI service could not be reached. Fill in the fields yourself or try again.", one plain reason per error category, also after a reload) and can still be published. Story 3.3 lets staff check and correct a draft on Upload: a ready or failed draft's Details panel has "Check and correct — Changes save as you type" with title, description, alt text, keywords (AI keywords grouped by category with "(n of 15)", the others in their own group; "Add keyword" ignores a duplicate in any letter case, and each chip can be removed), place name (staff only), date taken and latitude/longitude, with the camera data read-only. Each change is saved about 600 ms after typing stops (and on leaving the field) and the panel says "Saved", or "Your change was not saved. Try again."; alt text over 250 characters, an impossible or future date and an out-of-range or half-filled position are refused inline and not saved. A failed draft filled in by hand stays Failed and can be published; a published image is changed in the Library. "Next image" selects the next file, and at 1240 px wide or less the panel opens under the selected row. Story 3.4 lets staff edit any image in the Library, drafts, published and archived alike: Edit turns the title, description, alt text, keywords, place name, date taken and latitude/longitude into inputs next to visibility, clients and price (the metadata stays read-only while the image is still being processed). Each changed field is marked "Changed" and the footer says "Unsaved changes (n fields)"; Save changes saves everything at once (the same checks as on Upload, every refused value shown under its field, nothing saved), and a save from a tab with an older version gives "Your change was not saved. Try again." with the edits kept. There is no autosave in the Library: leaving with changes (another tile, a link or a main tab) asks first with Save changes, Discard or Keep editing, and reload or close asks the browser's leave-page question. The panel also shows the place (staff only), the camera details and how the metadata was made (provider and prompt version). Story 3.5 adds the Claude provider: with `AI_PROVIDER=claude` and an `ANTHROPIC_API_KEY`, Claude (`claude-haiku-5-5` by default) writes the metadata with prompt v3 as structured output; any Claude failure (a missing or wrong key, a rate limit, no answer within 30 seconds, the service down, a refusal or a cut-off answer) fails only that image, with its reason, and the rest of the batch carries on. Story 4.1 adds Library search and filters: the header search finds images where every word matches the title, description, a keyword or the place name (ignoring case, part of a word is enough), and the Filters sidebar narrows by status, processing, visibility, price, client and date taken. Filters apply at once, live in the URL, show as removable chips above the wall and stay across pages and new searches; "Clear filters" resets everything. The features follow in the order in [`sprint-status.yaml`](_bmad-output/implementation-artifacts/sprint-status.yaml).
+It is for two groups. **Agency staff** (designers and account managers) run the library and the clients. **Contacts** are people at the agency's client companies; each belongs to one client and sees only what the agency lets that client see.
+
+What v1 does:
+
+- **Staff** upload JPEG and PNG files in batches. Each file is stored unchanged, with a thumbnail and a preview, and an AI provider writes its title, description, alt text and keywords: the mock by default, or Claude with an API key. Staff check and correct the metadata (with autosave on Upload), decide who can see each image (Internal only, Restricted to chosen clients, or Public) and whether it is free or paid, and publish it. Identical files are refused, and a failed AI call fails only that image, with its reason.
+- **Staff** search and filter the Library, edit any image, archive and restore images, open an image's full page and download a staff copy with the current metadata. They manage clients and their contacts (no email is sent: staff copy a setup link to the contact), and read every licence in the Licences tab, filtered by client, date and price.
+- **Contacts** land on My images, the images their client may use. Find images searches and filters everything their client may see, with prices. They download their own and free images as client copies with no location data (the first download of a free image records a free licence), license a paid image through checkout (no payment is taken), and see their client's licences in Licences.
+- Contacts can never reach staff pages or data, and an image their client may not see answers Not found.
+
+v1 does not include everything the PRD planned; see [What v1 does not include](#what-v1-does-not-include). The build history is in the story specs in [`_bmad-output/implementation-artifacts/`](_bmad-output/implementation-artifacts/), tracked in [`sprint-status.yaml`](_bmad-output/implementation-artifacts/sprint-status.yaml).
 
 ### Prerequisites
 
@@ -29,13 +38,39 @@ Open <http://localhost:3000> and log in as one of the [demo users](#test-data). 
 
 Stop with `Ctrl+C`, or `docker compose down`. Add `-v` to also delete the database and the stored files.
 
+`docker-compose.yml` names the Compose project `crm-dam`, so on a machine that has run this app before, `docker compose up` reuses that database and skips the seed. For a fresh start there, run `docker compose down -v` first.
+
+**Checked from a fresh clone on 2026-12-01** (no `.env`, no API key; run as its own Compose project, `COMPOSE_PROJECT_NAME=crm-dam-fresh`, because this machine already had a `crm-dam` database), on the MacBook Pro described under [Scale check](#scale-check): a cold image build (`docker compose build --no-cache --pull`, base images already downloaded) took 71 s, and `docker compose up --build` then reported the app healthy after 65 s, with the 6 demo users and 22 sample images. The README's test command passed on the same clone in 3 min 36 s. On a machine that must first download the base images (Node.js, PostgreSQL and, for the tests, Playwright), add the time to download them.
+
+### Walk through it
+
+Two short walks show the whole flow with the seed data and no API key. Log in at <http://localhost:3000/login> with the [demo users](#test-data), all with the password `crm-dam-demo-2026`, and use a private window (or log out) to switch user.
+
+**SC-3, end to end** (staff upload → AI metadata → publish → a contact checks out → the licence is logged):
+
+1. Log in as Ida (`ida@agency.example`). Open **Upload**, choose **Choose files** and pick one JPEG or PNG file of your own. Do not use the photos in `src/db/seed/images/` (each is refused with "*name* is already in the library.") or a file with the same name as one of them (the mock answers with that photo's fixture metadata). Avoid `fail` and `slow` in the file name: the mock fails or delays those on purpose.
+2. Each file row shows its progress (Uploading, Queued, Generating) and ends **Ready** a few seconds later. The mock provider has written its placeholder metadata ("Placeholder title from the mock AI").
+3. Open **Library**. Your file is the first tile (newest first). Select it, choose **Edit**, set **Visibility** to **Public** and **Price** to **Paid** (90 USD, ex VAT), and choose **Save changes**. Then choose **Publish this image**. The tag changes to Published.
+4. Log out (the account menu, top right), and log in as Jonas (`jonas@fjordkaffe.example`, Fjordkaffe AS). He lands on **My images**. Open **Find images** and search for `placeholder`. Select your image (it shows 90 USD) and choose **License this image**.
+5. On **Check out**, tick "I accept the licence terms for this image on behalf of my organisation" and choose **Check out**. The page says **Licence recorded**, and back in Find images the tile says "Yours to download".
+6. Log in as Ida again and open **Licences**. The licence is the top row: your image, Fjordkaffe AS, Jonas Fjell, Standard commercial use, 90 USD.
+
+**SC-4, self-serve** (a contact on their own, with no action from staff):
+
+1. Log in as Jonas. **My images** shows Fjordkaffe's own images, such as "Coastline from a plane window" (A3).
+2. Open **Find images** and search for the keyword `beach`. "Low tide in a quiet bay" (A2) is public and paid.
+3. Download an own image: search for `fjord`, select "Coastline from a plane window" and choose **Download**. The file is a client copy with no location data.
+4. Buy a paid one: select "Low tide in a quiet bay", choose **License this image**, tick the terms and choose **Check out**. It now shows in **Licences** (Jonas's) and is yours to download.
+
+The cart is not built (FR-31, [cut](#what-v1-does-not-include)), so a contact checks out one image at a time. The walks change the data (A2 is then Fjordkaffe's own, and Licences has new rows); to walk them again from the start, run `docker compose down -v` and start the app again.
+
 ### Run the tests
 
 ```bash
 docker compose -p crm-dam-test --profile test down -v && docker compose -p crm-dam-test --profile test run --rm --build unit && docker compose -p crm-dam-test --profile test run --rm --build e2e
 ```
 
-This runs as its own Compose project (`crm-dam-test`), with its own database, so it never touches the running app. The first part removes any earlier test stack. `unit` runs Vitest against a freshly migrated and seeded test database. `e2e` resets the test database again, starts `app-test` on it with an empty file directory, and runs Playwright (image `v1.65.0-noble`) against it. The command exits non-zero if any test fails. At story 7.2 there are 1008 Vitest tests (in 71 files, including the AI timing check's summary, targets and refused input, the theme token test, the upload, draft and Library editing, batch progress, media, AI, AI provider contract (the mock and Claude, Claude against saved API responses in the API's own shape, with no network), generation, Library, Library search, filter and search-quality, publish, licence, checkout and access tests, the client, contact, setup-link, route and action tests, the role-assertion, Server Action and Route Handler guard tests, and the sample library tests, which seed a database of their own) and 241 Playwright tests (including the shell, upload, draft editing, batch, Library editing, Library search and filters, Find images, checkout, Clients, contact and setup-link tests, the role-separation tests, the SC-3 checkpoint test, the client access table, the fixed NFR-7 messages read from messages/en.json, the reduced-motion check and the axe scans). `app-test` seeds the sample library when it starts, so the e2e database always has images; the seeded-library test and the client access table run first, as their own Playwright project, and count them before other tests upload more. The Clients tests run last, as a third project, because they set Nordlys Sykkel AS and its contact Emil Strand inactive for a moment. Apart from the sample images in `src/db/seed/images/`, the tests make their images on the fly. Afterwards, stop the test stack with `docker compose -p crm-dam-test --profile test down -v`.
+This runs as its own Compose project (`crm-dam-test`), with its own database, so it never touches the running app. The first part removes any earlier test stack. `unit` runs Vitest against a freshly migrated and seeded test database. `e2e` resets the test database again, starts `app-test` on it with an empty file directory, and runs Playwright (image `v1.65.0-noble`) against it. The command exits non-zero if any test fails. At story 7.3 there are 1008 Vitest tests (in 71 files, including the AI timing check's summary, targets and refused input, the theme token test, the upload, draft and Library editing, batch progress, media, AI, AI provider contract (the mock and Claude, Claude against saved API responses in the API's own shape, with no network), generation, Library, Library search, filter and search-quality, publish, licence, checkout and access tests, the client, contact, setup-link, route and action tests, the role-assertion, Server Action and Route Handler guard tests, and the sample library tests, which seed a database of their own) and 241 Playwright tests (including the shell, upload, draft editing, batch, Library editing, Library search and filters, Find images, checkout, Clients, contact and setup-link tests, the role-separation tests, the SC-3 checkpoint test, the client access table, the fixed NFR-7 messages read from messages/en.json, the reduced-motion check and the axe scans). `app-test` seeds the sample library when it starts, so the e2e database always has images; the seeded-library test and the client access table run first, as their own Playwright project, and count them before other tests upload more. The Clients tests run last, as a third project, because they set Nordlys Sykkel AS and its contact Emil Strand inactive for a moment. Apart from the sample images in `src/db/seed/images/`, the tests make their images on the fly. Afterwards, stop the test stack with `docker compose -p crm-dam-test --profile test down -v`.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same steps on every pull request and on pushes to `main`.
 
@@ -107,9 +142,9 @@ Compose works without a `.env` file. To change a setting, copy `.env.example` to
 | `ANTHROPIC_API_KEY` | Only for `AI_PROVIDER=claude`; without it every image fails with the `auth` reason | empty |
 | `AI_MODEL`, `AI_EFFORT` | Claude model and effort (`low`, `medium`, `high`, `xhigh` or `max`; any other value means `medium`) | `claude-haiku-5-5`, `medium` |
 | `MOCK_DELAY_MS`, `MOCK_FAIL` | Mock provider delay, and forced failures | `1500`, `false` |
-| `WORKER_CONCURRENCY` | Images generated at once by the worker | `2` |
+| `WORKER_CONCURRENCY` | Not used in v1: no code reads it. It is meant for the background worker (FR-15, [cut](#what-v1-does-not-include)); today each image is generated during its upload, one at a time | `2` |
 | `SEED_ON_START` | Seed the demo users on a database without users, and the sample library on one without images (dev and tests only) | `true` |
-| `APP_ENCRYPTION_KEY` | Encrypts an AI key saved in Settings | empty |
+| `APP_ENCRYPTION_KEY` | Not used in v1: no code reads it. It is meant to encrypt an AI key saved in Settings (FR-39, [cut](#what-v1-does-not-include)); the AI key is set only in `.env` | empty |
 
 **The mock AI provider** (`AI_PROVIDER=mock`, the default) needs no key or network. It waits `MOCK_DELAY_MS` milliseconds per image (`0` in the tests), then returns the fixture metadata written for each [sample image](#sample-images) (in [`mock-fixtures.ts`](src/modules/ai/providers/mock-fixtures.ts), covering all seven keyword categories) or clearly labelled placeholder metadata ("Placeholder title from the mock AI", one `mock <category>` keyword per keyword category) for any other file. It fails, and the image ends Failed with its embedded text kept, when `MOCK_FAIL=true` or when the file name contains `fail` (for example `fail-boat.jpg`); the other files in the batch carry on. A file name containing `slow` waits 4.5 seconds longer, so the tests can see an image while it is generating. Every provider run is recorded in the `metadata_generations` table. **The Claude provider** (`AI_PROVIDER=claude`) sends the AI image (never the filename), the embedded metadata text and prompt v3 to the Anthropic API, with a 30-second timeout and no automatic retries, and asks for the answer as JSON in the app's schema. It costs a little per image on your own key. Any other `AI_PROVIDER` value makes generation fail.
 
@@ -121,9 +156,9 @@ With `SEED_ON_START=true` (the default), the app creates these demo users when i
 | --- | --- | --- | --- |
 | `ida@agency.example` | staff | – | `/library` |
 | `per@agency.example` | staff | – | `/library` |
-| `jonas@fjordkaffe.example` | contact | Fjordkaffe AS | `/overview` |
-| `kari@fjordkaffe.example` | contact | Fjordkaffe AS | `/overview` |
-| `emil@nordlys.example` | contact | Nordlys Sykkel AS | `/overview` |
+| `jonas@fjordkaffe.example` | contact | Fjordkaffe AS | `/my-images` |
+| `kari@fjordkaffe.example` | contact | Fjordkaffe AS | `/my-images` |
+| `emil@nordlys.example` | contact | Nordlys Sykkel AS | `/my-images` |
 | `liv@gammelkunde.example` | contact | Gammel Kunde AS (inactive) | refused: "Your account is not active." |
 
 The seed gives each client a made-up but valid org number (Fjordkaffe AS `921 456 786`), a billing email, Ida as account manager and a short staff note (which the role tests look for in contact pages). The seed runs only on a database without users, so the details appear on a fresh database: run `docker compose down -v`, then start again.
@@ -166,10 +201,10 @@ src/modules/        domain modules (auth, accounts, images, access, licences, do
 src/db/             schema/ (one file per owning module), migrations/ (committed SQL), seed/ (demo users, sample images with SOURCES.md, and the test fixture), migrate and test-reset scripts
 src/styles/theme/   generated Graphite theme CSS (from designsystemet.config.json) and its token test
 src/test/           Vitest setup and helpers (loginAs, factories)
-src/worker/         background worker (later)
+src/worker/         empty in v1: the background worker (FR-15) is cut
 messages/en.json    every UI string
 tests/e2e/          Playwright tests
-data/places/        place-name data (later)
+data/places/        empty in v1: place-name lookup (FR-13) is cut
 scripts/            developer scripts: the search scale check (npm run scale) and the AI timing check (npm run ai-timing)
 docker/             database init script
 _bmad-output/       planning (PRD, architecture, UX, epics) and implementation specs
@@ -186,6 +221,48 @@ Schema changes are made in `src/db/schema/` and turned into a committed SQL migr
 Staff and client pages target WCAG 2.1 A and AA (NFR-5a). The e2e tests run an axe scan of every main page and state, and fail on any serious or critical violation; a manual keyboard pass at 1440 px and 360 px is recorded with its findings and fixes in [`docs/accessibility.md`](docs/accessibility.md).
 
 **Known exception.** Staff may publish an image without alt text (FR-19a). Its alt attribute is then its title, or "Untitled image" if it has none, so no image is presented as decorative; but neither is a real text alternative, so such an image falls short of WCAG 1.1.1. The axe scan does not catch this.
+
+### What v1 does not include
+
+The PRD ranks the features after the spine (the minimum usable v1) and gives each a fallback ([PRD, Release Stages](_bmad-output/planning-artifacts/prds/prd-g53-kalland-2026-11-18/prd.md#minimum-usable-v1-and-priority-order)). The cut line was drawn on 2026-12-01: the whole spine is built, and none of the 22 ranked features is. Each takes its fallback:
+
+| Rank | FR | What v1 does instead |
+| --- | --- | --- |
+| 1 | FR-9 Batch settings | Every upload starts as Internal only and free; staff change each image afterwards |
+| 2 | FR-14 Output checks | Only the provider's JSON schema is checked; staff review the metadata |
+| 3 | FR-16b Retry | Staff fill in a failed image's fields by hand |
+| 4 | FR-38a Dashboard | Contacts land on My images |
+| 5 | FR-31 Cart | Checkout on one image at a time |
+| 6 | FR-25 Revoke | Licences cannot be revoked |
+| 7 | FR-13 Place names | No place name is looked up; GPS is still stored, and staff can type a place name |
+| 8 | FR-42a Action log | Actions are not recorded (licences and AI runs are still stored) |
+| 9 | FR-7 Client card | The client page with its details and contacts; licences in the Licences tab |
+| 10 | FR-15 Background processing | Each image is generated during its upload, while the Upload page waits |
+| 11 | FR-3 Staff accounts | Only the two seeded staff users |
+| 12 | FR-20 Discarding drafts | Archive the draft instead; an identical file is still refused |
+| 13 | FR-40 Licence settings | Price and licence text from the seed data |
+| 14 | FR-39 AI settings | Environment variables only |
+| 15 | FR-18 Edit locks | No locks; a save from a tab with an older version is refused ("Your change was not saved. Try again.") |
+| 16 | FR-10b Matching filenames | No warning either: a different file with the same name is uploaded like any other |
+| 17 | FR-37 ZIP | One download per image |
+| 18 | FR-19b Publishing a batch | Publish one image at a time |
+| 19 | FR-42b Action log view | Nothing to show |
+| 20 | FR-38b Activity list | No activity list |
+| 21 | NFR-2b Login delay | No delay after failed logins; the [Rollout Gate](_bmad-output/planning-artifacts/prds/prd-g53-kalland-2026-11-18/rollout-gate.md) (RG-1) requires it before real use |
+| 22 | NFR-5b WCAG 2.2 AA | WCAG 2.1 AA (see [Accessibility](#accessibility)) |
+| – | FR-43 New versions (stretch) | Not built |
+
+The success criteria that test these shrink with them:
+
+- **SC-1** Access matrix: edge rules S11–S14 (revoke) are not tested.
+- **SC-2** Duplicates: only the byte-identical half; the same-filename choice is not built.
+- **SC-3** End-to-end flow and **SC-4** Self-serve: checkout on one image, not through a cart.
+- **SC-7** AI failure: fields are filled in by hand; there is no retry to test.
+- **SC-8** Action log, **SC-10** Concurrent staff, **SC-14** Background processing and **SC-15** Cart: dropped.
+- **SC-11** Bad input: no batch publishing to test.
+- **SC-12** Administration and dashboard: only the client and contact parts (FR-1, FR-2, FR-4, FR-5), including the invalid org number; the client card, dashboard, activity list, licence and AI settings, draft discarding, ZIP and staff accounts are not built.
+- **SC-13** AI input and output: no output checks (at most 15 unique lower-case keywords) and no batch settings; the place-name part is moot without place names.
+- NFR-7's message 7 ("locked") has no route without edit locks, so it is not shown or tested ([D-091](docs/process/decisions.md#d-091-nfr-7-message-7-locked-is-cut-with-story-313)).
 
 ## Process tool tests
 

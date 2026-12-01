@@ -123,7 +123,7 @@ development_status:
 
   epic-7: in-progress
   7-1-accessibility-pass-and-error-messages: done
-  7-2-scale-and-ai-timing-are-measured-and-recorded: review
-  7-3-the-readme-works-from-a-fresh-clone: backlog
+  7-2-scale-and-ai-timing-are-measured-and-recorded: done
+  7-3-the-readme-works-from-a-fresh-clone: review
   7-4-pages-meet-wcag-2-2-aa-bonus-rank-22: backlog
   epic-7-retrospective: optional
