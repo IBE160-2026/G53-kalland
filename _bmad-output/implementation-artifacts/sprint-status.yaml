@@ -121,8 +121,8 @@ development_status:
   6-5-contacts-see-their-client-s-recent-activity-bonus-rank-20: backlog
   epic-6-retrospective: optional
 
-  epic-7: backlog
-  7-1-accessibility-pass-and-error-messages: backlog
+  epic-7: in-progress
+  7-1-accessibility-pass-and-error-messages: review
   7-2-scale-and-ai-timing-are-measured-and-recorded: backlog
   7-3-the-readme-works-from-a-fresh-clone: backlog
   7-4-pages-meet-wcag-2-2-aa-bonus-rank-22: backlog

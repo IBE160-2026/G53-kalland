@@ -2,8 +2,12 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureUsers } from "../../src/db/seed/fixture.ts";
 import { chooseOption as choose, loginAs, publishPaidImage } from "./helpers.ts";
+import { message } from "./messages.ts";
 import { makePng } from "./png.ts";
 
+// The mock provider's placeholder metadata (src/modules/ai/providers/mock.ts).
+const PLACEHOLDER_TITLE = "Placeholder title from the mock AI";
+const PLACEHOLDER_ALT = "Placeholder alt text from the mock AI provider.";
 const S4_WARNING = "No clients are chosen, so this image behaves as internal only.";
 
 // Uploads one PNG as Ida and opens the Library. A `fail-` name makes the mock fail, so the image keeps
@@ -87,17 +91,34 @@ test("Cancel drops the edits and returns to view mode", async ({ page }) => {
   const panel = page.getByRole("region", { name: title });
   await panel.getByRole("button", { name: "Edit" }).click();
   await choose(panel, "Public");
-  await expect(panel.getByText("Unsaved changes (1 field)")).toBeVisible();
+  // The unsaved count is announced: it sits in a polite live region (UX-DR-51, Story 7.1).
+  await expect(panel.getByText("Unsaved changes (1 field)")).toHaveAttribute("aria-live", "polite");
   await panel.getByRole("button", { name: "Cancel" }).click();
   await expect(panel.getByRole("button", { name: "Edit" })).toBeFocused();
   await expect(panel.getByText("Internal only")).toBeVisible();
   await expect(tile).toContainText("Internal only");
 });
 
+test("a tile's image has the image's alt text as its alt, not its title (NFR-5a)", async ({ page }) => {
+  await loginAs(page, fixtureUsers.ida);
+  await page.goto("/upload");
+  // Not a `fail-` file: the mock writes its placeholder title and alt text.
+  await page.getByLabel("Choose files").setInputFiles({ name: "alt-tile.png", mimeType: "image/png", buffer: makePng() });
+  const row = page.getByRole("list", { name: "Files in this batch" }).getByRole("listitem").filter({ hasText: "alt-tile.png" });
+  await expect(row.getByText("Ready", { exact: true })).toBeVisible();
+  const src = (await row.locator("img").getAttribute("src")) ?? "";
+  const imageId = /\/api\/images\/([0-9a-f-]{36})\/thumbnail/.exec(src)?.[1];
+  expect(imageId).toBeTruthy();
+  await page.goto(`/library?image=${imageId}`);
+  const img = page.locator(`[data-image-id="${imageId}"] img`);
+  await expect(img).toHaveAttribute("alt", PLACEHOLDER_ALT);
+  await expect(img).not.toHaveAttribute("alt", PLACEHOLDER_TITLE);
+});
+
 test("Restricted with no clients saves, and behaves as internal only on the tile and in the panel (S4)", async ({ page }) => {
   const title = `Jetty ${crypto.randomUUID()}`;
   const tile = await uploadAndOpenLibrary(page, "fail-jetty.png", title);
-  // The Library list has no alt text, so the tile image's alt is the title, never empty (Story 4.5, NFR-5a).
+  // A failed (`fail-`) image has no alt text, so the tile image's alt falls back to the title, never empty (NFR-5a).
   await expect(tile.locator("img")).toHaveAttribute("alt", title);
   await tile.click();
   const panel = page.getByRole("region", { name: title });
@@ -240,7 +261,7 @@ test("a save from a stale tab is refused, keeps the edits, and the retry succeed
   const panel = details(page);
   await panel.getByLabel("Place name").fill("Bergen");
   await panel.getByRole("button", { name: "Save changes" }).click();
-  await expect(panel.getByText("Your change was not saved. Try again.", { exact: true })).toBeVisible();
+  await expect(panel.getByText(message("errors.saveFailed"), { exact: true })).toBeVisible();
   await expect(panel.getByLabel("Place name")).toHaveValue("Bergen");
   await expect(panel.getByText("Unsaved changes (1 field)")).toBeVisible();
   await panel.getByLabel("Latitude").fill("60.39");

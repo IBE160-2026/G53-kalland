@@ -210,6 +210,7 @@ describe("completeUpload", () => {
     expect(rejected.existing).toEqual({
       id: first.imageId,
       title: PLACEHOLDER_OUTPUT.title,
+      alt: PLACEHOLDER_OUTPUT.altText,
       status: "draft",
       visibility: "internal",
       priceTier: "free",
@@ -232,6 +233,18 @@ describe("completeUpload", () => {
     const rejected = await rejectedWith(completeUpload(per, second.imageId, chunksOf(bytes), bytes.length));
     expect(rejected.reason).toBe("duplicate");
     expect(rejected.existing).toMatchObject({ id: first.imageId, status: "archived", visibility: "public", priceTier: "paid" });
+  });
+
+  it("gives the duplicate's twin its title as alt when it has no alt text, else Untitled image (NFR-5a)", async () => {
+    const bytes = await makePng();
+    const first = await oneRow(ida, "twin.png");
+    await completeUpload(ida, first.imageId, chunksOf(bytes), bytes.length);
+    const duplicateOf = async () => (await rejectedWith(completeUpload(ida, (await oneRow(ida, "copy.png")).imageId, chunksOf(bytes), bytes.length))).existing;
+
+    await db.update(images).set({ title: "Harbour at dusk", altText: null }).where(eq(images.id, first.imageId));
+    expect(await duplicateOf()).toMatchObject({ id: first.imageId, alt: "Harbour at dusk" });
+    await db.update(images).set({ title: "  ", altText: " " }).where(eq(images.id, first.imageId));
+    expect(await duplicateOf()).toMatchObject({ id: first.imageId, alt: "Untitled image" });
   });
 
   it("stores and generates exactly one of two identical files uploaded at the same time in one batch", async () => {

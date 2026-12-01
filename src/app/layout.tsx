@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
-import { Instrument_Sans } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import "@digdir/designsystemet-css";
 import "@/styles/theme/graphite.css";
 import "./globals.css";
-
-// Self-hosted by next/font at build time: no font request leaves the app at runtime. Variable weight covers 400–700.
-const instrumentSans = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument-sans", display: "swap" });
+import { instrumentSans } from "./_components/font";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("app");

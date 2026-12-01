@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { DEMO_PASSWORD, fixtureUsers } from "../../src/db/seed/fixture.ts";
 import { fillLogin, firstName, loginAs, logOutVia } from "./helpers.ts";
+import { message } from "./messages.ts";
 
-const INCORRECT = "Incorrect email or password. Contact the agency to set up a new password.";
-const INACTIVE = "Your account is not active. Contact the agency.";
+const INCORRECT = message("login.incorrect");
+const INACTIVE = message("login.inactive");
 
 test("a staff user logs in to the staff landing page and logs out again", async ({ page, context }) => {
   await loginAs(page, fixtureUsers.ida);

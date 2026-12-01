@@ -263,6 +263,16 @@ body {
   color: var(--ds-color-neutral-text-subtle);
 }
 
+/* A page that failed to render: the alert at the top of main, "Try again" under the text (UX-DR-48). */
+.page-error {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.page-error > * {
+  margin: 0;
+}
+
 /* Login and 403: one centred card on the canvas, no navigation (UX-DR-9). */
 .centred-page {
   min-height: 100vh;
@@ -968,6 +978,15 @@ li.wall-details .panel-loupe {
   border-radius: 9999px;
   stroke-width: 2.4;
 }
+/* In a tile's meta line the label is inline, so a narrow tile ends it with the line's ellipsis instead of
+   cutting the words off (an inline-flex box cannot be ellipsised; Story 7.1 keyboard pass at 360 px). */
+.wall-tile-meta .own-label {
+  display: inline;
+}
+.wall-tile-meta .own-tick-inline {
+  margin-right: 4px;
+  vertical-align: -4px;
+}
 
 .details-panel {
   position: sticky;
@@ -1422,6 +1441,10 @@ li.wall-details .panel-loupe {
 .client-list small {
   color: var(--ds-color-neutral-text-subtle);
   font-size: 0.8125rem;
+}
+/* The subtle text is under 4.5:1 on the active surface (axe, Story 7.1). */
+.client-list a[aria-current="true"] small {
+  color: var(--ds-color-neutral-text-default);
 }
 .client-head {
   display: flex;

@@ -1,14 +1,15 @@
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
 import { images } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
 import { createUploadRows, STALE_UPLOAD_MS } from "@/modules/images";
+import { log } from "@/modules/shared/log";
 import { useTempFileStore } from "@/test/images";
 import { loginAs } from "@/test/login-as";
-import { register } from "./instrumentation";
+import { onRequestError, register } from "./instrumentation";
 
 let storeDir: string;
 const saved = { runtime: process.env.NEXT_RUNTIME, seed: process.env.SEED_ON_START };
@@ -65,4 +66,28 @@ it("at startup deletes stale uploading rows and empties tmp/ (AD-11)", async () 
 
   expect(await db.select().from(images).where(eq(images.id, rows[0].id))).toEqual([]);
   expect(await readdir(path.join(storeDir, "tmp")).catch(() => [])).toEqual([]);
+});
+
+it("logs a server render error with the route pattern and the digest, never the real path (UX-DR-48)", async () => {
+  const logged = vi.spyOn(log, "error").mockImplementation(() => undefined);
+  try {
+    const error = Object.assign(new Error("Render failed"), { digest: "1234567890" });
+    await onRequestError(
+      error,
+      { path: "/setup/secret-token-value?x=1", method: "GET", headers: { cookie: "session=abc" } },
+      {
+        routerKind: "App Router",
+        routePath: "/setup/[token]",
+        routeType: "render",
+        renderSource: "react-server-components",
+        revalidateReason: undefined,
+      },
+    );
+    expect(logged).toHaveBeenCalledOnce();
+    const [fields] = logged.mock.calls[0] as unknown as [Record<string, unknown>];
+    expect(fields).toEqual({ err: error, digest: "1234567890", routePath: "/setup/[token]", routeType: "render" });
+    expect(JSON.stringify(logged.mock.calls)).not.toContain("secret-token-value");
+  } finally {
+    logged.mockRestore();
+  }
 });

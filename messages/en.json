@@ -593,6 +593,10 @@
     "title": "Not found",
     "home": "Go to your start page"
   },
+  "pageError": {
+    "title": "This page could not be loaded",
+    "retry": "Try again"
+  },
   "accounts": {
     "emailTaken": "This email address is already in use. Use another one, or find the existing user."
   },

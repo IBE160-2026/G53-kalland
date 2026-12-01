@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { clients, fileVersions, imageClients, imageKeywords, images } from "@/db/schema";
 import { assertStaff, type Actor } from "@/modules/auth";
-import { displayTitle } from "./display";
+import { altFor, displayTitle } from "./display";
 import { libraryFilterCondition, NO_LIBRARY_FILTERS, type LibraryFilters } from "./library-filters";
 import { buildSearchCondition, parseTerms, STAFF_SEARCH_FIELDS } from "./search";
 
@@ -20,6 +20,8 @@ type Image = typeof images.$inferSelect;
 export type LibraryItem = {
   id: string;
   title: string;
+  // The image's alt attribute (altFor, NFR-5a), worked out here: client components cannot import the module.
+  alt: string;
   status: Image["status"];
   processingState: Image["processingState"];
   visibility: Image["visibility"];
@@ -56,6 +58,7 @@ function latestVersion(column: "width" | "height") {
 const itemColumns = {
   id: images.id,
   title: images.title,
+  altText: images.altText,
   status: images.status,
   processingState: images.processingState,
   visibility: images.visibility,
@@ -86,7 +89,12 @@ export async function listLibrary(
     .orderBy(desc(images.createdAt), desc(images.id))
     .limit(LIBRARY_PAGE_SIZE)
     .offset(offset);
-  return { items: rows.map((row) => ({ ...row, title: displayTitle(row.title) })), total, page: current, pageCount };
+  return {
+    items: rows.map(({ altText, ...row }) => ({ ...row, title: displayTitle(row.title), alt: altFor({ altText, title: row.title }) })),
+    total,
+    page: current,
+    pageCount,
+  };
 }
 
 function isBlank(value: string | null): boolean {
@@ -102,7 +110,6 @@ export async function getLibraryImage(actor: Actor, imageId: string): Promise<Li
       ...itemColumns,
       filename: images.filename,
       description: images.description,
-      altText: images.altText,
       publishedAt: images.publishedAt,
     })
     .from(images)
@@ -129,6 +136,7 @@ export async function getLibraryImage(actor: Actor, imageId: string): Promise<Li
   return {
     ...row,
     title: displayTitle(row.title),
+    alt: altFor(row),
     keywords,
     clients: listed,
     missingFields: METADATA_FIELDS.filter((field) => !present[field]),

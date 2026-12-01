@@ -134,7 +134,7 @@ describe("the mock provider", () => {
   });
 
   it("waits SLOW_EXTRA_MS longer for a file name containing slow, in any letter case", async () => {
-    expect(SLOW_EXTRA_MS).toBe(4_500);
+    expect(SLOW_EXTRA_MS).toBe(9_000);
     vi.useFakeTimers();
     try {
       let answered = false;

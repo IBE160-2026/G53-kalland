@@ -9,8 +9,8 @@ export const PLACEHOLDER_OUTPUT: AiOutput = {
 };
 
 // Test hook: a file name containing "slow" waits this much longer, so e2e tests can see a draft while it
-// is still generating (Story 3.3).
-export const SLOW_EXTRA_MS = 4_500;
+// is still generating (Story 3.3). Long enough that a second tab on a busy CI runner still sees it.
+export const SLOW_EXTRA_MS = 9_000;
 
 // How many inputs the mock keeps for tests to inspect (SC-13); older ones are dropped.
 const RECEIVED_LIMIT = 10;

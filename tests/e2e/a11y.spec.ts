@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { fixtureUsers, type FixtureUser } from "../../src/db/seed/fixture.ts";
-import { loginAs, publishPaidImage } from "./helpers.ts";
+import { fixtureClients, fixtureUsers, type FixtureUser } from "../../src/db/seed/fixture.ts";
+import { addClient, addContact, loginAs, publishPaidImage } from "./helpers.ts";
 import { makePng } from "./png.ts";
 
 // Starts a batch and uploads one PNG, so the scan covers the bar and a file row.
@@ -161,10 +161,58 @@ async function openConfirmation(page: Page) {
   await expect(page).toHaveTitle("CRM-DAM");
 }
 
+// The seeded Fjordkaffe client page, from the Clients sidebar (Story 2.1).
+async function openSeededClient(page: Page) {
+  await page.getByRole("complementary", { name: "Client list" }).getByRole("link", { name: new RegExp(fixtureClients.fjordkaffe.name) }).click();
+  await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
+}
+
+async function openEditClient(page: Page) {
+  await openSeededClient(page);
+  await page.getByRole("main").getByRole("link", { name: "Edit client" }).click();
+}
+
+async function openNewContact(page: Page) {
+  await openSeededClient(page);
+  await page.getByRole("main").getByRole("link", { name: "Add contact" }).click();
+}
+
+async function openEditContact(page: Page) {
+  await openSeededClient(page);
+  await page.getByRole("main").getByRole("link", { name: `Edit ${fixtureUsers.jonas.name}` }).click();
+}
+
+// A new client and contact of its own, so the scan covers "Contact added" with its setup link panel
+// (Story 2.3); returns the link.
+async function addContactWithLink(page: Page): Promise<string> {
+  const unique = crypto.randomUUID().slice(0, 8);
+  await addClient(page, `Scan ${unique} AS`);
+  return addContact(page, `Scan Contact ${unique}`, `scan-${unique}@contacts.example`);
+}
+
+// Set password from a fresh, valid setup link, in a browser with no session, as the contact opens it.
+async function openSetPassword(page: Page) {
+  const link = await addContactWithLink(page);
+  await page.context().clearCookies();
+  await page.goto(link);
+}
+
+// The same page with the too-short password refused inline.
+async function setPasswordWithError(page: Page) {
+  await openSetPassword(page);
+  await page.getByLabel("New password").fill("eleven char");
+  await page.getByRole("button", { name: "Set password" }).click();
+  await expect(page.getByLabel("New password")).toHaveAttribute("aria-invalid", "true");
+}
+
 // Every page goes on this list as it is built (NFR-5a). `as` logs in first; the 403 page is a
 // contact on a staff route. `h1` confirms which page was scanned; `setup` brings the page to the state scanned.
 const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; setup?: (page: Page) => Promise<void> }[] = [
   { name: "Login", path: "/login", h1: "Log in" },
+  // A used or replaced setup link lands here with the expired message (S8).
+  { name: "Login with the expired message", path: "/login?reason=expired", h1: "Log in" },
+  { name: "Set password", path: "/clients", h1: "Set your password", as: fixtureUsers.ida, setup: openSetPassword },
+  { name: "Set password with an inline error", path: "/clients", h1: "Set your password", as: fixtureUsers.ida, setup: setPasswordWithError },
   { name: "403", path: "/library", h1: "No access", as: fixtureUsers.jonas },
   // The empty Library is checked in src/app/_components/shell/empty-state.test.ts (no axe scan); here the wall holds the sample library and other tests' uploads.
   { name: "Library wall", path: "/library", h1: "Library", as: fixtureUsers.ida },
@@ -197,6 +245,13 @@ const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; set
   { name: "Find images licence terms dialog", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas, setup: openLicenceTerms },
   { name: "Checkout", path: "/find-images", h1: "Check out", as: fixtureUsers.jonas, setup: openCheckout },
   { name: "Checkout confirmation", path: "/find-images", h1: "Licence recorded", as: fixtureUsers.jonas, setup: openConfirmation },
+  { name: "Clients", path: "/clients", h1: "Clients", as: fixtureUsers.ida },
+  { name: "Client page", path: "/clients", h1: fixtureClients.fjordkaffe.name, as: fixtureUsers.ida, setup: openSeededClient },
+  { name: "New client", path: "/clients/new", h1: "Add client", as: fixtureUsers.ida },
+  { name: "Edit client", path: "/clients", h1: `Edit ${fixtureClients.fjordkaffe.name}`, as: fixtureUsers.ida, setup: openEditClient },
+  { name: "New contact", path: "/clients", h1: `Add contact to ${fixtureClients.fjordkaffe.name}`, as: fixtureUsers.ida, setup: openNewContact },
+  { name: "Contact added with its setup link", path: "/clients", h1: "Add contact to Scan", as: fixtureUsers.ida, setup: async (page) => void (await addContactWithLink(page)) },
+  { name: "Edit contact", path: "/clients", h1: `Edit ${fixtureUsers.jonas.name}`, as: fixtureUsers.ida, setup: openEditContact },
   { name: "Licences", path: "/licences", h1: "Licences", as: fixtureUsers.ida },
   // Paid only and an inverted date range: the switch on, the To field's message and the table.
   { name: "Licences filtered", path: "/licences?from=2099-01-01&to=2000-01-01&paid=1", h1: "Licences", as: fixtureUsers.ida },
@@ -204,6 +259,7 @@ const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; set
   // Jonas's client holds the seed's licences, so the table has rows and a terms button on each.
   { name: "Client Licences", path: "/licence-history", h1: "Licences", as: fixtureUsers.jonas },
   { name: "404", path: "/find-images?image=00000000-0000-7000-8000-000000000000", h1: "Not found", as: fixtureUsers.jonas },
+  { name: "Staff 404", path: "/library/00000000-0000-7000-8000-000000000000", h1: "Not found", as: fixtureUsers.ida },
 ];
 
 for (const entry of SCAN_LIST) {
@@ -219,3 +275,34 @@ for (const entry of SCAN_LIST) {
     expect(blocking).toEqual([]);
   });
 }
+
+// With reduced motion (UX-DR-51), checked with the publish dialog open: the browser reports the reduced
+// preference, the dialog and its buttons have no transition or animation longer than 1 ms (the global
+// reduced-motion rule in globals.css), and no animation on the page runs longer than 1 ms.
+test("with reduced motion no animation runs longer than 1 ms", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await loginAs(page, fixtureUsers.ida);
+  await page.goto("/upload");
+  await openDetailsPanel(page, "fail-scan-motion.png");
+  await page.getByRole("button", { name: "Publish this image" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  // Read at once, without waiting for the fade to end: a running fade would be listed here.
+  const durations = await page.evaluate(() =>
+    document.getAnimations().map((animation) => Number(animation.effect?.getComputedTiming().activeDuration ?? 0)),
+  );
+  expect(durations.filter((duration) => !(duration <= 1))).toEqual([]);
+  expect(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(true);
+
+  // CSS durations are lists of seconds or milliseconds, e.g. "0.00001s, 0.00001s".
+  const longestMs = (value: string) =>
+    Math.max(...value.split(",").map((part) => (part.trim().endsWith("ms") ? parseFloat(part) : parseFloat(part) * 1000)));
+  for (const element of [dialog, dialog.getByRole("button").first()]) {
+    const timing = await element.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return { transition: style.transitionDuration, animation: style.animationDuration };
+    });
+    expect(longestMs(timing.transition)).toBeLessThanOrEqual(1);
+    expect(longestMs(timing.animation)).toBeLessThanOrEqual(1);
+  }
+});

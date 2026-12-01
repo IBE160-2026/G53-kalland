@@ -143,8 +143,11 @@
 - [ ] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — check story 5.4 by hand with `docker compose up`: Jonas opens Licences, sees the seeded licences, opens the terms; check the table at 360 px
 - [ ] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — client licence history has no paging; adopt Story 5.5's table pager
 - [ ] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — no page test renders a non-visible licence row as plain text or "Given by the agency"; add with 5.7's revoke / a staff-grant flow
-- [ ] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — README's story list stops at 4.1 and its test counts are stale
+- [x] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — README's story list stops at 4.1 and its test counts are stale (løst 2026-12-01)
 - [ ] 2026-12-01 [5-5-filter-transaction-log](947-2026-12-01-07-48-03-5-5-filter-transaction-log.md) — check story 5.5 by hand with `docker compose up` as Ida: filter Licences by client, dates and Paid only; check at 360 px
 - [ ] 2026-12-01 [5-5-filter-transaction-log](947-2026-12-01-07-48-03-5-5-filter-transaction-log.md) — test the partial-year guard of the Licences and Library date inputs
 - [ ] 2026-12-01 [5-5-filter-transaction-log](947-2026-12-01-07-48-03-5-5-filter-transaction-log.md) — test the "(inactive)" client label in the Licences and Library client filters
 - [ ] 2026-12-01 [5-5-filter-transaction-log](947-2026-12-01-07-48-03-5-5-filter-transaction-log.md) — announce filter results on Licences and Library with an always-present live region (7.1)
+- [ ] 2026-12-01 [7-1-accessibility](946-2026-12-01-12-59-39-7-1-accessibility.md) — Details panel comes after every tile in the tab order (Library, Find images); needs a UX decision
+- [ ] 2026-12-01 [7-1-accessibility](946-2026-12-01-12-59-39-7-1-accessibility.md) — focus restarts at the top of the page after the header search
+- [ ] 2026-12-01 [7-1-accessibility](946-2026-12-01-12-59-39-7-1-accessibility.md) — duplicate id in `aria-describedby` on invalid fields in six forms (form plus Designsystemet field)

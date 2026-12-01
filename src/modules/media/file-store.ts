@@ -1,5 +1,5 @@
-import { createReadStream, createWriteStream } from "node:fs";
-import { access, mkdir, rename, rm } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { access, mkdir, open, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -38,9 +38,13 @@ export class LocalFileStore implements FileStore {
   async put(key: string, source: AsyncIterable<Uint8Array> | Readable): Promise<void> {
     const file = this.pathOf(key);
     await mkdir(path.dirname(file), { recursive: true });
+    // Opened before streaming: a write stream opens its file asynchronously, so when the source failed
+    // first (a rejected upload) the file was created after the delete and stayed in tmp/.
+    const handle = await open(file, "wx");
     try {
-      await pipeline(source, createWriteStream(file, { flags: "wx" }));
+      await pipeline(source, handle.createWriteStream());
     } catch (error) {
+      await handle.close().catch(() => undefined);
       await rm(file, { force: true });
       throw error;
     }

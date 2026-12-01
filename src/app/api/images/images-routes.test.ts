@@ -161,7 +161,7 @@ describe("PUT /api/images/[id]/file", () => {
     expect(await response.json()).toEqual({
       status: "rejected",
       reason: "duplicate",
-      existing: { id: firstId, title: PLACEHOLDER_OUTPUT.title, status: "draft", visibility: "internal", priceTier: "free" },
+      existing: { id: firstId, title: PLACEHOLDER_OUTPUT.title, alt: PLACEHOLDER_OUTPUT.altText, status: "draft", visibility: "internal", priceTier: "free" },
     });
   });
 

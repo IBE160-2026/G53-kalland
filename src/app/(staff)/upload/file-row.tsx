@@ -31,7 +31,7 @@ export function FileRow({ row, href, selected, hidden = false }: { row: BatchRow
   const content = (
     <>
       <span className="file-row-thumb">
-        {row.thumbnailUrl && <Image src={row.thumbnailUrl} alt="" width={52} height={52} unoptimized />}
+        {row.thumbnailUrl && <Image src={row.thumbnailUrl} alt={row.filename} width={52} height={52} unoptimized />}
       </span>
       <span className="file-row-text">
         <span className="file-row-title">{primary}</span>

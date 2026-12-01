@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureUsers } from "../../src/db/seed/fixture.ts";
 import { loginAs, publishPaidImage } from "./helpers.ts";
+import { message } from "./messages.ts";
 
 // Single-image checkout (Story 1.9). Each test licenses an image it publishes itself, so the seeded access
 // rows stay as the other tests expect them.
@@ -88,7 +89,7 @@ test("a changed price records nothing and shows the NFR-7 message; confirming re
   });
   await page.getByRole("button", { name: "Check out" }).click();
 
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText(`The price of ${title} has changed from 80 to 90 USD. Confirm to continue.`);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(message("checkout.priceChanged", { title, oldPrice: 80, newPrice: 90 }));
   await expect(page).toHaveURL(new RegExp(`/checkout\\?image=${imageId}$`));
   await expect(page.getByRole("button", { name: "Check out" })).toHaveCount(0);
   await page.getByRole("button", { name: "Confirm new price" }).click();
@@ -109,7 +110,7 @@ test("a line that is already held is removed with the NFR-7 message, and no seco
   await expect(second).toHaveURL(/\/checkout\/confirmation\?licence=/);
 
   await page.getByRole("button", { name: "Check out" }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText(`${title} was removed from your cart: it is no longer available.`);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(message("checkout.removed", { title }));
   await expect(page.getByRole("button", { name: "Check out" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Back to Find images" })).toBeVisible();
 

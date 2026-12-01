@@ -59,7 +59,7 @@ export function DuplicateAlert({
         <NextLink href={`/library?image=${existing.id}`}>{t("duplicate.open")}</NextLink>
         <div className="existing-card">
           <span className="existing-card-thumb">
-            <Image src={`/api/images/${existing.id}/thumbnail`} alt="" width={96} height={96} unoptimized />
+            <Image src={`/api/images/${existing.id}/thumbnail`} alt={existing.alt} width={96} height={96} unoptimized />
           </span>
           <div className="existing-card-text">
             <span className="existing-card-caption">{t("duplicate.inLibrary")}</span>
