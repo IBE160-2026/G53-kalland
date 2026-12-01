@@ -120,3 +120,13 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-5-staff-filter-the-transaction-log.md`
   summary: Announce filter results on Licences and Library with an always-present live region ("Showing …" / no match).
   evidence: The no-match `role="status"` span is inserted together with its text, which some screen readers ignore, and a change that still returns rows is not announced; belongs to 7.1 (accessibility pass).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-2-scale-and-ai-timing-are-measured-and-recorded.md`
+  summary: No test runs `scripts/measure-ai-timing.ts` itself (rows to summary wiring) against the test database with the mock.
+  evidence: Only the pure helpers in `scripts/timing.ts` are tested; the wiring was checked by manual mock runs (Story 7.2 review, verification-gap layer).
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-2-scale-and-ai-timing-are-measured-and-recorded.md`
+  summary: `WORKER_CONCURRENCY` is documented in the README and `.env.example` but no code reads it; generation runs inline, one upload at a time.
+  evidence: `grep -rn WORKER_CONCURRENCY src` hits only `src/config.test.ts`; generation is called from `completeUpload` (`src/modules/images/uploads.ts`).
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-2-scale-and-ai-timing-are-measured-and-recorded.md`
+  summary: `src/modules/access/archive-access.test.ts` ("archiving a licensed image ... restoring brings it back") failed once in a full unit run.
+  evidence: 2026-12-01, 1 of 3 full runs; passed alone and in the next two full runs. Not touched by Story 7.2. What settles it: repeat full runs and read the assertion that fails.
