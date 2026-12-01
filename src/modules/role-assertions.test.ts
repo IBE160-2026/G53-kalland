@@ -85,7 +85,7 @@ const STAFF_ONLY: Lists = {
     staffCopy: (_tx, actor) => downloads.staffCopy(actor, none()),
   },
   licences: {
-    listLicences: (_tx, actor) => licences.listLicences(actor),
+    listLicences: (_tx, actor) => licences.listLicences(actor, { page: 1, filters: licences.NO_LICENCE_LOG_FILTERS }),
     activeLicenceCount: (_tx, actor) => licences.activeLicenceCount(actor, none()),
   },
   ai: {
@@ -179,6 +179,8 @@ const EXEMPT: Record<string, Record<string, string>> = {
   licences: {
     formatAmount: "pure display helper",
     formatPrice: "pure display helper",
+    parseLicenceLogQuery: "pure input check of the Licences search params",
+    hasLicenceLogFilters: "pure: reads only its argument",
     currentLicenceType: "display read of the one licence type, for either role after a guard",
     currentLicenceText: "display read of the licence terms, for either role after a guard",
     ensureStandardLicenceType: "seed only; never imported under src/app (checked below)",

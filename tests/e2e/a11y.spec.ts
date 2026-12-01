@@ -198,6 +198,9 @@ const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; set
   { name: "Checkout", path: "/find-images", h1: "Check out", as: fixtureUsers.jonas, setup: openCheckout },
   { name: "Checkout confirmation", path: "/find-images", h1: "Licence recorded", as: fixtureUsers.jonas, setup: openConfirmation },
   { name: "Licences", path: "/licences", h1: "Licences", as: fixtureUsers.ida },
+  // Paid only and an inverted date range: the switch on, the To field's message and the table.
+  { name: "Licences filtered", path: "/licences?from=2099-01-01&to=2000-01-01&paid=1", h1: "Licences", as: fixtureUsers.ida },
+  { name: "Licences with no match", path: "/licences?from=2099-01-01", h1: "Licences", as: fixtureUsers.ida },
   // Jonas's client holds the seed's licences, so the table has rows and a terms button on each.
   { name: "Client Licences", path: "/licence-history", h1: "Licences", as: fixtureUsers.jonas },
   { name: "404", path: "/find-images?image=00000000-0000-7000-8000-000000000000", h1: "Not found", as: fixtureUsers.jonas },

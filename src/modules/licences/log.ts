@@ -1,11 +1,13 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, gt, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type Tx } from "@/db/client";
 import { clients, licences, licenceTexts, licenceTypes, users } from "@/db/schema";
 import { assertContact, assertStaff, type Actor } from "@/modules/auth";
 import { displayTitle } from "@/modules/images";
+import type { LicenceSource } from "./grant";
+import { LICENCE_LOG_PAGE_SIZE, licenceLogPageWindow, type LicenceLogFilters } from "./log-filters";
 
-// One row of the staff Licences tab (FR-41, first cut), from the facts stored with the licence.
+// One row of the staff Licences tab (FR-41), from the facts stored with the licence.
 export type LicenceLogRow = {
   id: string;
   clientName: string;
@@ -14,13 +16,36 @@ export type LicenceLogRow = {
   licenceTypeName: string;
   priceMinor: number;
   currency: string;
+  source: LicenceSource;
   createdAt: Date;
 };
 
-// The transaction log for staff: every licence, newest first. Filters and paging come with Epic 5.
-export async function listLicences(actor: Actor): Promise<LicenceLogRow[]> {
+export type LicenceLogQuery = { page: number; filters: LicenceLogFilters };
+
+export type LicenceLogPage = { rows: LicenceLogRow[]; total: number; page: number; pageCount: number };
+
+// The filters as one SQL condition on "licences"; undefined when none is set. A day is the licence's date in
+// Europe/Oslo, so a licence granted at 23:30 UTC on 31 January belongs to 1 February. The days become
+// instants, so `created_at` itself is compared and its index can be used. An inverted range is not applied.
+function licenceLogCondition(filters: LicenceLogFilters): SQL | undefined {
+  const range = !filters.rangeInverted;
+  return and(
+    filters.client ? eq(licences.clientId, filters.client) : undefined,
+    range && filters.from ? sql`${licences.createdAt} >= (${filters.from}::date)::timestamp at time zone 'Europe/Oslo'` : undefined,
+    range && filters.to ? sql`${licences.createdAt} < (${filters.to}::date + 1)::timestamp at time zone 'Europe/Oslo'` : undefined,
+    filters.paid ? gt(licences.priceMinor, 0) : undefined,
+  );
+}
+
+// The transaction log for staff: the licences matching the filters, newest first, 50 a page. A page past
+// the end gives the last page.
+export async function listLicences(actor: Actor, query: LicenceLogQuery): Promise<LicenceLogPage> {
   assertStaff(actor);
-  const rows = await getDb()
+  const db = getDb();
+  const where = licenceLogCondition(query.filters);
+  const [{ total }] = await db.select({ total: count() }).from(licences).where(where);
+  const { page, pageCount, offset } = licenceLogPageWindow(query.page, total);
+  const rows = await db
     .select({
       id: licences.id,
       clientName: clients.name,
@@ -29,14 +54,18 @@ export async function listLicences(actor: Actor): Promise<LicenceLogRow[]> {
       licenceTypeName: licenceTypes.name,
       priceMinor: licences.priceMinor,
       currency: licences.currency,
+      source: licences.source,
       createdAt: licences.createdAt,
     })
     .from(licences)
     .innerJoin(clients, eq(clients.id, licences.clientId))
     .innerJoin(licenceTypes, eq(licenceTypes.id, licences.licenceTypeId))
     .leftJoin(users, eq(users.id, licences.contactId))
-    .orderBy(desc(licences.createdAt), desc(licences.id));
-  return rows.map((row) => ({ ...row, imageTitle: displayTitle(row.imageTitle) }));
+    .where(where)
+    .orderBy(desc(licences.createdAt), desc(licences.id))
+    .limit(LICENCE_LOG_PAGE_SIZE)
+    .offset(offset);
+  return { rows: rows.map((row) => ({ ...row, imageTitle: displayTitle(row.imageTitle) })), total, page, pageCount };
 }
 
 // What the checkout confirmation shows of one licence.

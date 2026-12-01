@@ -35,6 +35,6 @@ test("a contact's first download of a free image saves the file, makes it theirs
   const rows = page.getByRole("table").getByRole("row").filter({ hasText: title });
   await expect(rows).toHaveCount(1);
   for (const text of [contact.clientName, contact.contactName, "Standard commercial use"]) await expect(rows).toContainText(text);
-  // The Price cell itself (Client, Contact, Image, Licence, Price, Date): the title and client name also say "Free".
+  // The Price cell itself (Client, Contact, Image, Licence, Price, Source, Date): the title and client name also say "Free".
   await expect(rows.getByRole("cell").nth(4)).toHaveText("Free");
 });
