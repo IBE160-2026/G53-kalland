@@ -1001,3 +1001,43 @@ Template:
 - **Rationale:** Repeatable, keeps the dev library clean, and measures the same server path as the Upload page. Free photos let anyone repeat the run; scaling the target lets a smaller trial run be judged fairly.
 - **Consequences:** The browser upload itself is not timed. Result recorded in the README: median 3.1 s, slowest 7.7 s, batch 6 min 14 s, 0 failed. `WORKER_CONCURRENCY` turned out to be unused (deferred).
 - **Trace:** S-7.2, PR #98, [session log](sessions/2026-12-01-7-2.md)
+
+## D-094: The cut line is drawn: every ranked FR is cut and takes its fallback
+- **Date:** 2026-12-01
+- **Status:** Accepted; the cut line partly superseded by D-096
+- **Context:** The PRD's 2026-11-30 checkpoint was to draw the cut line and set the freeze date (D-029, D-052). It was not done at the checkpoint. Story 7.3 needs the README to say which ranked FRs were cut and which SCs shrank. None of ranks 1–22 is built.
+- **Alternatives:** (a) Draw it now: every unbuilt rank is cut. (b) Cut ranks 6–22 and keep the planned ranks 1–5 as "not yet built", updating the README as each one ships. (c) Pause 7.3 and build planned ranks first.
+- **Decision:** (a). All of ranks 1–22 take their PRD fallback, FR-43 (stretch) is not built, and the README's "What v1 does not include" lists them with the SCs that shrank. The freeze date is not set yet.
+- **Rationale:** Marthe's choice, with two weeks to the deadline: it keeps 7.3 the last spine story, and the README tells the examiner exactly what v1 is. The fallbacks in the README were checked in code: FR-10b's own fallback (a plain warning) was never built, and FR-18 refuses a stale save rather than "last save wins".
+- **Consequences:** A rank built later must update the README's cut list. The PRD, epics and `sprint-status.yaml` still show the cut stories as planned or backlog; bringing them in line goes through `bmad-correct-course` (`deferred-work.md`). The freeze date still needs its own decision.
+- **Trace:** S-7.3, PR #100, [session log](sessions/2026-12-01-readme-fresh-clone.md)
+
+## D-095: Contacts land on My images, and the Overview page is removed
+- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Context:** FR-38a (the client dashboard, rank 4) is cut by D-094. Its fallback is "the contact lands on My images", but contacts still landed on `/overview`, an empty placeholder page with its own tab.
+- **Alternatives:** (a) Apply the fallback in Story 7.3. (b) Keep Overview, and have the README say it is empty in v1.
+- **Decision:** (a). Contacts land on `/my-images` (after login, a setup link and the client wordmark). The Overview page, its tab and its strings are removed, so `/overview` answers Not found.
+- **Rationale:** Marthe chose to apply the fallback so the examiner never lands on an empty page. Removing the tab and page as well was Claude's proposal in the spec, approved with it: once nobody lands there, an empty tab is dead UI.
+- **Consequences:** If FR-38a is built later, it brings back its own page and tab. The axe scan list and UJ-3 in `docs/accessibility.md` start at My images.
+- **Trace:** S-7.3, PR #100 (`8f39097`), [session log](sessions/2026-12-01-readme-fresh-clone.md)
+
+## D-096: The cut line moves to after rank 6, with an if-time list, and the freeze is 2026-12-10
+- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Context:** D-094 cut all ranks 1–22 and left the freeze date open. After the spine was merged (PR #100), the actual hours were measured: about 30 hours of active session time against ~99 h estimated. Marthe has Thursday 12-03 for hand tests and cleanup and Friday to Sunday (12-04 to 12-06) for building.
+- **Alternatives:** (a) Keep D-094: nothing more is built. (b) Build ranks in strict PRD order until the freeze. (c) Commit ranks 1–6 in an adjusted order, keep a short if-time list, and cut the risky ranks.
+- **Decision:** (c). Committed: 3.7 → 3.8 → 3.9 → 5.6 → 5.7 → 4.8. If time: 3.12 → 2.7 → 6.1 → 2.5 → 5.8 → 2.6 → 6.2. Cut for v1: 3.10, 3.11, 3.13, 3.14, 3.15, 6.3, 6.4, 6.5, 7.4 and FR-43. Code freeze at the end of 2026-12-10; a story not merged by then keeps its fallback.
+- **Rationale:** The measured pace leaves room. 5.7 moves ahead of 4.8 because revoke adds access-rule tests (S11–S14), and 4.8 re-adds a page D-095 just removed. The cheapest if-time stories go first. Worker, locks, geocoder and encrypted keys are too risky this late. Marthe chose the freeze date (Claude's suggestion) and kept 2.6 and 6.2 as if-time; Claude proposed the order, which Marthe accepted.
+- **Consequences:** Each story that ships updates the README's cut list. At the freeze, the final cut list is recorded in a D-entry. The placeholders for stories cut for v1 (`src/worker/`, `src/modules/places/`, `data/places/`, `WORKER_CONCURRENCY`, `APP_ENCRYPTION_KEY`) are removed on 12-03; `src/modules/activity/` goes too if 6.1 is not built. PRD, `epics.md`, `sprint-status.yaml` and `project-plan.md` are updated through the Sprint Change Proposal.
+- **Trace:** [Sprint Change Proposal](../../_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-01.md), branch `docs/correct-course-2026-12-01`, [session log](sessions/2026-12-01-after-the-spine.md)
+
+## D-097: The project plan's calendar was not followed; re-planning waited until the pace was known
+- **Date:** 2026-12-01
+- **Status:** Accepted
+- **Context:** `project-plan.md` (2026-10-28) planned v1 by 2026-12-05 and the build in weeks 46–48. It was not updated when D-026 moved the target to 2026-12-15. Planning ran to 2026-11-23, the spine was built in five days, and the 2026-11-30 checkpoint was not held as its own step.
+- **Alternatives:** (a) Re-plan at every slip. (b) Build as far as possible and re-plan once actual hours exist.
+- **Decision:** (b), as it was done in practice, recorded now. `project-plan.md` is marked superseded and gets a "What actually happened" section and the plan to the deadline.
+- **Rationale:** Marthe's choice. The estimates had already slipped once, and a re-plan on those estimates would have been as unreliable as the first; measured hours give a real basis for the cut line.
+- **Consequences:** The deviation is material for the reflection report. From now on the calendar in the Sprint Change Proposal and `project-plan.md` is the plan. Stories were not turned into GitHub issues; traceability goes through branches, `[S-x.y]` tags and story specs.
+- **Trace:** [Sprint Change Proposal](../../_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-01.md), branch `docs/correct-course-2026-12-01`, [session log](sessions/2026-12-01-after-the-spine.md)
