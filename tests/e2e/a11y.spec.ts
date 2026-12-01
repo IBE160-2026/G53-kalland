@@ -198,6 +198,8 @@ const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; set
   { name: "Checkout", path: "/find-images", h1: "Check out", as: fixtureUsers.jonas, setup: openCheckout },
   { name: "Checkout confirmation", path: "/find-images", h1: "Licence recorded", as: fixtureUsers.jonas, setup: openConfirmation },
   { name: "Licences", path: "/licences", h1: "Licences", as: fixtureUsers.ida },
+  // Jonas's client holds the seed's licences, so the table has rows and a terms button on each.
+  { name: "Client Licences", path: "/licence-history", h1: "Licences", as: fixtureUsers.jonas },
   { name: "404", path: "/find-images?image=00000000-0000-7000-8000-000000000000", h1: "Not found", as: fixtureUsers.jonas },
 ];
 

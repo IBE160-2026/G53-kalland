@@ -80,7 +80,7 @@ test.describe("client shell", () => {
     expect((await box(name.getByText("Fjordkaffe AS"))).y).toBeLessThan((await box(name.getByText("Image portal"))).y);
 
     const nav = bar.getByRole("navigation", { name: "Main" });
-    await expect(nav.getByRole("link")).toHaveText(["Overview", "My images", "Find images"]);
+    await expect(nav.getByRole("link")).toHaveText(["Overview", "My images", "Find images", "Licences"]);
     await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
     await expect(bar.getByRole("searchbox", { name: "Search images" })).toHaveAttribute("placeholder", "Search images");
     await expect(bar.getByRole("button", { name: firstName(fixtureUsers.jonas) })).toBeVisible();

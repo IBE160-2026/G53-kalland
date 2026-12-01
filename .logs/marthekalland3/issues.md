@@ -140,3 +140,7 @@
 - [ ] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — flaky e2e: `walls.spec.ts:70` (tile opens with Enter, closes with Space at 1024 px) failed once in CI on PR #92
 - [ ] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — Library Archive/Restore refreshes on a Conflict outside the transition (same race as the stale-tab save); not changed
 - [ ] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — flaky e2e: find-images "filters apply at once" (from 4.5) still unexplained
+- [ ] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — check story 5.4 by hand with `docker compose up`: Jonas opens Licences, sees the seeded licences, opens the terms; check the table at 360 px
+- [ ] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — client licence history has no paging; adopt Story 5.5's table pager
+- [ ] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — no page test renders a non-visible licence row as plain text or "Given by the agency"; add with 5.7's revoke / a staff-grant flow
+- [ ] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — README's story list stops at 4.1 and its test counts are stale

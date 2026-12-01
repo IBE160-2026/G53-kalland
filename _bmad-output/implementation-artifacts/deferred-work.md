@@ -92,3 +92,19 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-2-contacts-download-client-copies-with-no-location-data.md`
   summary: Staff Licences shows a 0 USD free-download licence as "0.00 USD" instead of "Free".
   evidence: `formatPrice` (src/modules/licences/money.ts:11) has no free branch; the 5.2 seed adds three free_download licences at 0, and the UX spec shows "Free" for free licences. Belongs to 5.3–5.5.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-4-contacts-see-their-client-s-licence-history.md`
+  summary: The client licence history (`/licence-history`) has no paging; adopt the 50-per-page table pager once Story 5.5 builds it.
+  evidence: The epic convention pages tables at 50 with `?page=`, but 5.4's ACs do not ask for it and no table pager exists yet (only the wall's `WallPagination`).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-4-contacts-see-their-client-s-licence-history.md`
+  summary: No page test renders a client licence-history row whose image is no longer visible (title as plain text, no link).
+  evidence: Only a revoke makes a licensed image non-visible; add the e2e assertion with Story 5.7's revoke flow. `visibleImageIds` is proven at module level.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-4-contacts-see-their-client-s-licence-history.md`
+  summary: No test renders "Given by the agency" for a licence without a contact on the client Licences tab.
+  evidence: No v1 flow creates a `staff_grant` licence; cover it with the first flow that does (e.g. 5.7 or a staff grant).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-4-contacts-see-their-client-s-licence-history.md`
+  summary: README's story list stops at 4.1 and its test counts are stale (782 Vitest / 173 Playwright).
+  evidence: README.md lines 15 and 38; stories 4.2–5.3 added features and tests without updating them.

@@ -459,6 +459,21 @@
     "noContact": "None",
     "free": "Free"
   },
+  "licenceHistory": {
+    "title": "Licences",
+    "caption": "Your organisation's licences, newest first",
+    "image": "Image",
+    "licenceType": "Licence",
+    "price": "Price",
+    "date": "Date",
+    "contact": "Contact",
+    "terms": "Terms",
+    "free": "Free",
+    "byAgency": "Given by the agency",
+    "empty": "No licences yet. You get one when you download a free image or check out.",
+    "emptyAction": "Find images",
+    "termsFor": "Read the terms for {title}"
+  },
   "clients": {
     "title": "Clients",
     "list": "Client list",
