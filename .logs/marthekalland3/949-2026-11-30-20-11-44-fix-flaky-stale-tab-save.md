@@ -40,4 +40,4 @@ The user asked to fix the merge conflict on PR #107, then to check the other ope
 - One local re-run without a stack reset failed all 40 runs at login (`Incorrect email or password` after many Ida logins); resetting the stack fixed it. Not a product bug.
 
 ### Open items
-Ingen.
+None.
