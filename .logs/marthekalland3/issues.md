@@ -186,3 +186,5 @@
 - [ ] 2026-12-05 [cart](938-2026-12-05-15-34-41-cart.md) — test the `AlreadyHeld` rollback path in `checkOutCart` once a grant that skips the client lock exists (staff grant, 5.7/2.5)
 - [ ] 2026-12-05 [cart](938-2026-12-05-15-34-41-cart.md) — a cart line added or repriced in another tab after the checkout page loaded is checked out unseen (accepted for v1)
 - [ ] 2026-12-05 [cart](938-2026-12-05-15-34-41-cart.md) — Story 6.2: the price-change message hard-codes USD and reads "from 90 to 90 USD" for a licence-type change at the same price
+- [ ] 2026-12-05 [revoke-licence](937-2026-12-05-20-05-01-revoke-licence.md) — e2e-test for Revoke-dialogen etter en Conflict mangler (deferred-work.md)
+- [ ] 2026-12-05 [revoke-licence](937-2026-12-05-20-05-01-revoke-licence.md) — story 5.6 står som `review` i sprint-status.yaml selv om PR #117 er merget

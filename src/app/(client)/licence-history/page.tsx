@@ -10,7 +10,8 @@ import { LicenceTermsDialog } from "../find-images/licence-terms-dialog";
 
 // The client's Licences tab (FR-33, UX-DR-40, UX-DR-47): every licence of the contact's client, newest
 // first, from the facts stored with each licence. Never filtered by visibility; a title links to the image
-// only while access says the client can still see it. The terms open in the version that was accepted.
+// only while access says the client can still see it. The terms open in the version that was accepted. A
+// licence the agency revoked stays, with "Removed by the agency" under its title (FR-25, S12).
 // At /licence-history because the staff Licences tab owns /licences.
 export default async function LicenceHistoryPage() {
   const actor = await requireContact();
@@ -58,6 +59,7 @@ export default async function LicenceHistoryPage() {
                     ) : (
                       row.imageTitle
                     )}
+                    {row.revoked && <span className="licence-removed">{t("removed")}</span>}
                   </TableCell>
                   <TableCell>{row.licenceTypeName}</TableCell>
                   <TableCell>{row.priceMinor === 0 ? t("free") : formatPrice(row.priceMinor, row.currency)}</TableCell>

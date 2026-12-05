@@ -11,11 +11,20 @@ import { StatusTag } from "@/app/_components/status-tag";
 import type { DraftFieldErrorKey, DraftFieldErrors, DraftFields, DraftKeyword, ImageEditField, LibraryImage } from "@/modules/images";
 import { CameraData } from "../upload/upload-details";
 import { AccessControls, type AccessValue } from "./access-controls";
-import { archiveImageAction, publishImageAction, restoreImageAction, saveImageEditsAction, type SaveImageEditsResult } from "./actions";
+import {
+  archiveImageAction,
+  publishImageAction,
+  restoreImageAction,
+  revokeLicencesAction,
+  saveImageEditsAction,
+  type SaveImageEditsResult,
+} from "./actions";
 import { LIBRARY_LEAVE_EVENT } from "./library-href";
+import type { ImageLicence } from "./load-image";
 import { metadataValuesOf, MetadataFields, type MetadataValues, type TextName } from "./metadata-fields";
 import { processingTag } from "./processing-tag";
 import { PublishDialog } from "./publish-dialog";
+import { RevokeDialog } from "./revoke-dialog";
 import { UnsavedDialog } from "./unsaved-dialog";
 
 const UNFINISHED: LibraryImage["processingState"][] = ["uploading", "queued", "generating"];
@@ -70,6 +79,8 @@ function leavingHref(event: MouseEvent): string | null {
 // tab) opens the Unsaved-changes dialog, and reload or close asks the browser's leave-page question.
 // In view mode the header's more-actions menu archives or restores the image (FR-26, Story 4.2), with no
 // confirmation since both are reversible; the panel stays on the image and focus returns to the menu.
+// While the image has active licences the menu also offers "Revoke licences" (FR-25, Story 5.7), which
+// opens the Revoke dialog; the status line then announces how many were revoked.
 // The "page" variant is the staff image page (/library/<id>, Story 4.3): an h1 title and the preview
 // (at most 800 px) instead of the thumbnail; the "panel" variant links to it (`openHref`, which keeps the
 // Library's search, filters and page) with an icon in the header.
@@ -89,7 +100,7 @@ export function DetailsPanel({
   fields: DraftFields;
   latestRun: { provider: string; promptVersion: string } | null;
   activeClients: { id: string; name: string }[];
-  activeLicences: number;
+  activeLicences: ImageLicence[];
   paidPrice: string | null;
 }) {
   const t = useTranslations("library");
@@ -108,10 +119,15 @@ export function DetailsPanel({
   const [edit, setEdit] = useState<{ initial: EditValue; value: EditValue } | null>(null);
   const [errors, setErrors] = useState<DraftFieldErrors>({});
   // What the status line announces after the last action.
-  const [saved, setSaved] = useState<"saved" | "archived" | "restored" | null>(null);
+  const [saved, setSaved] = useState<"saved" | "archived" | "restored" | "revoked" | null>(null);
+  const [revokedCount, setRevokedCount] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [revokeOpen, setRevokeOpen] = useState(false);
+  const [revokeError, setRevokeError] = useState<string | null>(null);
+  // A new Revoke dialog (all ticked, no reason) each time it opens.
+  const [revokeKey, setRevokeKey] = useState(0);
   // Where a guarded link was going, while the Unsaved-changes dialog is open.
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
   // Where focus goes after the next render.
@@ -341,6 +357,39 @@ export function DetailsPanel({
     });
   }
 
+  function openRevoke() {
+    setMenuOpen(false);
+    setRevokeError(null);
+    setRevokeKey((key) => key + 1);
+    setRevokeOpen(true);
+  }
+
+  function closeRevoke() {
+    setRevokeOpen(false);
+    focusTarget.current = "more";
+  }
+
+  // Revokes the ticked licences. A refused reason stays in the dialog; a Conflict (a licence was revoked
+  // meanwhile) closes it with the message and loads the current licences.
+  function revoke(licenceIds: string[], reason: string) {
+    setSaved(null);
+    startTransition(async () => {
+      const result = await revokeLicencesAction({ imageId: image.id, licenceIds, reason });
+      if (result.error && result.error !== "errors.conflict") {
+        setRevokeError(result.error);
+        return;
+      }
+      setRevokeOpen(false);
+      setError(result.error ?? null);
+      if (result.error) router.refresh();
+      else {
+        setRevokedCount(result.revoked ?? 0);
+        setSaved("revoked");
+      }
+      focusTarget.current = "more";
+    });
+  }
+
   // The last input staff changed, for "Keep editing".
   function rememberEdited(event: FormEvent<HTMLDivElement>) {
     if (event.target instanceof HTMLElement) lastEdited.current = event.target;
@@ -355,6 +404,10 @@ export function DetailsPanel({
   // menu (view mode only).
   const openLink = onPage ? undefined : openHref;
   const hasActions = openLink !== undefined || !edit;
+  const canRevoke = activeLicences.length > 0;
+  const moreActionsLabel = archived
+    ? canRevoke ? "panel.moreActionsRestoreRevoke" : "panel.moreActionsRestore"
+    : canRevoke ? "panel.moreActionsArchiveRevoke" : "panel.moreActionsArchive";
 
   return (
     <section className="details-panel" data-variant={variant} aria-labelledby={titleId}>
@@ -380,7 +433,7 @@ export function DetailsPanel({
                   data-size="sm"
                   icon
                   popoverTarget={menuId}
-                  aria-label={t(archived ? "panel.moreActionsRestore" : "panel.moreActionsArchive")}
+                  aria-label={t(moreActionsLabel)}
                   disabled={pending}
                 >
                   <MoreIcon />
@@ -392,6 +445,11 @@ export function DetailsPanel({
                         {t(archived ? "panel.restore" : "panel.archive")}
                       </Dropdown.Button>
                     </Dropdown.Item>
+                    {canRevoke && (
+                      <Dropdown.Item>
+                        <Dropdown.Button onClick={openRevoke}>{t("panel.revoke")}</Dropdown.Button>
+                      </Dropdown.Item>
+                    )}
                   </Dropdown.List>
                 </Dropdown>
               </>
@@ -416,7 +474,7 @@ export function DetailsPanel({
         <StatusTag state={image.status}>{t(`tag.${image.status}`)}</StatusTag>
         {processing && <StatusTag state={processing}>{t(`tag.${processing}`)}</StatusTag>}
         <span role="status" className="save-status" data-state={saved ? "saved" : undefined}>
-          {saved ? t(`panel.${saved}`) : ""}
+          {saved === "revoked" ? t("panel.revoked", { n: revokedCount }) : saved ? t(`panel.${saved}`) : ""}
         </span>
       </div>
 
@@ -582,6 +640,19 @@ export function DetailsPanel({
         onConfirm={publish}
         onCancel={() => setDialogOpen(false)}
       />
+      {canRevoke && (
+        <RevokeDialog
+          key={revokeKey}
+          open={revokeOpen}
+          status={image.status}
+          visibility={image.visibility}
+          licences={activeLicences}
+          pending={pending}
+          error={revokeError}
+          onConfirm={revoke}
+          onCancel={closeRevoke}
+        />
+      )}
       <UnsavedDialog
         open={leaveTo !== null}
         title={image.title}

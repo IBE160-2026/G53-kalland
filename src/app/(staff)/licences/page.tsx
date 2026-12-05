@@ -1,4 +1,4 @@
-import { Heading, Link, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@digdir/designsystemet-react";
+import { Heading, Link, Table, Tag, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@digdir/designsystemet-react";
 import NextLink from "next/link";
 import { getTranslations } from "next-intl/server";
 import { EmptyState, PageMain } from "@/app/_components/shell/shell";
@@ -20,7 +20,8 @@ import { LicencesPagination } from "./licences-pagination";
 // The staff Licences tab (FR-41, UX-DR-42, UX-DR-47): the transaction log, newest first and 50 a page, from
 // the facts stored with each licence, narrowed by client, a date range and Paid only. The filters live only
 // in the URL (`?client=&from=&to=&paid=1&page=`); bad values are dropped and a page past the end shows the
-// last page. A free licence's price shows as "Free". Revoked rows come with Story 5.7.
+// last page. A free licence's price shows as "Free". The Status column says Active, or Revoked with who,
+// when and why, plus "Credit flagged" for a revoked paid licence (FR-25, Story 5.7).
 export default async function LicencesPage({ searchParams }: PageProps<"/licences">) {
   const actor = await requireStaff();
   const t = await getTranslations("licences");
@@ -67,6 +68,7 @@ export default async function LicencesPage({ searchParams }: PageProps<"/licence
                   <TableHeaderCell>{t("price")}</TableHeaderCell>
                   <TableHeaderCell>{t("source")}</TableHeaderCell>
                   <TableHeaderCell>{t("date")}</TableHeaderCell>
+                  <TableHeaderCell>{t("status")}</TableHeaderCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -79,6 +81,27 @@ export default async function LicencesPage({ searchParams }: PageProps<"/licence
                     <TableCell>{row.priceMinor === 0 ? t("free") : formatPrice(row.priceMinor, row.currency)}</TableCell>
                     <TableCell>{t(`sources.${row.source}`)}</TableCell>
                     <TableCell>{formatOsloDateTime(row.createdAt)}</TableCell>
+                    <TableCell>
+                      {row.revokedAt ? (
+                        <div className="licence-status">
+                          <span className="licence-status-tags">
+                            <Tag data-color="danger" data-size="sm">
+                              {t("statusRevoked")}
+                            </Tag>
+                            {row.creditFlagged && (
+                              <Tag data-color="warning" data-size="sm">
+                                {t("statusCreditFlagged")}
+                              </Tag>
+                            )}
+                          </span>
+                          <span className="licence-status-detail">
+                            {t("statusRevokedBy", { name: row.revokedByName ?? "", date: formatOsloDateTime(row.revokedAt), reason: row.revokeReason ?? "" })}
+                          </span>
+                        </div>
+                      ) : (
+                        t("statusActive")
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
