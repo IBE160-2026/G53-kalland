@@ -18,7 +18,7 @@ What v1 does:
 
 - **Staff** upload JPEG and PNG files in batches. Each file is stored unchanged, with a thumbnail and a preview, and an AI provider writes its title, description, alt text and keywords: the mock by default, or Claude with an API key. Staff check and correct the metadata (with autosave on Upload), decide who can see each image (Internal only, Restricted to chosen clients, or Public) and whether it is free or paid, and publish it. Identical files are refused, and a failed AI call fails only that image, with its reason.
 - **Staff** search and filter the Library, edit any image, archive and restore images, open an image's full page and download a staff copy with the current metadata. They manage clients and their contacts (no email is sent: staff copy a setup link to the contact), and read every licence in the Licences tab, filtered by client, date and price.
-- **Contacts** land on My images, the images their client may use. Find images searches and filters everything their client may see, with prices. They download their own and free images as client copies with no location data (the first download of a free image records a free licence), license a paid image through checkout (no payment is taken), and see their client's licences in Licences.
+- **Contacts** land on Overview: their client's own images, its licences and what is new since they last looked. My images lists the images their client may use, and Find images searches and filters everything their client may see, with prices. They download their own and free images as client copies with no location data (the first download of a free image records a free licence), license a paid image through checkout (no payment is taken), and see their client's licences in Licences.
 - Contacts can never reach staff pages or data, and an image their client may not see answers Not found.
 
 v1 does not include everything the PRD planned; see [What v1 does not include](#what-v1-does-not-include). The build history is in the story specs in [`_bmad-output/implementation-artifacts/`](_bmad-output/implementation-artifacts/), tracked in [`sprint-status.yaml`](_bmad-output/implementation-artifacts/sprint-status.yaml).
@@ -51,13 +51,13 @@ Two short walks show the whole flow with the seed data and no API key. Log in at
 1. Log in as Ida (`ida@agency.example`). Open **Upload**, choose **Choose files** and pick one JPEG or PNG file of your own. Do not use the photos in `src/db/seed/images/` (each is refused with "*name* is already in the library.") or a file with the same name as one of them (the mock answers with that photo's fixture metadata). Avoid `fail` and `slow` in the file name: the mock fails or delays those on purpose.
 2. Each file row shows its progress (Uploading, Queued, Generating) and ends **Ready** a few seconds later. The mock provider has written its placeholder metadata ("Placeholder title from the mock AI").
 3. Open **Library**. Your file is the first tile (newest first). Select it, choose **Edit**, set **Visibility** to **Public** and **Price** to **Paid** (90 USD, ex VAT), and choose **Save changes**. Then choose **Publish this image**. The tag changes to Published.
-4. Log out (the account menu, top right), and log in as Jonas (`jonas@fjordkaffe.example`, Fjordkaffe AS). He lands on **My images**. Open **Find images** and search for `placeholder`. Select your image (it shows 90 USD) and choose **Add to cart**. The panel says **In cart**, and the **Cart** button in the top bar shows 1.
+4. Log out (the account menu, top right), and log in as Jonas (`jonas@fjordkaffe.example`, Fjordkaffe AS). He lands on **Overview**. Open **Find images** and search for `placeholder`. Select your image (it shows 90 USD) and choose **Add to cart**. The panel says **In cart**, and the **Cart** button in the top bar shows 1.
 5. Choose **Cart**, then **Go to checkout**. On **Check out**, tick "I accept the licence terms for these images on behalf of my organisation" and choose **Check out**. The page says **Licences recorded** and lists your image with **Download**, and back in Find images the tile says "Yours to download".
 6. Log in as Ida again and open **Licences**. The licence is the top row: your image, Fjordkaffe AS, Jonas Fjell, Standard commercial use, 90 USD.
 
 **SC-4, self-serve** (a contact on their own, with no action from staff):
 
-1. Log in as Jonas. **My images** shows Fjordkaffe's own images, such as "Coastline from a plane window" (A3).
+1. Log in as Jonas. He lands on **Overview**; open **My images**, which shows Fjordkaffe's own images, such as "Coastline from a plane window" (A3).
 2. Open **Find images** and search for the keyword `beach`. "Low tide in a quiet bay" (A2) is public and paid.
 3. Download an own image: search for `fjord`, select "Coastline from a plane window" and choose **Download**. The file is a client copy with no location data.
 4. Buy a paid one: select "Low tide in a quiet bay", choose **Add to cart**, then **Cart** and **Go to checkout**, tick the terms and choose **Check out**. It now shows in **Licences** (Jonas's) and is yours to download.
@@ -154,9 +154,9 @@ With `SEED_ON_START=true` (the default), the app creates these demo users when i
 | --- | --- | --- | --- |
 | `ida@agency.example` | staff | – | `/library` |
 | `per@agency.example` | staff | – | `/library` |
-| `jonas@fjordkaffe.example` | contact | Fjordkaffe AS | `/my-images` |
-| `kari@fjordkaffe.example` | contact | Fjordkaffe AS | `/my-images` |
-| `emil@nordlys.example` | contact | Nordlys Sykkel AS | `/my-images` |
+| `jonas@fjordkaffe.example` | contact | Fjordkaffe AS | `/overview` |
+| `kari@fjordkaffe.example` | contact | Fjordkaffe AS | `/overview` |
+| `emil@nordlys.example` | contact | Nordlys Sykkel AS | `/overview` |
 | `liv@gammelkunde.example` | contact | Gammel Kunde AS (inactive) | refused: "Your account is not active." |
 
 The seed gives each client a made-up but valid org number (Fjordkaffe AS `921 456 786`), a billing email, Ida as account manager and a short staff note (which the role tests look for in contact pages). The seed runs only on a database without users, so the details appear on a fresh database: run `docker compose down -v`, then start again.
@@ -221,14 +221,13 @@ Staff and client pages target WCAG 2.1 A and AA (NFR-5a). The e2e tests run an a
 
 ### What v1 does not include
 
-The PRD ranks the features after the spine (the minimum usable v1) and gives each a fallback ([PRD, Release Stages](_bmad-output/planning-artifacts/prds/prd-g53-kalland-2026-11-18/prd.md#minimum-usable-v1-and-priority-order)). The cut line was drawn on 2026-12-01: the whole spine is built, and none of the 22 ranked features was. Rank 5, FR-31 Cart, and rank 6, FR-25 Revoke, have been built since (Stories 5.6 and 5.7). The others take their fallback:
+The PRD ranks the features after the spine (the minimum usable v1) and gives each a fallback ([PRD, Release Stages](_bmad-output/planning-artifacts/prds/prd-g53-kalland-2026-11-18/prd.md#minimum-usable-v1-and-priority-order)). The cut line was drawn on 2026-12-01: the whole spine is built, and none of the 22 ranked features was. Rank 4, FR-38a Dashboard, rank 5, FR-31 Cart, and rank 6, FR-25 Revoke, have been built since (Stories 4.8, 5.6 and 5.7). The others take their fallback:
 
 | Rank | FR | What v1 does instead |
 | --- | --- | --- |
 | 1 | FR-9 Batch settings | Every upload starts as Internal only and free; staff change each image afterwards |
 | 2 | FR-14 Output checks | Only the provider's JSON schema is checked; staff review the metadata |
 | 3 | FR-16b Retry | Staff fill in a failed image's fields by hand |
-| 4 | FR-38a Dashboard | Contacts land on My images |
 | 7 | FR-13 Place names | No place name is looked up; GPS is still stored, and staff can type a place name |
 | 8 | FR-42a Action log | Actions are not recorded (licences and AI runs are still stored) |
 | 9 | FR-7 Client card | The client page with its details and contacts; licences in the Licences tab |

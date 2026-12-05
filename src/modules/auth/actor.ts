@@ -17,5 +17,5 @@ export const LOGIN_PATH = "/login";
 
 // Reads only the role: it picks a path and asserts nothing, so it takes no whole Actor (Story 2.4).
 export function landingPathFor({ role }: Pick<Actor, "role">): string {
-  return role === "staff" ? "/library" : "/my-images";
+  return role === "staff" ? "/library" : "/overview";
 }

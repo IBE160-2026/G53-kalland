@@ -35,6 +35,13 @@ export function visibleTo(clientId: string): SQL {
   )!;
 }
 
+// "Visible since" for the client (AD-6): the latest of when the image was published, when it last became
+// public, and when the client was put on its restricted list. greatest() skips nulls, so a missing one
+// does not count. Meant for rows that visibleTo already let through.
+export function visibleSince(clientId: string): SQL<Date> {
+  return sql<Date>`greatest(${images.publishedAt}, ${images.visibleToAllSince}, (select ic.added_at from ${imageClients} ic where ic.image_id = ${images}.id and ic.client_id = ${clientId}))`;
+}
+
 export type AccessFlags = { own: boolean; canDownload: boolean; canBuy: boolean };
 
 // The flags of an image that is visible to the client (every row that reaches this is published, or own):

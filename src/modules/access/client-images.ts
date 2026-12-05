@@ -6,7 +6,7 @@ import { DEFAULT_TENANT_ID } from "@/db/tenant";
 import { assertContact, type Actor } from "@/modules/auth";
 import { buildSearchCondition, CLIENT_SEARCH_FIELDS, displayTitle, LIBRARY_PAGE_SIZE, pageWindow, parseTerms } from "@/modules/images";
 import { clientFilterCondition, NO_CLIENT_FILTERS, type ClientFilters } from "./client-filters";
-import { accessFlags, ownedBy, visibleTo, type AccessFlags } from "./visibility";
+import { accessFlags, ownedBy, visibleSince, visibleTo, type AccessFlags } from "./visibility";
 
 // A paid image's price from its licence type (AD-6, AD-18), or "free".
 export type ClientPrice = { licenceTypeId: string; priceMinor: number; currency: string } | "free";
@@ -131,6 +131,21 @@ export async function listClientImages(
     .offset(window.offset);
   const paidPrice = await currentPrice(db);
   return { items: rows.map((row) => toClientImage(row, paidPrice)), total, page: window.page, pageCount: window.pageCount };
+}
+
+// The Overview's New section (FR-38a): the images visible to the contact's client whose "visible since" is
+// on or after `since`, newest "visible since" first, at most `limit`, with the total from the same condition.
+export async function listNewClientImages(actor: Actor, since: Date, limit: number): Promise<{ items: ClientImage[]; total: number }> {
+  assertContact(actor);
+  const db = getDb();
+  const where = and(visibleTo(actor.clientId), sql`${visibleSince(actor.clientId)} >= ${since.toISOString()}::timestamptz`);
+  const [{ total }] = await db.select({ total: count() }).from(images).where(where);
+  const rows = await selectClientRows(db, actor.clientId)
+    .where(where)
+    .orderBy(desc(visibleSince(actor.clientId)), desc(images.id))
+    .limit(limit);
+  const paidPrice = await currentPrice(db);
+  return { items: rows.map((row) => toClientImage(row, paidPrice)), total };
 }
 
 // How many of the visible images are the client's own (the sidebars' note, UX-DR-8).

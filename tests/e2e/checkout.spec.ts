@@ -102,7 +102,7 @@ test("a contact collects images in the cart, keeps it across logins, and checks 
   await own.getByRole("button", { name: "Log out" }).click();
   await expect(own).toHaveURL(/\/login/);
   await fillLogin(own, contact.email, contact.password);
-  await expect(own).toHaveURL(/\/my-images$/);
+  await expect(own).toHaveURL(/\/overview$/);
   await expect(cartLink(own, 1)).toBeVisible();
 
   // Another contact never sees this cart.

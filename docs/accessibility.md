@@ -19,10 +19,8 @@ How CRM-DAM is checked against WCAG 2.1 level A and AA (NFR-5a, Story 7.1): an a
 | Upload | New batch, file row, Details panel, editor with an inline error, accordion at 1000 px, duplicate selected |
 | Clients | Clients, client page, new client, edit client, new contact, contact added with its setup link, edit contact |
 | Licences | Licences, filtered, no match |
-| Client | My images, Find images (filtered, no match, Details panel, own image, free image, inline details at 1000 px, licence terms dialog), Checkout, Checkout confirmation, client Licences |
+| Client | Overview (Details panel), My images, Find images (filtered, no match, Details panel, own image, free image, inline details at 1000 px, licence terms dialog), Checkout, Checkout confirmation, client Licences |
 | Errors | 403, client 404, staff 404 |
-
-The client Overview page was removed in Story 7.3 (FR-38a is cut, and its fallback lands contacts on My images), so it is no longer scanned. The manual passes below predate that and still name it.
 
 Found and fixed by the scan in Story 7.1 (2026-12-01): on the Clients pages, the contact count of the selected client in the sidebar was subtle text on the active surface, under 4.5:1 (`color-contrast`); it now uses the default text colour.
 
@@ -47,12 +45,14 @@ Walk list, by user journey:
 2. **UJ-2, Ida uploads a client shoot.** Upload → Choose files (keyboard only, no drag) → file rows → select a row → edit title, alt text, keywords (add and remove a chip) → Next image → Publish this image → the missing-metadata dialog (Escape, then confirm) → a duplicate row → Remove from this list.
 3. **UJ-1, Ida finds images for a leaflet.** Header search → Filters drawer (open, choose filters, Escape) → chips (remove one, Clear filters) → captions switch → tiles → Details panel → Edit → change visibility, clients and price → Save changes → leave with unsaved changes (the dialog: Keep editing, Discard) → Open full image page → pagination.
 4. **UJ-4, Ida onboards a client.** Clients → Add client (an invalid org number, then valid) → Add contact → Copy link → Edit contact → Deactivate and Reactivate → New setup link. In a private window: open the link → Set password (too short, then valid).
-5. **UJ-3, Jonas buys images.** My images → Find images → search and filters → a paid image's Details panel → Read the licence terms (dialog, Escape) → License this image → checkout (accept the terms, Check out) → confirmation → My images → Download → Licences → the terms of a licence.
+5. **UJ-3, Jonas buys images.** Overview → Find images → search and filters → a paid image's Details panel → Read the licence terms (dialog, Escape) → License this image → checkout (accept the terms, Check out) → confirmation → My images → Download → Licences → the terms of a licence.
 6. **Errors.** A staff page as Jonas (403), an unknown image (404), `/login?reason=expired`.
 
 ## Results
 
 The pass on 2026-12-01 was walked by Claude through Claude in Chrome, at Marthe's request, on the dev stack started from the Story 7.1 branch. Chrome cannot make a window narrower than 500 px, so the 360 px pass loaded each page in a 360 px wide same-origin frame (same session) and measured overflow and drawer behaviour there. Focus order and rings were read from a focus log and screenshots; screen-reader output was not heard, only the ARIA that drives it was checked. Actions that write data (Save changes, uploading files, adding clients or contacts, Check out, Download) were not taken on the dev data; the e2e tests cover them.
+
+The manual passes below predate the Story 4.8 Overview (the "Overview" they name is the earlier empty page); the new Overview is covered by the axe scan only.
 
 | Date | Who | Width | Pages | Findings | Fixes |
 |---|---|---|---|---|---|

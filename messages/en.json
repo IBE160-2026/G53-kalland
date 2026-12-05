@@ -34,6 +34,7 @@
     "library": "Library",
     "upload": "Upload",
     "clients": "Clients",
+    "overview": "Overview",
     "myImages": "My images",
     "findImages": "Find images",
     "licences": "Licences"
@@ -414,6 +415,31 @@
       "next": "Next image",
       "closeDetails": "Close details"
     }
+  },
+  "overview": {
+    "welcomeBack": "Welcome back, {name}",
+    "welcome": "Welcome, {name}",
+    "subLine": "{client}. Your last login was {date}.",
+    "subLineFirst": "{client}.",
+    "myImages": "My images",
+    "findImages": "Find images",
+    "newTitle": "New for {client}",
+    "newLabel": "New images",
+    "newSinceLogin": "{n, plural, one {# image} other {# images}} made available to you since your last login",
+    "newLast30": "{n, plural, one {# image} other {# images}} made available to you in the last 30 days",
+    "newEmptySinceLogin": "Nothing new since your last login.",
+    "newEmptyLast30": "Nothing new in the last 30 days.",
+    "ownTitle": "Your images",
+    "ownLabel": "Your newest images",
+    "ownCount": "{n, plural, one {# image} other {# images}} {client} can download as often as it needs",
+    "ownEmpty": "You have no images of your own yet.",
+    "ownLink": "See all in My images",
+    "licencesTitle": "Licences",
+    "licencesCount": "{n, plural, one {# licence} other {# licences}} for {client}",
+    "licencesEmpty": "No licences yet.",
+    "licencesLink": "See all licences",
+    "licenceLine": "{date}, {who}",
+    "byAgency": "the agency"
   },
   "myImages": {
     "title": "My images",

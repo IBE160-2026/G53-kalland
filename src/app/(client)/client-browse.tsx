@@ -8,7 +8,6 @@ import { EmptyState, PageMain } from "@/app/_components/shell/shell";
 import { ContextSidebar } from "@/app/_components/shell/sidebar";
 import { ActiveFilters, type ActiveFilterChip } from "@/app/_components/wall/active-filters";
 import { formatDay } from "@/app/_components/wall/format-day";
-import { getDb } from "@/db/client";
 import {
   countOwnImages,
   getClientImage,
@@ -20,57 +19,14 @@ import {
 } from "@/modules/access";
 import { getShowCaptions } from "@/modules/accounts";
 import type { Actor } from "@/modules/auth";
-import { cartTotal, currentLicenceText, currentLicenceType, formatPrice, getActiveImageLicence, listCart, type CartLine } from "@/modules/licences";
-import { altFor } from "@/modules/images";
+import { listCart } from "@/modules/licences";
 import { clientHref, clientPageParam, type ClientWallBase } from "./client-href";
 import { ClientFilterSidebar } from "./client-filters";
-import { ClientDetailsPanel, type PanelLicence } from "./find-images/client-details-panel";
-import { ClientWall, type ClientTile } from "./find-images/client-wall";
+import { clientTile, panelLicence } from "./client-panel";
+import { ClientDetailsPanel } from "./find-images/client-details-panel";
+import { ClientWall } from "./find-images/client-wall";
 
 type Translate = Awaited<ReturnType<typeof getTranslations>>;
-
-function priceLabel(image: ClientImage, free: string): string {
-  return image.price === "free" ? free : formatPrice(image.price.priceMinor, image.price.currency);
-}
-
-const licenceDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
-
-// What the panel offers for the selected image, by its access layout (UX-DR-34): the licence option of a
-// buyable image with the contact's cart, the licence card of an own image (the client's active licence, or
-// "Made for you" for an own image with no licence, A4), or the free card of a public free image (A1). Name
-// and terms of a free or buyable image are the current licence type's, the same type access prices paid
-// images by; an own image's come from the client's licence. Nothing comes from the request.
-async function panelLicence(t: Translate, actor: Actor, image: ClientImage, cart: CartLine[]): Promise<PanelLicence> {
-  const db = getDb();
-  const type = await currentLicenceType(db);
-  const free = t("findImages.free");
-  if (image.own) {
-    const held = await getActiveImageLicence(actor, image.id);
-    if (held) {
-      return {
-        kind: "own",
-        name: held.licenceTypeName,
-        priceLabel: held.priceMinor === 0 ? free : formatPrice(held.priceMinor, held.currency),
-        line: t("findImages.licence.licensedOn", { date: licenceDate.format(held.createdAt) }),
-        text: held.text,
-        grantsOnDownload: false,
-      };
-    }
-  }
-  const text = type ? ((await currentLicenceText(db, type.id))?.body ?? null) : null;
-  // Own with no licence (A4): its first download records a free licence under the current terms (Story 5.3).
-  if (image.own) {
-    return { kind: "own", name: type?.name ?? "", priceLabel: free, line: t("findImages.licence.madeFor"), text, grantsOnDownload: true };
-  }
-  if (image.price === "free") return { kind: "free", name: type?.name ?? "", priceLabel: free, text };
-  return {
-    kind: "buyable",
-    name: type?.name ?? "",
-    priceLabel: formatPrice(image.price.priceMinor, image.price.currency),
-    text,
-    cart: { inCart: cart.some((line) => line.imageId === image.id), count: cart.length, totalLabel: cartTotal(cart) },
-  };
-}
 
 // The active search and filters as toolbar chips, each with the address that clears it alone (page 1, no
 // image selected).
@@ -136,16 +92,7 @@ export async function ClientBrowse({
   ]);
   const inCart = new Set(cart.map((line) => line.imageId));
   const free = t("findImages.free");
-  const tiles: ClientTile[] = list.items.map((image) => ({
-    id: image.id,
-    title: image.title,
-    alt: altFor(image),
-    width: image.width,
-    height: image.height,
-    own: image.own,
-    inCart: inCart.has(image.id),
-    priceLabel: priceLabel(image, free),
-  }));
+  const tiles = list.items.map((image) => clientTile(image, inCart, free));
   const licence = selected ? await panelLicence(t, actor, selected, cart) : null;
   const chips = activeChips(t, base, query);
   const filtering = chips.length > 0;

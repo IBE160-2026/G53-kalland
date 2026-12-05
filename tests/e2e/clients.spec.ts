@@ -317,7 +317,7 @@ test("UJ-4: staff onboard a client with two contacts; a contact sets a password 
   const password = "ola-sets-a-long-password";
   await ola.getByLabel("New password").fill(password);
   await ola.getByRole("button", { name: "Set password" }).click();
-  await expect(ola).toHaveURL(/\/my-images$/);
+  await expect(ola).toHaveURL(/\/overview$/);
 
   // A used link and a replaced link both go to Login with the expired message.
   for (const link of [olaLink, kariFirstLink]) {
@@ -329,7 +329,7 @@ test("UJ-4: staff onboard a client with two contacts; a contact sets a password 
   await fillLogin(ola, olaEmail, "not the password at all");
   await expect(ola.getByText(message("login.incorrect"))).toBeVisible();
   await fillLogin(ola, olaEmail, password);
-  await expect(ola).toHaveURL(/\/my-images$/);
+  await expect(ola).toHaveURL(/\/overview$/);
   await olaContext.close();
 });
 
@@ -344,10 +344,10 @@ test("a new setup link ends the contact's sessions in every browser once it is u
   await one.goto(first);
   await one.getByLabel("New password").fill("first password of siri");
   await one.getByRole("button", { name: "Set password" }).click();
-  await expect(one).toHaveURL(/\/my-images$/);
+  await expect(one).toHaveURL(/\/overview$/);
   await two.goto("/login");
   await fillLogin(two, email, "first password of siri");
-  await expect(two).toHaveURL(/\/my-images$/);
+  await expect(two).toHaveURL(/\/overview$/);
 
   await page.getByRole("main").getByRole("link", { name: /^Back to / }).click();
   const row = page.getByRole("main").getByRole("listitem").filter({ hasText: "Siri Berg" });
@@ -358,7 +358,7 @@ test("a new setup link ends the contact's sessions in every browser once it is u
   await third.goto(reset);
   await third.getByLabel("New password").fill("second password of siri");
   await third.getByRole("button", { name: "Set password" }).click();
-  await expect(third).toHaveURL(/\/my-images$/);
+  await expect(third).toHaveURL(/\/overview$/);
 
   for (const old of [one, two]) {
     await old.reload();

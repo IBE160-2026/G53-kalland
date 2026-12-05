@@ -44,12 +44,12 @@ async function contactWithLink() {
 }
 
 describe("setPasswordFromLink", () => {
-  it("logs the contact in on /my-images and ends the session the browser held before", async () => {
+  it("logs the contact in on /overview and ends the session the browser held before", async () => {
     const contact = await contactWithLink();
     const earlier = await loginAs(fixtureUsers.ida);
     request.cookies.set(SESSION_COOKIE, earlier.token);
 
-    await expect(setPasswordFromLink(contact.token, {}, form(NEW_PASSWORD))).rejects.toThrow("redirect:/my-images");
+    await expect(setPasswordFromLink(contact.token, {}, form(NEW_PASSWORD))).rejects.toThrow("redirect:/overview");
     const cookie = request.cookies.get(SESSION_COOKIE);
     expect(cookie).not.toBe(earlier.token);
     expect(await resolveSession(cookie, new Date())).toMatchObject({ status: "active", actor: { userId: contact.userId } });
@@ -66,7 +66,7 @@ describe("setPasswordFromLink", () => {
 
   it("sends a used or unknown link to Login with the expired message", async () => {
     const contact = await contactWithLink();
-    await expect(setPasswordFromLink(contact.token, {}, form(NEW_PASSWORD))).rejects.toThrow("redirect:/my-images");
+    await expect(setPasswordFromLink(contact.token, {}, form(NEW_PASSWORD))).rejects.toThrow("redirect:/overview");
     await expect(setPasswordFromLink(contact.token, {}, form("another new password"))).rejects.toThrow("redirect:/login?reason=expired");
     await expect(setPasswordFromLink("not-a-token", {}, form(NEW_PASSWORD))).rejects.toThrow("redirect:/login?reason=expired");
   });
