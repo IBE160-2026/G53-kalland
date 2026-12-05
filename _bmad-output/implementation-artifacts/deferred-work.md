@@ -134,3 +134,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-3-the-readme-works-from-a-fresh-clone.md`
   summary: Bring the planning documents in line with the cut line drawn on 2026-12-01: run bmad-correct-course for the PRD and epics (UX-DR-7/38 and Story 4.8 still describe an Overview landing page), and mark the cut stories in sprint-status.yaml (2-5 to 2-7, 3-7 to 3-15, 4-8, 5-6 to 5-8, epic 6, 7-4), which still say backlog.
   evidence: The README's "What v1 does not include" lists every rank 1–22 as cut, while sprint-status still lists them as backlog; the PRD requires PRD changes to go through bmad-correct-course, and each cut to get a D-entry.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-7-staff-set-batch-settings-once-for-a-whole-shoot.md`
+  summary: Test the new-batch form's recovery after a refused first start (for example a client deactivated mid-form) and the message shown in the queue.
+  evidence: Review of Story 3.7 found no test for `runSettings` replacement or `showSettings` staying visible after a refused `startUpload`; only module-level refusals are tested.
