@@ -8,6 +8,7 @@ import { getDb } from "@/db/client";
 import { fileVersions, imageKeywords, images, metadataGenerations } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
 import { KEYWORD_CATEGORIES, mockReceivedInputs, type AiResult } from "@/modules/ai";
+import { mockProvider } from "@/modules/ai/providers";
 import { PLACEHOLDER_OUTPUT } from "@/modules/ai/providers/mock";
 import type { Actor } from "@/modules/auth";
 import { chunksOf, makeJpeg, makePng, useTempFileStore, withTags } from "@/test/images";
@@ -237,6 +238,62 @@ describe("generateMetadata after an upload", () => {
     await generateMetadata(imageId);
     expect(await imageRow(imageId)).toEqual(before);
     expect(await runsOf(imageId)).toHaveLength(1);
+  });
+});
+
+describe("generateMetadata with the output checks (Story 3.8)", () => {
+  function mockAnswers(output: object) {
+    const rawOutput = JSON.stringify(output);
+    vi.spyOn(mockProvider, "generate").mockResolvedValueOnce({ rawOutput, usage: { inputTokens: 0, outputTokens: 0 } });
+    return rawOutput;
+  }
+
+  it("stores at most 15 AI keywords; shared and staff keywords stay outside the cap, and a clash is skipped", async () => {
+    const { imageId } = await upload("cap.jpg");
+    await db.insert(imageKeywords).values([
+      { imageId, keyword: "Client brand", source: "shared" },
+      { imageId, keyword: "Spring campaign", source: "shared" },
+      { imageId, keyword: "Fjord", source: "staff" },
+    ]);
+    await db.update(images).set({ processingState: "queued" }).where(eq(images.id, imageId));
+    mockAnswers({
+      ...PLACEHOLDER_OUTPUT,
+      keywords: [
+        { term: "keyword 1", category: "object" },
+        { term: "Client Brand", category: "object" },
+        ...Array.from({ length: 18 }, (_, i) => ({ term: `keyword ${i + 2}`, category: "object" })),
+      ],
+    });
+    await generateMetadata(imageId);
+
+    expect(await imageRow(imageId)).toMatchObject({ processingState: "ready", failureReason: null });
+    const keywords = await keywordsOf(imageId);
+    expect(keywords.filter((k) => k.source !== "ai")).toEqual([
+      { keyword: "Client brand", source: "shared", category: null },
+      { keyword: "Fjord", source: "staff", category: null },
+      { keyword: "Spring campaign", source: "shared", category: null },
+    ]);
+    const ai = keywords.filter((k) => k.source === "ai").map((k) => k.keyword);
+    expect(ai).toHaveLength(14);
+    expect(ai).toEqual(expect.arrayContaining(Array.from({ length: 14 }, (_, i) => `keyword ${i + 1}`)));
+  });
+
+  it("fails unbreakable alt text over 250 characters as invalid_output, keeping the embedded fields", async () => {
+    const rawOutput = mockAnswers({ ...PLACEHOLDER_OUTPUT, altText: "a".repeat(260) });
+    const { imageId } = await upload("unbreakable-alt.jpg");
+    expect(await imageRow(imageId)).toMatchObject({
+      status: "draft",
+      processingState: "failed",
+      failureReason: "invalid_output",
+      title: "Harbour",
+      titleSource: "embedded",
+      altText: null,
+    });
+    expect(await keywordsOf(imageId)).toEqual([
+      { keyword: "Boat", source: "embedded", category: null },
+      { keyword: "Sea", source: "embedded", category: null },
+    ]);
+    expect(await runsOf(imageId)).toEqual([expect.objectContaining({ outcome: "error", errorCategory: "invalid_output", rawOutput })]);
   });
 });
 

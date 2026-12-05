@@ -131,7 +131,7 @@ export const MOCK_FIXTURES: Record<string, AiOutput> = {
   ),
   "jellyfish-polaria-location.png": fixture(
     "Moon jellyfish in blue light",
-    "Dozens of moon jellyfish drift through a tall aquarium tank, glowing white against deep blue water.",
+    "Dozens of moon jellyfish drift through a tall aquarium tank in Tromsø, glowing white against deep blue water.",
     "Many moon jellyfish glowing white in a deep blue aquarium tank.",
     {
       place: ["aquarium", "Tromsø"],
@@ -285,7 +285,7 @@ export const MOCK_FIXTURES: Record<string, AiOutput> = {
   ),
   "tromso-harbour-gps.jpg": fixture(
     "Tromsø harbour reflections",
-    "Calm harbour water mirrors clouds, green mountains and a long bridge, with town buildings and a pointed church on the far shore.",
+    "Calm harbour water mirrors clouds, green mountains and a long bridge, with the buildings of Tromsø and a pointed church on the far shore.",
     "Calm harbour water reflecting clouds, mountains and a long bridge.",
     {
       place: ["Tromsø", "harbour"],
