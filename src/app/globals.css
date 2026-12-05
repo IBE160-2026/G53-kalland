@@ -1128,6 +1128,7 @@ li.wall-details .panel-loupe {
 }
 .existing-card {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   width: 100%;
   padding: 10px;
@@ -1149,7 +1150,9 @@ li.wall-details .panel-loupe {
   height: 100%;
   object-fit: cover;
 }
+/* Beside the thumbnail while 8rem fit; below it on a narrow screen. */
 .existing-card-text {
+  flex: 1 1 8rem;
   min-width: 0;
   display: grid;
   align-content: start;
@@ -1176,6 +1179,7 @@ li.wall-details .panel-loupe {
 }
 .existing-card-facts dd {
   margin: 0;
+  white-space: normal;
 }
 .panel-reason {
   flex-basis: 100%;

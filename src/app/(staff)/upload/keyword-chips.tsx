@@ -8,8 +8,8 @@ import type { DraftKeyword } from "@/modules/images";
 type Group = { key: string; label: string; keywords: DraftKeyword[] };
 
 // Keywords on Upload (UX-DR-22): `ai` keywords grouped by category (the rows come in category order), with
-// "(n of 15)" after the label; embedded, shared and hand-written keywords in their own group. Each chip is "Remove keyword {k}"; "Add
-// keyword" ignores a duplicate in any letter case. Read-only, the chips are plain tags. Keywords are
+// "(n of 15)" after the label; embedded, shared and hand-written keywords in their own group. Each chip is "Remove keyword {k}"
+// and wraps a long keyword (`data-wrap`); "Add keyword" ignores a duplicate in any letter case. Read-only, the chips are plain tags. Keywords are
 // untrusted text, rendered escaped. The Library (UX-DR-24) shows one flat list without "(n of 15)"
 // (`grouped` false) and puts its changed-field marker after the label (`marker`).
 export function KeywordChips({
@@ -83,7 +83,7 @@ export function KeywordChips({
             {group.keywords.map((k) => (
               <li key={k.id}>
                 {editable ? (
-                  <Chip.Removable aria-label={t("removeKeyword", { keyword: k.keyword })} onClick={() => onRemove(k.id)}>
+                  <Chip.Removable data-wrap="wrap" aria-label={t("removeKeyword", { keyword: k.keyword })} onClick={() => onRemove(k.id)}>
                     {k.keyword}
                   </Chip.Removable>
                 ) : (
