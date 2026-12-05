@@ -1375,6 +1375,58 @@ li.wall-details .panel-loupe {
   color: var(--ds-color-neutral-text-subtle);
 }
 
+/* ---------- Cart (UX-DR-36): lines with Remove, the summary, the panel's cart block, the top-bar link ---------- */
+.cart-line {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.cart-line-action {
+  grid-row: 1 / span 2;
+  grid-column: 3;
+  align-self: center;
+}
+.cart-line-error {
+  grid-column: 1 / -1;
+}
+.checkout-total {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+}
+.cart-summary {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  width: 100%;
+}
+.cart-summary .section-title {
+  margin: 0;
+}
+.panel-cart {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 8px;
+}
+.panel-cart-status,
+.panel-cart-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+}
+.panel-cart-status {
+  font-weight: 600;
+}
+.in-cart-label {
+  font-weight: 600;
+  color: var(--ds-color-accent-text-subtle);
+}
+.cart-link {
+  gap: 6px;
+}
+
 /* ---------- Staff and client Licences tabs (UX-DR-42, UX-DR-40) ---------- */
 .licence-table {
   width: 100%;
@@ -1698,7 +1750,16 @@ li.wall-details .panel-loupe {
   .key-values {
     grid-template-columns: minmax(0, 1fr);
   }
-  .account-name {
+  /* A cart line's action goes under the title and price. */
+  .cart-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .cart-line-action {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+  .account-name,
+  .cart-link-label {
     position: absolute;
     width: 1px;
     height: 1px;

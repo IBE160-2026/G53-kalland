@@ -8,6 +8,7 @@ import { ClientDetailsPanel, type PanelLicence } from "./client-details-panel";
 
 // The panel layouts the seed cannot reach (Story 4.5): a free image with no licence text, and an own image
 // with no alt text whose title is the fallback (access hands the panel "Untitled image" for no title).
+// Also the buyable panel's cart block in each cart state (Story 5.6).
 // The Download button refreshes through the App Router, which a static render has no instance of.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("next-intl/server", () => ({
@@ -57,6 +58,7 @@ describe("ClientDetailsPanel", () => {
     expect(html).not.toContain("Read the terms");
     expect(html).not.toContain("Read the licence terms");
     expect(html).not.toContain("/checkout");
+    expect(html).not.toContain("Add to cart");
     expect(html).not.toContain("own-tick");
     // A free first download records a licence (Story 5.3): an enabled Download.
     expect(html).toMatch(/<button[^>]*>(?:(?!<\/button>).)*Download<\/button>/);
@@ -83,6 +85,8 @@ describe("ClientDetailsPanel", () => {
     expect(html).not.toMatch(/<button[^>]*aria-disabled="true"[^>]*>/);
     expect(html).not.toMatch(/<button[^>]*disabled=""/);
     expect(html).not.toContain("/checkout");
+    expect(html).not.toContain("Add to cart");
+    expect(html).not.toContain("In cart");
     expect(html).not.toContain("Downloading accepts the licence terms.");
   });
 
@@ -102,5 +106,39 @@ describe("ClientDetailsPanel", () => {
     expect(html).toContain("Read the terms");
     // The terms link appears once, in the note, not also on the licence card.
     expect(html.match(/<button[^>]*>Read the/g)).toHaveLength(1);
+  });
+
+  const buyable = { ...image, price: { licenceTypeId: crypto.randomUUID(), priceMinor: 9000, currency: "USD" }, canDownload: false, canBuy: true };
+  const offer = (cart: { inCart: boolean; count: number; totalLabel: string }): PanelLicence => ({
+    kind: "buyable",
+    name: "Standard commercial use",
+    priceLabel: "90 USD",
+    text: "The licence text.",
+    cart,
+  });
+
+  it("offers Add to cart on a buyable image with an empty cart, and no cart summary or Download", async () => {
+    const html = await render({ image: buyable, licence: offer({ inCart: false, count: 0, totalLabel: "" }) });
+    expect(html).toMatch(/<button[^>]*>(?:(?!<\/button>).)*Add to cart<\/button>/);
+    expect(html).not.toContain("In cart");
+    expect(html).not.toContain("Cart:");
+    expect(html).not.toContain("/checkout");
+    expect(html).not.toContain(">Download<");
+  });
+
+  it("shows the cart summary and Go to checkout next to Add to cart when other images are in the cart", async () => {
+    const html = await render({ image: buyable, licence: offer({ inCart: false, count: 1, totalLabel: "90 USD" }) });
+    expect(html).toContain("Add to cart");
+    expect(html).toContain("Cart: 1 image, 90 USD");
+    expect(html).toMatch(/<a [^>]*href="\/checkout"[^>]*>Go to checkout<\/a>/);
+  });
+
+  it("shows In cart with a link to the cart instead of Add to cart once the image is in the cart", async () => {
+    const html = await render({ image: buyable, licence: offer({ inCart: true, count: 2, totalLabel: "270 USD" }) });
+    expect(html).toContain("In cart");
+    expect(html).toMatch(/<a [^>]*href="\/cart"[^>]*>View cart<\/a>/);
+    expect(html).not.toContain("Add to cart");
+    expect(html).toContain("Cart: 2 images, 270 USD");
+    expect(html).toMatch(/<a [^>]*href="\/checkout"[^>]*>Go to checkout<\/a>/);
   });
 });

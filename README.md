@@ -51,8 +51,8 @@ Two short walks show the whole flow with the seed data and no API key. Log in at
 1. Log in as Ida (`ida@agency.example`). Open **Upload**, choose **Choose files** and pick one JPEG or PNG file of your own. Do not use the photos in `src/db/seed/images/` (each is refused with "*name* is already in the library.") or a file with the same name as one of them (the mock answers with that photo's fixture metadata). Avoid `fail` and `slow` in the file name: the mock fails or delays those on purpose.
 2. Each file row shows its progress (Uploading, Queued, Generating) and ends **Ready** a few seconds later. The mock provider has written its placeholder metadata ("Placeholder title from the mock AI").
 3. Open **Library**. Your file is the first tile (newest first). Select it, choose **Edit**, set **Visibility** to **Public** and **Price** to **Paid** (90 USD, ex VAT), and choose **Save changes**. Then choose **Publish this image**. The tag changes to Published.
-4. Log out (the account menu, top right), and log in as Jonas (`jonas@fjordkaffe.example`, Fjordkaffe AS). He lands on **My images**. Open **Find images** and search for `placeholder`. Select your image (it shows 90 USD) and choose **License this image**.
-5. On **Check out**, tick "I accept the licence terms for this image on behalf of my organisation" and choose **Check out**. The page says **Licence recorded**, and back in Find images the tile says "Yours to download".
+4. Log out (the account menu, top right), and log in as Jonas (`jonas@fjordkaffe.example`, Fjordkaffe AS). He lands on **My images**. Open **Find images** and search for `placeholder`. Select your image (it shows 90 USD) and choose **Add to cart**. The panel says **In cart**, and the **Cart** button in the top bar shows 1.
+5. Choose **Cart**, then **Go to checkout**. On **Check out**, tick "I accept the licence terms for these images on behalf of my organisation" and choose **Check out**. The page says **Licences recorded** and lists your image with **Download**, and back in Find images the tile says "Yours to download".
 6. Log in as Ida again and open **Licences**. The licence is the top row: your image, Fjordkaffe AS, Jonas Fjell, Standard commercial use, 90 USD.
 
 **SC-4, self-serve** (a contact on their own, with no action from staff):
@@ -60,9 +60,9 @@ Two short walks show the whole flow with the seed data and no API key. Log in at
 1. Log in as Jonas. **My images** shows Fjordkaffe's own images, such as "Coastline from a plane window" (A3).
 2. Open **Find images** and search for the keyword `beach`. "Low tide in a quiet bay" (A2) is public and paid.
 3. Download an own image: search for `fjord`, select "Coastline from a plane window" and choose **Download**. The file is a client copy with no location data.
-4. Buy a paid one: select "Low tide in a quiet bay", choose **License this image**, tick the terms and choose **Check out**. It now shows in **Licences** (Jonas's) and is yours to download.
+4. Buy a paid one: select "Low tide in a quiet bay", choose **Add to cart**, then **Cart** and **Go to checkout**, tick the terms and choose **Check out**. It now shows in **Licences** (Jonas's) and is yours to download.
 
-The cart is not built (FR-31, [cut](#what-v1-does-not-include)), so a contact checks out one image at a time. The walks change the data (A2 is then Fjordkaffe's own, and Licences has new rows); to walk them again from the start, run `docker compose down -v` and start the app again.
+The walks change the data (A2 is then Fjordkaffe's own, and Licences has new rows); to walk them again from the start, run `docker compose down -v` and start the app again.
 
 ### Run the tests
 
@@ -70,7 +70,7 @@ The cart is not built (FR-31, [cut](#what-v1-does-not-include)), so a contact ch
 docker compose -p crm-dam-test --profile test down -v && docker compose -p crm-dam-test --profile test run --rm --build unit && docker compose -p crm-dam-test --profile test run --rm --build e2e
 ```
 
-This runs as its own Compose project (`crm-dam-test`), with its own database, so it never touches the running app. The first part removes any earlier test stack. `unit` runs Vitest against a freshly migrated and seeded test database. `e2e` resets the test database again, starts `app-test` on it with an empty file directory, and runs Playwright (image `v1.65.0-noble`) against it. The command exits non-zero if any test fails. At story 7.3 there are 1012 Vitest tests (in 72 files, including the AI timing check's summary, targets and refused input, the theme token test, the upload, draft and Library editing, batch progress, media, AI, AI provider contract (the mock and Claude, Claude against saved API responses in the API's own shape, with no network), generation, Library, Library search, filter and search-quality, publish, licence, checkout and access tests, the client, contact, setup-link, route and action tests, the role-assertion, Server Action and Route Handler guard tests, and the sample library tests, which seed a database of their own) and 245 Playwright tests (including the shell, upload, draft editing, batch, Library editing, Library search and filters, Find images, checkout, Clients, contact and setup-link tests, the role-separation tests, the SC-3 checkpoint test, the client access table, the fixed NFR-7 messages read from messages/en.json, the reduced-motion check and the axe scans). `app-test` seeds the sample library when it starts, so the e2e database always has images; the seeded-library test and the client access table run first, as their own Playwright project, and count them before other tests upload more. The Clients tests run last, as a third project, because they set Nordlys Sykkel AS and its contact Emil Strand inactive for a moment. Apart from the sample images in `src/db/seed/images/`, the tests make their images on the fly. Afterwards, stop the test stack with `docker compose -p crm-dam-test --profile test down -v`.
+This runs as its own Compose project (`crm-dam-test`), with its own database, so it never touches the running app. The first part removes any earlier test stack. `unit` runs Vitest against a freshly migrated and seeded test database. `e2e` resets the test database again, starts `app-test` on it with an empty file directory, and runs Playwright (image `v1.65.0-noble`) against it. The command exits non-zero if any test fails. At story 5.6 there are 1093 Vitest tests (in 76 files, including the AI timing check's summary, targets and refused input, the theme token test, the upload, draft and Library editing, batch progress, media, AI, AI provider contract (the mock and Claude, Claude against saved API responses in the API's own shape, with no network), generation, Library, Library search, filter and search-quality, publish, licence, cart, checkout and access tests, the client, contact, setup-link, route and action tests, the role-assertion, Server Action and Route Handler guard tests, and the sample library tests, which seed a database of their own) and 253 Playwright tests (including the shell, upload, draft editing, batch, Library editing, Library search and filters, Find images, cart and checkout, Clients, contact and setup-link tests, the role-separation tests, the SC-3 checkpoint test, the client access table, the fixed NFR-7 messages read from messages/en.json, the reduced-motion check and the axe scans). `app-test` seeds the sample library when it starts, so the e2e database always has images; the seeded-library test and the client access table run first, as their own Playwright project, and count them before other tests upload more. The Clients tests run last, as a third project, because they set Nordlys Sykkel AS and its contact Emil Strand inactive for a moment. Apart from the sample images in `src/db/seed/images/`, the tests make their images on the fly. The cart tests buy as fresh clients' contacts, so no other test's cart is checked out with theirs; one of them sets a cart line's stored price straight in the test database (`tests/e2e/db.ts`, through the `DATABASE_URL` that Compose gives the `e2e` service), because no page changes a licence price yet. Afterwards, stop the test stack with `docker compose -p crm-dam-test --profile test down -v`.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same steps on every pull request and on pushes to `main`.
 
@@ -221,7 +221,7 @@ Staff and client pages target WCAG 2.1 A and AA (NFR-5a). The e2e tests run an a
 
 ### What v1 does not include
 
-The PRD ranks the features after the spine (the minimum usable v1) and gives each a fallback ([PRD, Release Stages](_bmad-output/planning-artifacts/prds/prd-g53-kalland-2026-11-18/prd.md#minimum-usable-v1-and-priority-order)). The cut line was drawn on 2026-12-01: the whole spine is built, and none of the 22 ranked features is. Each takes its fallback:
+The PRD ranks the features after the spine (the minimum usable v1) and gives each a fallback ([PRD, Release Stages](_bmad-output/planning-artifacts/prds/prd-g53-kalland-2026-11-18/prd.md#minimum-usable-v1-and-priority-order)). The cut line was drawn on 2026-12-01: the whole spine is built, and none of the 22 ranked features was. Rank 5, FR-31 Cart, has been built since (Story 5.6). The others take their fallback:
 
 | Rank | FR | What v1 does instead |
 | --- | --- | --- |
@@ -229,7 +229,6 @@ The PRD ranks the features after the spine (the minimum usable v1) and gives eac
 | 2 | FR-14 Output checks | Only the provider's JSON schema is checked; staff review the metadata |
 | 3 | FR-16b Retry | Staff fill in a failed image's fields by hand |
 | 4 | FR-38a Dashboard | Contacts land on My images |
-| 5 | FR-31 Cart | Checkout on one image at a time |
 | 6 | FR-25 Revoke | Licences cannot be revoked |
 | 7 | FR-13 Place names | No place name is looked up; GPS is still stored, and staff can type a place name |
 | 8 | FR-42a Action log | Actions are not recorded (licences and AI runs are still stored) |
@@ -253,9 +252,9 @@ The success criteria that test these shrink with them:
 
 - **SC-1** Access matrix: edge rules S11–S14 (revoke) are not tested.
 - **SC-2** Duplicates: only the byte-identical half; the same-filename choice is not built.
-- **SC-3** End-to-end flow and **SC-4** Self-serve: checkout on one image, not through a cart.
+- **SC-3** End-to-end flow and **SC-4** Self-serve: delivered in full, through the cart.
 - **SC-7** AI failure: fields are filled in by hand; there is no retry to test.
-- **SC-8** Action log, **SC-10** Concurrent staff, **SC-14** Background processing and **SC-15** Cart: dropped.
+- **SC-8** Action log, **SC-10** Concurrent staff and **SC-14** Background processing: dropped. **SC-15** Cart is delivered (Story 5.6).
 - **SC-11** Bad input: no batch publishing to test.
 - **SC-12** Administration and dashboard: only the client and contact parts (FR-1, FR-2, FR-4, FR-5), including the invalid org number; the client card, dashboard, activity list, licence and AI settings, draft discarding, ZIP and staff accounts are not built.
 - **SC-13** AI input and output: no output checks (at most 15 unique lower-case keywords) and no batch settings; the place-name part is moot without place names.

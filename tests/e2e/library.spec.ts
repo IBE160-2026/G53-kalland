@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureUsers } from "../../src/db/seed/fixture.ts";
-import { chooseOption as choose, loginAs, publishPaidImage } from "./helpers.ts";
+import { buyThroughCart, chooseOption as choose, createClientWithContact, loginAs, publishPaidImage } from "./helpers.ts";
 import { message } from "./messages.ts";
 import { makePng } from "./png.ts";
 
@@ -651,13 +651,9 @@ test("archiving in a stale panel after another tab archived the image shows the 
 test("on a licensed image, edit mode says that changing price or visibility does not affect the licences sold", async ({ page, browser }) => {
   const title = `Licensed ${crypto.randomUUID()}`;
   const imageId = await publishPaidImage(browser, "fail-licensed.png", title);
-  const contact = await browser.newPage();
-  await loginAs(contact, fixtureUsers.jonas);
-  await contact.goto(`/checkout?image=${imageId}`);
-  await contact.getByLabel("I accept the licence terms for this image on behalf of my organisation").check();
-  await contact.getByRole("button", { name: "Check out" }).click();
-  await expect(contact.getByRole("heading", { level: 1, name: "Licence recorded" })).toBeVisible();
-  await contact.close();
+  const contact = await createClientWithContact(browser, "Licensed");
+  await buyThroughCart(contact.page, imageId);
+  await contact.context.close();
 
   await loginAs(page, fixtureUsers.ida);
   await page.goto(`/library?image=${imageId}`);

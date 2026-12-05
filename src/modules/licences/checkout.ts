@@ -1,49 +1,123 @@
-import { sql } from "drizzle-orm";
-import { getDb } from "@/db/client";
+import { asc, eq, inArray, sql } from "drizzle-orm";
+import { getDb, type Tx } from "@/db/client";
+import { cartItems } from "@/db/schema";
 import { getClientImage } from "@/modules/access";
 import { assertContact, type Actor } from "@/modules/auth";
 import { grantLicence } from "./grant";
 
-// One checkout line as the contact saw it: the licence type and price on the page, and the title, which
-// the "removed" message repeats so it never shows the title of an image the client can no longer see.
-export type CheckoutInput = { imageId: string; licenceTypeId: string; seenPriceMinor: number; seenTitle: string };
+// What changed on a cart line since the contact added it (NFR-7). The title is the one the line stored, so
+// a message never shows the title of an image the client can no longer see.
+export type CheckoutChange =
+  { removed: true; title: string } | { priceChanged: true; title: string; oldMinor: number; newMinor: number; currency: string };
 
-export type CheckoutResult =
-  | { ok: true; licenceId: string }
-  | { removed: true; title: string }
-  | { priceChanged: true; title: string; licenceTypeId: string; oldMinor: number; newMinor: number; currency: string };
+export type CheckoutResult = { ok: true; licenceIds: string[] } | { changes: CheckoutChange[] } | { empty: true };
 
-// Single-image checkout (FR-23, FR-32 first cut; the one-line case of the Epic 5 cart). One transaction
-// (AD-19, AD-20): under an advisory lock on the client, so one client's checkouts run one at a time, it
-// re-checks the line through access and grants the licence. Nothing is written unless every check passes.
-// - Not visible, now free or already held (canBuy false, which also refuses a direct request for a free
-//   or own image, S7), or a grant that found an active licence (S5): "removed".
-// - Another licence type or price than the contact saw: "priceChanged", with the new price to confirm.
-export async function checkOut(actor: Actor, input: CheckoutInput): Promise<CheckoutResult> {
+type Line = typeof cartItems.$inferSelect;
+type Update = { id: string; licenceTypeId: string; priceMinor: number; currency: string };
+
+// Thrown inside the checkout transaction when a grant found an active licence (a race the lock does not
+// cover, such as a staff grant): it rolls every grant back, and the line counts as removed.
+class AlreadyHeld extends Error {
+  constructor(readonly line: Line) {
+    super("The client already holds a licence for a cart line.");
+  }
+}
+
+function serialise(tx: Tx, clientId: string) {
+  return tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${clientId}::text, 0))`);
+}
+
+// Checks out the contact's cart (FR-32, AD-19, AD-20). One transaction, under the advisory lock on the
+// client that free first downloads also take, so one client's grants run one at a time (S5). It re-checks
+// every line through access:
+// - not visible, now free, own or held (canBuy false, which also covers S7): the line is removed;
+// - another licence type or price than the line stored: the price changed.
+// Only when every line holds does it grant one licence per line (source "purchase") and empty those lines.
+// Otherwise nothing is granted; a second transaction drops the removed lines and moves the changed ones to
+// the new type and price, and the changes come back for the contact to confirm again. An empty cart (also
+// the second of two parallel checkouts) records nothing.
+export async function checkOutCart(actor: Actor): Promise<CheckoutResult> {
   assertContact(actor);
-  return getDb().transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${actor.clientId}::text, 0))`);
-    const removed = { removed: true, title: input.seenTitle } as const;
-    const image = await getClientImage(actor, input.imageId, tx);
-    if (!image || !image.canBuy || image.price === "free") return removed;
-    const price = image.price;
-    if (price.licenceTypeId !== input.licenceTypeId || price.priceMinor !== input.seenPriceMinor) {
-      return {
-        priceChanged: true,
-        title: image.title,
-        licenceTypeId: price.licenceTypeId,
-        oldMinor: input.seenPriceMinor,
-        newMinor: price.priceMinor,
-        currency: price.currency,
-      };
-    }
-    const { licence, created } = await grantLicence(tx, actor, {
-      imageId: image.id,
-      source: "purchase",
-      licenceTypeId: price.licenceTypeId,
-      priceMinor: price.priceMinor,
-      currency: price.currency,
+  const db = getDb();
+  const removals: Line[] = [];
+  const updates: Update[] = [];
+  const changes: CheckoutChange[] = [];
+
+  try {
+    const outcome = await db.transaction(async (tx) => {
+      await serialise(tx, actor.clientId);
+      const lines = await tx
+        .select()
+        .from(cartItems)
+        .where(eq(cartItems.contactId, actor.userId))
+        .orderBy(asc(cartItems.createdAt), asc(cartItems.id));
+      if (lines.length === 0) return { empty: true } as const;
+
+      for (const line of lines) {
+        const image = await getClientImage(actor, line.imageId, tx);
+        if (!image || !image.canBuy || image.price === "free") {
+          removals.push(line);
+          changes.push({ removed: true, title: line.imageTitle });
+          continue;
+        }
+        const price = image.price;
+        if (price.licenceTypeId !== line.licenceTypeId || price.priceMinor !== line.priceMinor || price.currency !== line.currency) {
+          updates.push({ id: line.id, licenceTypeId: price.licenceTypeId, priceMinor: price.priceMinor, currency: price.currency });
+          changes.push({
+            priceChanged: true,
+            title: line.imageTitle,
+            oldMinor: line.priceMinor,
+            newMinor: price.priceMinor,
+            currency: price.currency,
+          });
+        }
+      }
+      if (changes.length > 0) return null;
+
+      const licenceIds: string[] = [];
+      for (const line of lines) {
+        const { licence, created } = await grantLicence(tx, actor, {
+          imageId: line.imageId,
+          source: "purchase",
+          licenceTypeId: line.licenceTypeId,
+          priceMinor: line.priceMinor,
+          currency: line.currency,
+        });
+        if (!created) throw new AlreadyHeld(line);
+        licenceIds.push(licence.id);
+      }
+      await tx.delete(cartItems).where(
+        inArray(
+          cartItems.id,
+          lines.map((line) => line.id),
+        ),
+      );
+      return { ok: true, licenceIds } as const;
     });
-    return created ? { ok: true, licenceId: licence.id } : removed;
+    if (outcome) return outcome;
+  } catch (error) {
+    if (!(error instanceof AlreadyHeld)) throw error;
+    removals.splice(0, removals.length, error.line);
+    updates.length = 0;
+    changes.splice(0, changes.length, { removed: true, title: error.line.imageTitle });
+  }
+
+  await db.transaction(async (tx) => {
+    await serialise(tx, actor.clientId);
+    if (removals.length > 0) {
+      await tx.delete(cartItems).where(
+        inArray(
+          cartItems.id,
+          removals.map((line) => line.id),
+        ),
+      );
+    }
+    for (const update of updates) {
+      await tx
+        .update(cartItems)
+        .set({ licenceTypeId: update.licenceTypeId, priceMinor: update.priceMinor, currency: update.currency })
+        .where(eq(cartItems.id, update.id));
+    }
   });
+  return { changes };
 }

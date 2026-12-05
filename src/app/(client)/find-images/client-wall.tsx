@@ -8,12 +8,22 @@ import { Wall, WallTile } from "@/app/_components/wall/wall";
 import type { ClientQuery } from "@/modules/access";
 import { clientHref, type ClientWallBase } from "../client-href";
 
-// What a client tile shows. The page builds it from the ClientImage, with the price already formatted.
-export type ClientTile = { id: string; title: string; alt: string; width: number | null; height: number | null; own: boolean; priceLabel: string };
+// What a client tile shows. The page builds it from the ClientImage and the contact's cart, with the price
+// already formatted.
+export type ClientTile = {
+  id: string;
+  title: string;
+  alt: string;
+  width: number | null;
+  height: number | null;
+  own: boolean;
+  inCart: boolean;
+  priceLabel: string;
+};
 
 // The Find images and My images wall (FR-28; UX-DR-13, UX-DR-15, UX-DR-16): count, active-filter chips
 // and the captions switch, then the tiles and the selected image's client Details panel. An own image gets the tick on the image and "Yours to download"; every other tile
-// its price ("90 USD") or "Free". Every link keeps the search and the filters.
+// "In cart" when it is in the contact's cart, else its price ("90 USD") or "Free". Every link keeps the search and the filters.
 export function ClientWall({
   base,
   query,
@@ -38,6 +48,7 @@ export function ClientWall({
   showCaptions: boolean;
 }) {
   const t = useTranslations("findImages");
+  const tCart = useTranslations("cart");
   const hrefFor = (to: number, image?: string) => clientHref(base, query, { page: to, image });
   return (
     <Wall
@@ -69,6 +80,8 @@ export function ClientWall({
                 <CheckIcon className="own-tick-inline" />
                 {t("yoursToDownload")}
               </span>
+            ) : tile.inCart ? (
+              <span className="in-cart-label">{tCart("inCart")}</span>
             ) : (
               <span className="price">{tile.priceLabel}</span>
             )

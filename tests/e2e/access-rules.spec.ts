@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser } from "@playwright/test";
 import { fixtureUsers } from "../../src/db/seed/fixture.ts";
-import { createClientWithContact, get, loginAs, publishImage, type FactoryContact } from "./helpers.ts";
+import { buyThroughCart, createClientWithContact, get, loginAs, publishImage, type FactoryContact } from "./helpers.ts";
 
 // The edge rules of the access table and SC-1, through real routes (Story 4.6, FR-22, NFR-2a, AD-7).
 // Runs in the "app" project: every test makes its own clients, contacts and images with the fixture
@@ -24,9 +24,10 @@ function imageSurfaces(imageId: string): string[] {
   return [`/find-images?image=${imageId}`, `/api/images/${imageId}/thumbnail`, `/api/images/${imageId}/preview`];
 }
 
-// Every client surface for one image: its pages (Find images, My images, checkout), its files and both walls.
+// Every client surface for one image: its pages (Find images, My images), its files, both walls, the cart and
+// the checkout.
 function surfaces(imageId: string): string[] {
-  return [...imageSurfaces(imageId), `/my-images?image=${imageId}`, `/checkout?image=${imageId}`, "/find-images", "/my-images"];
+  return [...imageSurfaces(imageId), `/my-images?image=${imageId}`, "/find-images", "/my-images", "/cart", "/checkout"];
 }
 
 // The first request after the change sends the contact to Login with the inactive message and ends the
@@ -112,13 +113,10 @@ test("S3: an archived image stays with the client that licensed it and is Not fo
 
   // Before archiving, the other client sees it and may buy it: the control for its Not found below.
   await expectVisible(other.page.request, imageId);
-  expect((await get(other.page.request, `/checkout?image=${imageId}`)).status()).toBe(200);
+  expect(await (await get(other.page.request, `/find-images?image=${imageId}`)).text()).toContain('class="panel-cart"');
 
   // The holder licenses it.
-  await holder.page.goto(`/checkout?image=${imageId}`);
-  await holder.page.getByLabel("I accept the licence terms for this image on behalf of my organisation").check();
-  await holder.page.getByRole("button", { name: "Check out" }).click();
-  await expect(holder.page.getByRole("heading", { level: 1, name: "Licence recorded" })).toBeVisible();
+  await buyThroughCart(holder.page, imageId);
 
   // Ida archives it.
   await loginAs(page, fixtureUsers.ida);
@@ -135,7 +133,7 @@ test("S3: an archived image stays with the client that licensed it and is Not fo
   expect(await (await get(holder.page.request, `/find-images?q=${encodeURIComponent(title)}`)).text()).toContain(`image=${imageId}`);
 
   // The other client now gets Not found everywhere, and search finds nothing.
-  for (const path of [...imageSurfaces(imageId), `/my-images?image=${imageId}`, `/checkout?image=${imageId}`]) {
+  for (const path of [...imageSurfaces(imageId), `/my-images?image=${imageId}`]) {
     expect((await get(other.page.request, path)).status(), path).toBe(404);
   }
   for (const wall of ["/find-images", "/my-images"]) {
@@ -158,13 +156,13 @@ test("SC-1: an image restricted to client B is Not found for client A by page, f
 
   // B sees it, may license it, and finds it by search: the control for A's Not found.
   await expectVisible(clientB.page.request, imageId);
-  expect((await get(clientB.page.request, `/checkout?image=${imageId}`)).status()).toBe(200);
+  expect(await (await get(clientB.page.request, `/find-images?image=${imageId}`)).text()).toContain('class="panel-cart"');
   expect(await (await get(clientB.page.request, `/find-images?q=${encodeURIComponent(title)}`)).text()).toContain(`image=${imageId}`);
 
   // A: Jonas of Fjordkaffe.
   const jonas = await browser.newPage();
   await loginAs(jonas, fixtureUsers.jonas);
-  for (const path of [...imageSurfaces(imageId), `/checkout?image=${imageId}`, `/my-images?image=${imageId}`]) {
+  for (const path of [...imageSurfaces(imageId), `/my-images?image=${imageId}`]) {
     const response = await get(jonas.request, path);
     expect(response.status(), path).toBe(404);
     const body = await response.text();

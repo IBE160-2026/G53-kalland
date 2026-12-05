@@ -79,3 +79,34 @@ export const licences = pgTable(
     check("licences_price_minor_check", sql`${t.priceMinor} >= 0`),
   ],
 );
+
+// A contact's cart (FR-31, AD-19): one line per image, kept across logins. A line stores what the contact
+// saw (title, licence type, price and currency), so the Cart and Checkout pages show those and the checkout
+// compares them with access inside its transaction. Never a licence: checking out grants one per line.
+export const cartItems = pgTable(
+  "cart_items",
+  {
+    id: uuid("id").primaryKey().default(sql`uuidv7()`),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "restrict" }),
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    imageId: uuid("image_id")
+      .notNull()
+      .references(() => images.id, { onDelete: "cascade" }),
+    imageTitle: text("image_title").notNull(),
+    licenceTypeId: uuid("licence_type_id")
+      .notNull()
+      .references(() => licenceTypes.id, { onDelete: "restrict" }),
+    // Integer minor units, excluding VAT (Conventions: Money).
+    priceMinor: integer("price_minor").notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("cart_items_contact_id_image_id_unique").on(t.contactId, t.imageId),
+    check("cart_items_price_minor_check", sql`${t.priceMinor} >= 0`),
+  ],
+);
