@@ -1041,3 +1041,23 @@ Template:
 - **Rationale:** Marthe's choice. The estimates had already slipped once, and a re-plan on those estimates would have been as unreliable as the first; measured hours give a real basis for the cut line.
 - **Consequences:** The deviation is material for the reflection report. From now on the calendar in the Sprint Change Proposal and `project-plan.md` is the plan. Stories were not turned into GitHub issues; traceability goes through branches, `[S-x.y]` tags and story specs.
 - **Trace:** [Sprint Change Proposal](../../_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-01.md), branch `docs/correct-course-2026-12-01`, [session log](sessions/2026-12-01-after-the-spine.md)
+
+## D-098: A published image no longer shows the Failed tag in the Library
+- **Date:** 2026-12-05
+- **Status:** Accepted
+- **Context:** Manual test finding F2: an image whose AI generation failed kept the "Failed" tag in the Library after staff filled in its metadata by hand and published it. The spec does not say which processing tag a published image shows. UX builder choice (i) says a failed draft filled in by hand counts as ready, and AD-8 allows retry only on drafts.
+- **Alternatives:** (a) Keep showing Failed. (b) Set `processingState = ready` on publish. (c) Hide the Failed tag in the display once the image has been published (`publishedAt` set), and keep the stored state.
+- **Decision:** (c). The Library tile and Details panel derive the tag through one helper, `processingTag()`; a draft that was never published keeps Failed. The Processing "Failed" filter still finds these images, as history.
+- **Rationale:** A failure on a published image cannot be acted on (AD-8), so the tag is noise. (b) would add a state transition AD-8 does not define and erase the failure from the data. `publishedAt` rather than `status` keeps an archived, once-published image from getting the tag back. Claude's subagent proposed the rule; Marthe asked for it to be recorded and chose to keep the filter as is.
+- **Consequences:** Upload still shows Failed on a failed draft filled in by hand (open item). The filter can match an image whose tile shows no Failed tag.
+- **Trace:** PR #107, branch `fix/library-failed-tag-published`, [session log](sessions/2026-12-05-manual-test-fixes.md)
+
+## D-099: Independent fixes run as parallel subagents from one chat, each in its own worktree
+- **Date:** 2026-12-05
+- **Status:** Accepted
+- **Context:** The 2026-12-05 manual test pass left six independent fixes. D-016 already lets parallel sessions run in their own worktrees. Marthe asked to run the fixes as parallel subagents from one chat instead of one session each.
+- **Alternatives:** (a) One session per fix, one after the other. (b) One session per fix in parallel (D-016). (c) One chat that starts one subagent per fix, each making its worktree with `start.sh`, with one proposal per branch and one ok before anything is committed.
+- **Decision:** (c), Marthe's choice. Final verification is a full test run per branch one at a time, by the coordinating chat, before the proposals.
+- **Rationale:** One place to review and approve six branches, and the fixes do not depend on each other. The parallel runs showed why the sequential check is needed: `docker-compose.yml` hard-codes the image tags `crm-dam-app:local` and `crm-dam-e2e:local`, so a separate Compose project name does not isolate the stacks; the agents overwrote each other's images, one overwrote another's file in the shared scratchpad, and the load (average 11–35) caused timeouts that had nothing to do with the fixes.
+- **Consequences:** Agents' own full-suite results are not evidence; the sequential rerun is. Until the image tags can be overridden, parallel agents should use their own tags through an override file outside the repo and their own scratchpad folder. PRs that change the same README test count conflict when they merge.
+- **Trace:** PRs #104–#109, [session log](sessions/2026-12-05-manual-test-fixes.md)

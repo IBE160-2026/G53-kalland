@@ -136,7 +136,7 @@
 - [x] 2026-11-30 [5-2-client-copy-no-location](951-2026-11-30-18-34-09-5-2-client-copy-no-location.md) — staff Licences shows a free licence as "0.00 USD" instead of "Free" (deferred-work.md) (løst 2026-11-30)
 - [x] 2026-11-30 [5-2-client-copy-no-location](951-2026-11-30-18-34-09-5-2-client-copy-no-location.md) — check story 5.2 by hand with `docker compose up` as Jonas: Download on A3/A4 and a location file; open the file in a metadata viewer (løst 2026-12-05: [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md))
 - [x] 2026-11-30 [5-3-free-licence](950-2026-11-30-19-48-46-5-3-free-licence.md) — check story 5.3 by hand with `docker compose up`: a contact downloads A1, the tick appears, staff Licences shows it as "Free" (løst 2026-12-05: [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md))
-- [ ] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — flaky e2e: `a11y.spec.ts:205` (axe `document-title`, Upload with a file row) failed once in CI on PR #92
+- [x] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — flaky e2e: `a11y.spec.ts:205` (axe `document-title`, Upload with a file row) failed once in CI on PR #92 (løst 2026-12-05, PR #106)
 - [ ] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — flaky e2e: `walls.spec.ts:70` (tile opens with Enter, closes with Space at 1024 px) failed once in CI on PR #92
 - [ ] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — Library Archive/Restore refreshes on a Conflict outside the transition (same race as the stale-tab save); not changed
 - [ ] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — flaky e2e: find-images "filters apply at once" (from 4.5) still unexplained
@@ -151,7 +151,7 @@
 - [ ] 2026-12-01 [7-1-accessibility](946-2026-12-01-12-59-39-7-1-accessibility.md) — Details panel comes after every tile in the tab order (Library, Find images); needs a UX decision
 - [ ] 2026-12-01 [7-1-accessibility](946-2026-12-01-12-59-39-7-1-accessibility.md) — focus restarts at the top of the page after the header search
 - [ ] 2026-12-01 [7-1-accessibility](946-2026-12-01-12-59-39-7-1-accessibility.md) — duplicate id in `aria-describedby` on invalid fields in six forms (form plus Designsystemet field)
-- [ ] 2026-12-01 [7-2-scale-and-ai-timing](945-2026-12-01-17-11-16-7-2-scale-and-ai-timing.md) — `WORKER_CONCURRENCY` is documented (README, `.env.example`) but no code reads it; remove it or make generation use it
+- [x] 2026-12-01 [7-2-scale-and-ai-timing](945-2026-12-01-17-11-16-7-2-scale-and-ai-timing.md) — `WORKER_CONCURRENCY` is documented (README, `.env.example`) but no code reads it; remove it or make generation use it (løst 2026-12-05, PR #109)
 - [ ] 2026-12-01 [7-2-scale-and-ai-timing](945-2026-12-01-17-11-16-7-2-scale-and-ai-timing.md) — no test runs `scripts/measure-ai-timing.ts` itself against the test database with the mock
 - [ ] 2026-12-01 [7-2-scale-and-ai-timing](945-2026-12-01-17-11-16-7-2-scale-and-ai-timing.md) — flaky unit test: `archive-access.test.ts` "archiving a licensed image … restoring brings it back" failed once in a full run
 - [x] 2026-12-01 [sprint-status](945-2026-12-01-14-18-17-sprint-status.md) — draw the checkpoint cut line (D-052, due 2026-11-30) after 7.2 and 7.3 using real spine hours; record it as a D-entry (løst 2026-12-01)
@@ -163,11 +163,16 @@
 - [ ] 2026-12-01 [7-3-readme-fresh-clone](944-2026-12-01-18-29-06-7-3-readme-fresh-clone.md) — S2 in `access-rules.spec.ts` failed once on PR #100; the fix (park the contact page) rests on an unconfirmed cause, so watch for it again
 - [x] 2026-12-01 [after-the-spine](943-2026-12-01-20-20-33-after-the-spine.md) — hand-test pass on 12-03 over the open "check story X by hand" items, written down as a manual test plan (løst 2026-12-05: [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md))
 - [ ] 2026-12-01 [after-the-spine](943-2026-12-01-20-20-33-after-the-spine.md) — `chore/` cleanup on 12-03: remove `src/worker/`, `src/modules/places/`, `data/places/`, `APP_ENCRYPTION_KEY`; add a README screenshot
-- [ ] 2026-12-01 [after-the-spine](943-2026-12-01-20-20-33-after-the-spine.md) — flaky axe `document-title` scan failed on `main` (`a11y.spec.ts:265`, after `:205` on PR #92); fix and re-run CI on `main`
+- [x] 2026-12-01 [after-the-spine](943-2026-12-01-20-20-33-after-the-spine.md) — flaky axe `document-title` scan failed on `main` (`a11y.spec.ts:265`, after `:205` on PR #92); fix and re-run CI on `main` (løst 2026-12-05, PR #106)
 - [ ] 2026-12-01 [after-the-spine](943-2026-12-01-20-20-33-after-the-spine.md) — at the freeze (2026-12-10): record the final cut list as a D-entry and in the README; remove `src/modules/activity/` if 6.1 is not built
-- [ ] 2026-12-05 [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md) — fix F3: the client form's account manager select resets after a refused save, so the next save is refused (check other forms with a select)
-- [ ] 2026-12-05 [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md) — fix F5: Upload at 360 px scrolls sideways because of a long keyword chip
-- [ ] 2026-12-05 [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md) — decide F1 (duplicate-card price overflow), F2 (published image keeps the Failed tag), F4 (selected tile off-screen at 1024 px): fix or list as known issues
+- [x] 2026-12-05 [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md) — fix F3: the client form's account manager select resets after a refused save, so the next save is refused (check other forms with a select) (løst 2026-12-05, PR #104)
+- [x] 2026-12-05 [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md) — fix F5: Upload at 360 px scrolls sideways because of a long keyword chip (løst 2026-12-05, PR #105)
+- [x] 2026-12-05 [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md) — decide F1 (duplicate-card price overflow), F2 (published image keeps the Failed tag), F4 (selected tile off-screen at 1024 px): fix or list as known issues (løst 2026-12-05, fixed in PR #105, #107, #108)
 - [ ] 2026-12-05 [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md) — check M1.12 (d) by hand: reload with unsaved Library edits shows the browser's leave warning
 - [ ] 2026-12-05 [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md) — walk the README (SC-3, SC-4) by hand before delivery; the 12-05 pass was run by Claude
-- [ ] 2026-12-05 [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md) — record a D-entry for running fixes with parallel subagents from one chat
+- [x] 2026-12-05 [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md) — record a D-entry for running fixes with parallel subagents from one chat (løst 2026-12-05, D-099)
+- [ ] 2026-12-05 [manual-test-fixes](941-2026-12-05-10-13-37-manual-test-fixes.md) — after merging #104–#109, the README test sentence should read 1012 Vitest tests in 72 files and 247 Playwright tests (four PRs change it)
+- [ ] 2026-12-05 [manual-test-fixes](941-2026-12-05-10-13-37-manual-test-fixes.md) — `docker-compose.yml` hard-codes `crm-dam-app:local` / `crm-dam-e2e:local`, so parallel test stacks overwrite each other's images
+- [ ] 2026-12-05 [manual-test-fixes](941-2026-12-05-10-13-37-manual-test-fixes.md) — `loginAs` (`tests/e2e/helpers.ts:15`) waits only 5 s; under load it fails the first e2e project and skips most of the suite
+- [ ] 2026-12-05 [manual-test-fixes](941-2026-12-05-10-13-37-manual-test-fixes.md) — Upload still shows Failed on a failed draft filled in by hand (UX decision i not applied there)
+- [ ] 2026-12-05 [manual-test-fixes](941-2026-12-05-10-13-37-manual-test-fixes.md) — `epics.md` (lines 462, 165) and AD-24 still name the worker, places and the two removed env vars; update through correct-course
