@@ -179,5 +179,7 @@
 - [ ] 2026-12-05 [6-3-if-time](940-2026-12-05-12-11-11-6-3-if-time.md) — local `.env` uses `ANTHROPIC_MODEL` (not read; the app reads `AI_MODEL`) and lacks `AI_PROVIDER=claude`, so the app runs the mock
 - [ ] 2026-12-05 [batch-settings](940-2026-12-05-14-00-40-batch-settings.md) — test fixing the new-batch form after a refused first start (client deactivated mid-form) and the queue message
 - [ ] 2026-12-05 [batch-settings](940-2026-12-05-14-00-40-batch-settings.md) — the S4 warning in the batch settings form says "this image"; it should speak of the batch
-- [ ] 2026-12-05 [batch-settings](940-2026-12-05-14-00-40-batch-settings.md) — Story 3.9 retry must check the image's `aiEnabled`; `generateMetadata` does not
+- [x] 2026-12-05 [batch-settings](940-2026-12-05-14-00-40-batch-settings.md) — Story 3.9 retry must check the image's `aiEnabled`; `generateMetadata` does not (løst 2026-12-05, PR #116)
 - [ ] 2026-12-05 [metadata-checks](939-2026-12-05-14-47-13-metadata-checks.md) — proper-noun rule: a Title Case title from the model keeps capitals on common keywords
+- [ ] 2026-12-05 [retry-failed](938-2026-12-05-15-19-32-retry-failed.md) — try the batch retry by hand (upload with `MOCK_FAIL=true`, restart without it, press "Try the {n} failed again")
+- [ ] 2026-12-05 [retry-failed](938-2026-12-05-15-19-32-retry-failed.md) — with Claude, a batch retry holds the request up to 30 s per image with no row progress (D-103); revisit if many failures are common
