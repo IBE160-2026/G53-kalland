@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { char, check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, char, check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { clients, tenants, users } from "./accounts.ts";
 import { images } from "./images.ts";
 
@@ -38,8 +38,9 @@ export const licenceTexts = pgTable(
 const LICENCE_SOURCES = ["purchase", "free_download", "staff_grant"] as const;
 
 // The transaction log (AD-18): one row per licence, written only by licences.grantLicence. The facts are
-// copied at grant time, so a later price, text or title change never changes a licence. Revoking sets
-// revoked_at and never deletes; the partial unique index allows one active licence per client and image (S5).
+// copied at grant time, so a later price, text or title change never changes a licence. Revoking (licences.revokeLicences,
+// FR-25) sets revoked_at, revoked_by and revoke_reason together and never deletes; the partial unique index allows
+// one active licence per client and image (S5).
 export const licences = pgTable(
   "licences",
   {
@@ -69,6 +70,11 @@ export const licences = pgTable(
     currency: char("currency", { length: 3 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    // The staff user who revoked it.
+    revokedBy: uuid("revoked_by").references(() => users.id, { onDelete: "restrict" }),
+    revokeReason: text("revoke_reason"),
+    // A revoked paid licence, for a possible credit (S13); set when it is revoked.
+    creditFlagged: boolean("credit_flagged").notNull().default(false),
   },
   (t) => [
     uniqueIndex("licences_client_id_image_id_active_unique").on(t.clientId, t.imageId).where(sql`${t.revokedAt} is null`),
@@ -77,6 +83,11 @@ export const licences = pgTable(
     index("licences_created_at_idx").on(t.createdAt.desc(), t.id.desc()),
     check("licences_source_check", sql`${t.source} in ('purchase', 'free_download', 'staff_grant')`),
     check("licences_price_minor_check", sql`${t.priceMinor} >= 0`),
+    // Who, when and why are set together, or not at all.
+    check(
+      "licences_revoke_check",
+      sql`(${t.revokedAt} is null and ${t.revokedBy} is null and ${t.revokeReason} is null) or (${t.revokedAt} is not null and ${t.revokedBy} is not null and ${t.revokeReason} is not null)`,
+    ),
   ],
 );
 

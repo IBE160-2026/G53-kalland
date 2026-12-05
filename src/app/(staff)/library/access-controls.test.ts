@@ -24,7 +24,14 @@ function render(changed: { visibility: boolean; priceTier: boolean; clients?: bo
         changed: { clients: false, ...changed },
         onChange: () => {},
         activeClients: [],
-        activeLicences,
+        // The panel passes the image's active licences; only their number shows here.
+        activeLicences: Array.from({ length: activeLicences }, (_, n) => ({
+          id: `licence-${n}`,
+          clientName: `Client ${n}`,
+          priceMinor: 9000,
+          currency: "USD",
+          createdAt: new Date(),
+        })),
         paidPrice: "80 USD",
       }),
     ),

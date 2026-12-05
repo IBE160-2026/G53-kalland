@@ -93,7 +93,8 @@ const STAFF_ONLY: Lists = {
   },
   licences: {
     listLicences: (_tx, actor) => licences.listLicences(actor, { page: 1, filters: licences.NO_LICENCE_LOG_FILTERS }),
-    activeLicenceCount: (_tx, actor) => licences.activeLicenceCount(actor, none()),
+    listActiveImageLicences: (_tx, actor) => licences.listActiveImageLicences(actor, none()),
+    revokeLicences: (_tx, actor) => licences.revokeLicences(actor, { imageId: none(), licenceIds: [none()], reason: "Role test" }),
   },
   ai: {
     latestSuccessfulRun: (_tx, actor) => ai.latestSuccessfulRun(actor, none()),
@@ -185,6 +186,7 @@ const EXEMPT: Record<string, Record<string, string>> = {
     UploadRejected: "error class",
     DraftFieldInvalid: "error class",
     validateDraftField: "pure input check of one edited field",
+    removeRevokedClients: "called by licences.revokeLicences inside its transaction, after it asserted the staff role",
   },
   licences: {
     formatAmount: "pure display helper",

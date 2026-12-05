@@ -44,7 +44,7 @@ export {
   type LibraryFilters,
   type LibraryQuery,
 } from "./library-filters";
-export { archiveImage, publishImage, restoreImage, saveAccess, type AccessInput } from "./publish";
+export { archiveImage, publishImage, removeRevokedClients, restoreImage, saveAccess, type AccessInput } from "./publish";
 export { getClientCopySource, getStaffCopySource, type ClientCopySource, type StaffCopySource } from "./copy-source";
 export { buildSearchCondition, CLIENT_SEARCH_FIELDS, parseTerms, STAFF_SEARCH_FIELDS, type SearchField } from "./search";
 export {

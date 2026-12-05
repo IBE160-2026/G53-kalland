@@ -1,11 +1,21 @@
 import { revalidatePath } from "next/cache";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { getDb } from "@/db/client";
 import { fixtureUsers } from "@/db/seed/fixture";
 import type { Actor } from "@/modules/auth";
 import { SESSION_COOKIE } from "@/modules/auth/cookies";
+import { currentLicenceType, grantLicence } from "@/modules/licences";
+import { createTestClient, createTestContact } from "@/test/factories";
 import { createLibraryImage, imageRow } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
-import { archiveImageAction, publishImageAction, restoreImageAction, saveImageEditsAction, type SaveImageEditsInput } from "./actions";
+import {
+  archiveImageAction,
+  publishImageAction,
+  restoreImageAction,
+  revokeLicencesAction,
+  saveImageEditsAction,
+  type SaveImageEditsInput,
+} from "./actions";
 
 // The request the guard sees, as in upload/actions.test.ts.
 const request = vi.hoisted(() => ({ cookies: new Map<string, string>() }));
@@ -163,5 +173,53 @@ describe("archiveImageAction and restoreImageAction", () => {
     }
     expect(await imageRow(imageId)).toMatchObject({ status: "published", version: 1 });
     expect(await imageRow(archivedId)).toMatchObject({ status: "archived", version: 1 });
+  });
+});
+
+describe("revokeLicencesAction", () => {
+  // A public paid image with one licence held by a fresh client's contact.
+  async function licensed() {
+    const imageId = await createLibraryImage(ida, { status: "published", visibility: "public", priceTier: "paid", publishedAt: new Date() });
+    const contact = await createTestContact(await createTestClient("Revoke Action AS"));
+    const type = (await currentLicenceType(getDb()))!;
+    const { licence } = await grantLicence(getDb(), { userId: contact.userId, role: "contact", clientId: contact.clientId }, {
+      imageId,
+      source: "purchase",
+      licenceTypeId: type.id,
+      priceMinor: type.priceMinor,
+      currency: type.currency,
+    });
+    return { imageId, licenceId: licence.id };
+  }
+
+  it("revokes the licences, returns the count and refreshes the Library and the transaction log", async () => {
+    const { imageId, licenceId } = await licensed();
+    vi.mocked(revalidatePath).mockClear();
+    expect(await revokeLicencesAction({ imageId, licenceIds: [licenceId], reason: "Withdrawn" })).toEqual({ revoked: 1 });
+    expect(revalidatePath).toHaveBeenCalledWith("/library", "layout");
+    expect(revalidatePath).toHaveBeenCalledWith("/licences");
+    expect(await revokeLicencesAction({ imageId, licenceIds: [licenceId], reason: "Withdrawn" })).toEqual({ error: "errors.conflict" });
+  });
+
+  it("refuses a blank reason with its message (S11), and bad ids with errors.validation, writing nothing", async () => {
+    const { imageId, licenceId } = await licensed();
+    const version = (await imageRow(imageId)).version;
+    expect(await revokeLicencesAction({ imageId, licenceIds: [licenceId], reason: "   " })).toEqual({ error: "errors.revokeReasonRequired" });
+    expect(await revokeLicencesAction({ imageId, licenceIds: [], reason: "Withdrawn" })).toEqual({ error: "errors.validation" });
+    expect(await revokeLicencesAction({ imageId: "nope", licenceIds: [licenceId], reason: "Withdrawn" })).toEqual({ error: "errors.validation" });
+    expect(await revokeLicencesAction({ imageId, licenceIds: ["nope"], reason: "Withdrawn" })).toEqual({ error: "errors.validation" });
+    expect((await imageRow(imageId)).version).toBe(version);
+  });
+
+  it("is refused to a contact", async () => {
+    const { imageId, licenceId } = await licensed();
+    const contact = await loginAs(fixtureUsers.jonas);
+    request.cookies.set(SESSION_COOKIE, contact.token);
+    try {
+      await expect(revokeLicencesAction({ imageId, licenceIds: [licenceId], reason: "Withdrawn" })).rejects.toThrow("forbidden");
+    } finally {
+      request.cookies.set(SESSION_COOKIE, idaToken);
+    }
+    expect(await revokeLicencesAction({ imageId, licenceIds: [licenceId], reason: "Withdrawn" })).toEqual({ revoked: 1 });
   });
 });

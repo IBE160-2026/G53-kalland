@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { DraftFields, LibraryImage } from "@/modules/images";
 import messages from "../../../../messages/en.json";
 import { DetailsPanel } from "./details-panel";
+import type { ImageLicence } from "./load-image";
 
 // The panel and page variants of the Library Details panel (Story 4.3), rendered without a router or
 // Server Actions: only the markup each variant gives is checked here; the flows are in library.spec.ts.
@@ -62,7 +63,7 @@ const fields: DraftFields = {
 
 const OPEN_HREF = `/library/${ID}?status=draft&page=2`;
 
-function render(variant: "panel" | "page", overrides: Partial<LibraryImage> = {}): string {
+function render(variant: "panel" | "page", overrides: Partial<LibraryImage> = {}, activeLicences: ImageLicence[] = []): string {
   return renderToStaticMarkup(
     createElement(
       IntlProvider,
@@ -73,7 +74,7 @@ function render(variant: "panel" | "page", overrides: Partial<LibraryImage> = {}
         fields,
         latestRun: null,
         activeClients: [],
-        activeLicences: 0,
+        activeLicences,
         paidPrice: "80 USD",
         openHref: variant === "panel" ? OPEN_HREF : undefined,
       }),
@@ -113,5 +114,16 @@ describe("DetailsPanel variants", () => {
   it("an image with a stored file offers a staff copy download in view mode", () => {
     expect(render("panel")).toMatch(new RegExp(`<a[^>]*href="/api/images/${ID}/staff-copy"[^>]*download`));
     expect(render("page")).toContain(`href="/api/images/${ID}/staff-copy"`);
+  });
+
+  // Story 5.7: the more-actions menu offers Revoke licences only while the image has active licences.
+  it("offers Revoke licences in the more-actions menu only for an image with active licences", () => {
+    const licence: ImageLicence = { id: "licence-1", clientName: "Fjordkaffe AS", priceMinor: 9000, currency: "USD", priceLabel: "90 USD", createdAt: new Date() };
+    const none = render("page", { status: "published" });
+    expect(none).toContain('aria-label="More actions: archive"');
+    expect(none).not.toContain("Revoke licences");
+    const held = render("page", { status: "published" }, [licence]);
+    expect(held).toContain('aria-label="More actions: archive, revoke licences"');
+    expect(render("page", { status: "archived" }, [licence])).toContain('aria-label="More actions: restore, revoke licences"');
   });
 });

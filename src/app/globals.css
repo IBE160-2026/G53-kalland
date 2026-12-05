@@ -1323,6 +1323,14 @@ li.wall-details .panel-loupe {
 .unsaved-dialog {
   max-width: 30rem;
 }
+/* Revoke dialog (UX-DR-46): the licences, the notes and the reason, stacked. */
+.revoke-dialog {
+  max-width: 34rem;
+}
+.revoke-dialog-body {
+  display: grid;
+  gap: 16px;
+}
 
 /* ---------- Checkout and confirmation (UX-DR-37, first cut) ---------- */
 .checkout {
@@ -1435,6 +1443,26 @@ li.wall-details .panel-loupe {
 /* The tables scroll sideways on narrow screens instead of widening the page. */
 .licence-table-scroll {
   overflow-x: auto;
+}
+/* A revoked licence (FR-25): the staff Status cell's tags over who, when and why, and the client's
+   "Removed by the agency" line under the title. */
+.licence-status {
+  display: grid;
+  gap: 4px;
+  min-width: 14rem;
+}
+.licence-status-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.licence-status-detail,
+.licence-removed {
+  font-size: 0.875rem;
+  color: var(--ds-color-neutral-text-subtle);
+}
+.licence-removed {
+  display: block;
 }
 /* The staff filters: one wrapping row above the table, stacked at <= 560 px. */
 .licence-filters {
