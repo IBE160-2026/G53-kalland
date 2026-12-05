@@ -183,3 +183,6 @@
 - [ ] 2026-12-05 [metadata-checks](939-2026-12-05-14-47-13-metadata-checks.md) — proper-noun rule: a Title Case title from the model keeps capitals on common keywords
 - [ ] 2026-12-05 [retry-failed](938-2026-12-05-15-19-32-retry-failed.md) — try the batch retry by hand (upload with `MOCK_FAIL=true`, restart without it, press "Try the {n} failed again")
 - [ ] 2026-12-05 [retry-failed](938-2026-12-05-15-19-32-retry-failed.md) — with Claude, a batch retry holds the request up to 30 s per image with no row progress (D-103); revisit if many failures are common
+- [ ] 2026-12-05 [cart](938-2026-12-05-15-34-41-cart.md) — test the `AlreadyHeld` rollback path in `checkOutCart` once a grant that skips the client lock exists (staff grant, 5.7/2.5)
+- [ ] 2026-12-05 [cart](938-2026-12-05-15-34-41-cart.md) — a cart line added or repriced in another tab after the checkout page loaded is checked out unseen (accepted for v1)
+- [ ] 2026-12-05 [cart](938-2026-12-05-15-34-41-cart.md) — Story 6.2: the price-change message hard-codes USD and reads "from 90 to 90 USD" for a licence-type change at the same price
