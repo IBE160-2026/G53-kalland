@@ -212,6 +212,48 @@
     "untitled": "Untitled image",
     "notAdded": "Not added",
     "progress": "Batch progress",
+    "settings": {
+      "heading": "Batch settings",
+      "intro": "These settings are copied onto each file as it is added. You can still change single images afterwards.",
+      "metadata": "Metadata",
+      "metadataOption": {
+        "ai": "AI",
+        "manual": "Manual"
+      },
+      "metadataHint": {
+        "ai": "The AI writes a title, description, alt text and keywords for each file.",
+        "manual": "No AI. Each file keeps the text embedded in it, and you fill in the rest."
+      },
+      "placeNames": "Send place names and positions to the AI",
+      "keywordsHint": "Added to every image in this batch.",
+      "edit": "Edit batch settings",
+      "save": "Save",
+      "cancel": "Cancel",
+      "summary": {
+        "label": "Batch settings",
+        "visibility": {
+          "internal": "Internal",
+          "restricted": "Restricted: {clients}",
+          "restrictedNone": "Restricted: no clients",
+          "public": "Public"
+        },
+        "price": {
+          "free": "Free",
+          "paid": "Paid"
+        },
+        "ai": "AI metadata",
+        "manual": "Manual metadata",
+        "placeNamesOn": "Place names on",
+        "placeNamesOff": "Place names off",
+        "keywords": "Keywords: {keywords}"
+      },
+      "confirm": {
+        "title": "Overwrite the drafts in this batch?",
+        "body": "Visibility, clients, price and shared keywords are replaced on the {n, plural, one {# draft image} other {# draft images}} in this batch. Published and archived images are not changed. AI and place names apply only to files you add later.",
+        "confirm": "Overwrite drafts",
+        "goBack": "Go back"
+      }
+    },
     "count": {
       "failed": "failed",
       "needAltText": "{n, plural, one {needs alt text} other {need alt text}}",
@@ -609,6 +651,7 @@
     "dateInvalid": "Enter a real date that is not in the future.",
     "positionPair": "Enter both latitude and longitude, or neither.",
     "latRange": "Latitude must be between -90 and 90.",
-    "lngRange": "Longitude must be between -180 and 180."
+    "lngRange": "Longitude must be between -180 and 180.",
+    "batchClientInactive": "A client you chose is no longer active. Remove it or choose another client, and try again."
   }
 }

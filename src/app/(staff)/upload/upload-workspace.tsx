@@ -6,6 +6,8 @@ import { useTranslations } from "next-intl";
 import { Button, EXPERIMENTAL_FileUpload as FileUpload } from "@digdir/designsystemet-react";
 import { useInlineDetails } from "@/app/_components/use-inline-details";
 import type { DraftFields, LibraryImage } from "@/modules/images";
+import { BatchSettingsFields } from "./batch-settings-form";
+import { DEFAULT_SETTINGS, toBatchSettings } from "./batch-settings-value";
 import { COUNT_ORDER, COUNTED_AS, countRows, kindOf, selectionOf } from "./batch-progress";
 import { DuplicateAlert } from "./duplicate-alert";
 import { groupCounts, groupOpen, layoutRows, reconcile, sameLayout, sectionOf, withQueueKeys } from "./file-order";
@@ -44,6 +46,8 @@ function useFocusInWork(): boolean {
 // panel is beside the list, or at ≤ 1240 px inside it after the selected row; never both (Story 3.3).
 // Files that need the user come first and ready and published files fold into one group row; the order
 // holds while the user works in the list or the panel, and catches up when they are idle (Story 3.6).
+// On the fresh page ("New batch") the batch settings form sits above the drop zone until the batch
+// exists; its values go with the first files (Story 3.7).
 export function UploadWorkspace({
   batch,
   canAdd,
@@ -51,6 +55,7 @@ export function UploadWorkspace({
   draft,
   duplicateKey,
   paidPrice,
+  activeClients,
 }: {
   batch: OpenBatch | null;
   canAdd: boolean;
@@ -58,6 +63,7 @@ export function UploadWorkspace({
   draft: DraftFields | null;
   duplicateKey: string | null;
   paidPrice: string | null;
+  activeClients: { id: string; name: string }[];
 }) {
   const t = useTranslations("upload");
   const { addFiles, endFreshRun } = useUploadQueue();
@@ -69,6 +75,8 @@ export function UploadWorkspace({
   const [dragging, setDragging] = useState(false);
   const narrow = useInlineDetails();
   const batchId = batch?.id ?? null;
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const showSettings = canAdd && !batchId && !local.some((entry) => entry.batchId);
 
   // Files added on a later fresh page start another batch.
   useEffect(() => {
@@ -78,7 +86,7 @@ export function UploadWorkspace({
 
   function add(list: FileList | null) {
     const files = Array.from(list ?? []);
-    if (files.length > 0) addFiles(batchId, files);
+    if (files.length > 0) addFiles(batchId, files, batchId ? undefined : toBatchSettings(settings));
   }
 
   function onChoose(event: ChangeEvent<HTMLInputElement>) {
@@ -267,6 +275,15 @@ export function UploadWorkspace({
   return (
     <div className="upload" data-panel={panel && !inline ? "open" : undefined}>
       <div className="upload-main">
+        {showSettings && (
+          <section className="batch-settings" aria-labelledby="batch-settings-heading">
+            <h2 id="batch-settings-heading" className="section-title">
+              {t("settings.heading")}
+            </h2>
+            <p className="access-hint">{t("settings.intro")}</p>
+            <BatchSettingsFields value={settings} onChange={setSettings} activeClients={activeClients} paidPrice={paidPrice} />
+          </section>
+        )}
         {canAdd &&
           (hasRows ? (
             <div className="drop-bar" data-dragging={dragging || undefined}>

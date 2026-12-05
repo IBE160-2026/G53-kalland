@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   doublePrecision,
   index,
@@ -35,6 +36,11 @@ export const batches = pgTable(
       .references(() => users.id, { onDelete: "restrict" }),
     visibility: text("visibility", { enum: VISIBILITIES }).notNull().default("internal"),
     priceTier: text("price_tier", { enum: PRICE_TIERS }).notNull().default("free"),
+    // AI or manual metadata, and whether the AI gets place names (Story 3.7).
+    aiEnabled: boolean("ai_enabled").notNull().default(true),
+    placeNamesToAi: boolean("place_names_to_ai").notNull().default(true),
+    // Keywords added to every image of the batch as `shared` rows.
+    sharedKeywords: text("shared_keywords").array().notNull().default(sql`'{}'::text[]`),
     version: integer("version").notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -44,6 +50,20 @@ export const batches = pgTable(
     check("batches_visibility_check", sql`${t.visibility} in ('internal', 'restricted', 'public')`),
     check("batches_price_tier_check", sql`${t.priceTier} in ('free', 'paid')`),
   ],
+);
+
+// The client list a Restricted batch copies onto each new image (Story 3.7).
+export const batchClients = pgTable(
+  "batch_clients",
+  {
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => batches.id, { onDelete: "cascade" }),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => clients.id, { onDelete: "restrict" }),
+  },
+  (t) => [primaryKey({ columns: [t.batchId, t.clientId] }), index("batch_clients_client_id_idx").on(t.clientId)],
 );
 
 // status and processingState are separate columns (AD-8). "Rejected" is never stored.
@@ -68,6 +88,9 @@ export const images = pgTable(
       .default("uploading"),
     visibility: text("visibility", { enum: VISIBILITIES }).notNull(),
     priceTier: text("price_tier", { enum: PRICE_TIERS }).notNull(),
+    // Copied from the batch when the row is created (AD-9); generation and retry read these, never the batch.
+    aiEnabled: boolean("ai_enabled").notNull().default(true),
+    placeNamesToAi: boolean("place_names_to_ai").notNull().default(true),
     title: text("title"),
     titleSource: text("title_source", { enum: FIELD_SOURCES }),
     description: text("description"),

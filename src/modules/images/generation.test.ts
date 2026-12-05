@@ -143,6 +143,40 @@ describe("generateMetadata after an upload", () => {
     expect(tags).toMatchObject({ "File:ImageWidth": 1568, "File:ImageHeight": 784 });
   });
 
+  // Story 3.7, SC-13: place names off leaves out the place name, the coordinates and every location field.
+  it.each([
+    ["on", true],
+    ["off", false],
+  ])("with place names %s, the text sent to the mock has the place name and GPS lines: %s", async (label, placeNamesToAi) => {
+    const shown = placeNamesToAi;
+    const filename = `places-${label}.jpg`;
+    const { images: rows } = await createUploadRows(db, ida, {
+      filenames: [filename],
+      settings: { visibility: "internal", priceTier: "free", clientIds: [], aiEnabled: true, placeNamesToAi, keywords: [] },
+    });
+    const imageId = rows[0].id;
+    const body = await withTags(await makeJpeg(), "jpg", TAGS);
+    await completeUpload(ida, imageId, chunksOf(body), body.length);
+    await db.update(images).set({ processingState: "queued", placeName: "Trondheim harbour" }).where(eq(images.id, imageId));
+    await generateMetadata(imageId);
+
+    // The first run is the upload's (embedded title, GPS); the second has the place name staff typed.
+    const [first, second] = mockReceivedInputs()
+      .filter((input) => input.filename === filename)
+      .map((input) => input.metadataText);
+    expect(first).toContain("Title: Harbour");
+    expect(second).toContain("Camera: Canon");
+    expect(first.includes("GPS: 63.4305, 10.3951")).toBe(shown);
+    expect(second.includes("Place name: Trondheim harbour")).toBe(shown);
+    if (!shown) {
+      for (const text of [first, second]) {
+        expect(text).not.toContain("GPS:");
+        expect(text).not.toContain("63.4305");
+        expect(text).not.toContain("Trondheim");
+      }
+    }
+  });
+
   it("saves a seed image's fixture", async () => {
     const { imageId } = await upload("fixture.jpg");
     expect(await imageRow(imageId)).toMatchObject({ processingState: "ready", title: "Fishing boats in the harbour", titleSource: "ai" });

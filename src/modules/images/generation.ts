@@ -2,7 +2,7 @@ import { and, type AnyColumn, desc, eq, inArray, lt, or, sql } from "drizzle-orm
 import { getDb } from "@/db/client";
 import { fileVersions, imageKeywords, images } from "@/db/schema";
 import { generate, type AiErrorCategory, type AiResult } from "@/modules/ai";
-import { makeAiInput } from "@/modules/media";
+import { LOCATION_TAG, makeAiInput } from "@/modules/media";
 import { log } from "@/modules/shared/log";
 import { stripControlCharacters } from "@/modules/shared/text";
 
@@ -19,18 +19,26 @@ function oneLine(value: string): string {
   return value.replace(/\s*[\r\n]+\s*/g, " ");
 }
 
-// The text input (FR-12): the stored embedded metadata, headed by the coordinates rule.
+const PLACE_NAME = "Place name";
+
+// The text input (FR-12): the stored embedded metadata, headed by the coordinates rule. With place names
+// off (Story 3.7, SC-13) it has no place name and no line whose label is on media's location checklist.
 function buildMetadataText(row: ImageRow, keywords: string[]): string {
   const camera = [row.cameraMake, row.cameraModel].filter(Boolean).join(" ");
-  const lines = [
-    row.title && `Title: ${oneLine(row.title)}`,
-    row.description && `Description: ${oneLine(row.description)}`,
-    row.altText && `Alt text: ${oneLine(row.altText)}`,
-    keywords.length > 0 && `Keywords: ${keywords.map(oneLine).join(", ")}`,
-    row.dateTaken && `Date taken: ${row.dateTaken}${row.dateTakenOffset ? ` ${row.dateTakenOffset}` : ""}`,
-    camera && `Camera: ${oneLine(camera)}`,
-    row.latitude !== null && row.longitude !== null && `GPS: ${row.latitude}, ${row.longitude}`,
-  ].filter((line): line is string => Boolean(line));
+  const fields: [label: string, value: string | null | false][] = [
+    ["Title", row.title && oneLine(row.title)],
+    ["Description", row.description && oneLine(row.description)],
+    ["Alt text", row.altText && oneLine(row.altText)],
+    ["Keywords", keywords.length > 0 && keywords.map(oneLine).join(", ")],
+    ["Date taken", row.dateTaken && `${row.dateTaken}${row.dateTakenOffset ? ` ${row.dateTakenOffset}` : ""}`],
+    ["Camera", camera && oneLine(camera)],
+    [PLACE_NAME, row.placeName && oneLine(row.placeName)],
+    ["GPS", row.latitude !== null && row.longitude !== null && `${row.latitude}, ${row.longitude}`],
+  ];
+  const lines = fields
+    .filter(([label]) => row.placeNamesToAi || (label !== PLACE_NAME && !LOCATION_TAG.test(label)))
+    .filter(([, value]) => Boolean(value))
+    .map(([label, value]) => `${label}: ${value}`);
   const body = lines.length > 0 ? `Embedded metadata from the file:\n${lines.join("\n")}` : "The file has no embedded metadata.";
   return `${COORDINATES_RULE}\n\n${body}`;
 }

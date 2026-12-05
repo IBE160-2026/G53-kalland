@@ -1,4 +1,12 @@
-// Public API of the images module (AD-3). Owns (writes) the tables: batches, images, file_versions, image_keywords, image_clients, locks.
+// Public API of the images module (AD-3). Owns (writes) the tables: batches, images, file_versions, image_keywords, image_clients, batch_clients, locks.
+export {
+  applyBatchSettings,
+  getBatchSettings,
+  saveBatchSettings,
+  type BatchSettings,
+  type BatchSettingsInput,
+  type StoredBatchSettings,
+} from "./batch-settings";
 export { altFor, displayTitle } from "./display";
 export {
   DraftFieldInvalid,

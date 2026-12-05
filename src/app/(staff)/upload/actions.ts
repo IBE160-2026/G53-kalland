@@ -4,8 +4,17 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { requireStaff } from "@/modules/auth";
-import { createUploadRows, DraftFieldInvalid, publishImage, updateDraftField, type DraftFieldErrors } from "@/modules/images";
-import { toFormState, type FormState } from "@/modules/shared/errors";
+import {
+  applyBatchSettings,
+  createUploadRows,
+  DraftFieldInvalid,
+  publishImage,
+  saveBatchSettings,
+  updateDraftField,
+  type BatchSettings,
+  type DraftFieldErrors,
+} from "@/modules/images";
+import { Conflict, toFormState, type FormState } from "@/modules/shared/errors";
 import { stripControlCharacters } from "@/modules/shared/text";
 
 const filename = z
@@ -13,18 +22,31 @@ const filename = z
   .transform((value) => stripControlCharacters(value))
   .pipe(z.string().min(1).max(255));
 
+// Abuse guards only: the module validates the keywords and checks the clients (Story 3.7).
+const batchSettings = z.object({
+  visibility: z.enum(["internal", "restricted", "public"]),
+  priceTier: z.enum(["free", "paid"]),
+  clientIds: z.array(z.uuid()).max(500),
+  aiEnabled: z.boolean(),
+  placeNamesToAi: z.boolean(),
+  keywords: z.array(z.string().max(200)).max(100),
+});
+
 const startUploadInput = z.object({
   batchId: z.uuid().optional(),
   filenames: z.array(filename).min(1).max(500),
+  // The new batch's settings; ignored when files are added to an existing batch.
+  settings: batchSettings.optional(),
 });
 
 export type StartUploadResult =
   | { ok: true; batchId: string; images: { id: string; filename: string }[] }
   | { ok: false; error: string };
 
-// Creates the batch (when there is none yet) and one `uploading` row per file, before any file is
-// sent (AD-11). The files themselves go to the upload Route Handler, never through a Server Action.
-export async function startUpload(input: { batchId?: string; filenames: string[] }): Promise<StartUploadResult> {
+// Creates the batch (when there is none yet, with the settings from the new-batch form) and one
+// `uploading` row per file, before any file is sent (AD-11). The files themselves go to the upload Route
+// Handler, never through a Server Action.
+export async function startUpload(input: { batchId?: string; filenames: string[]; settings?: BatchSettings }): Promise<StartUploadResult> {
   const actor = await requireStaff();
   const parsed = startUploadInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "errors.validation" };
@@ -85,5 +107,33 @@ export async function updateDraftFieldAction(input: UpdateDraftFieldInput): Prom
   } catch (error) {
     if (error instanceof DraftFieldInvalid) return { ok: false, fieldErrors: error.errors };
     return { ok: false, error: toFormState(error).error };
+  }
+}
+
+const batchSettingsInput = z.object({
+  batchId: z.uuid(),
+  version: z.number().int().min(1),
+  settings: batchSettings,
+  // Also overwrite visibility, clients, price and shared keywords on the batch's draft images.
+  apply: z.boolean(),
+});
+
+export type SaveBatchSettingsResult = { ok: true; version: number } | { ok: false; error: string };
+
+// "Edit batch settings" (Story 3.7): saves the batch's settings for files added later, and with `apply`
+// overwrites them on its draft images after the user confirmed. Only the batch owner.
+export async function saveBatchSettingsAction(input: z.input<typeof batchSettingsInput>): Promise<SaveBatchSettingsResult> {
+  const actor = await requireStaff();
+  const parsed = batchSettingsInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "errors.validation" };
+  const { batchId, apply, ...rest } = parsed.data;
+  try {
+    const { version } = apply ? await applyBatchSettings(actor, batchId, rest) : await saveBatchSettings(actor, batchId, rest);
+    revalidatePath("/upload");
+    return { ok: true, version };
+  } catch (error) {
+    // A stale version: refresh the page, so the next Save sends the current version.
+    if (error instanceof Conflict) revalidatePath("/upload");
+    return { ok: false, error: toFormState(error).error ?? "errors.unexpected" };
   }
 }

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { fixtureUsers, type FixtureUser } from "../../src/db/seed/fixture.ts";
-import { loginAs, publishPaidImage } from "./helpers.ts";
+import { chooseOption, loginAs, publishPaidImage } from "./helpers.ts";
 import { message } from "./messages.ts";
 import { makeDamagedPng, makePng } from "./png.ts";
 
@@ -903,4 +903,84 @@ test("a row keeps its place while it is selected, and moves into the group once 
   // Idle: nothing needs the user any more, so both files are in the open group, in upload order.
   await expect.poll(() => rowKinds(page)).toEqual(["ready", "published"]);
   await expect(page.locator(".file-list-head p")).toHaveText("2 files");
+});
+
+// Story 3.7: the new-batch settings are copied onto each image; edited settings overwrite the drafts after
+// the confirm dialog, where Escape saves nothing and returns focus to Save.
+test("batch settings: a Restricted batch with a keyword reaches its image, and an edited price overwrites the draft", async ({ page, browser }) => {
+  const keyword = `shoot-${crypto.randomUUID().slice(0, 8)}`;
+  await loginAs(page, fixtureUsers.ida);
+  await page.goto("/upload");
+  const form = page.getByRole("region", { name: "Batch settings" });
+  await expect(form.getByRole("radio", { name: "Internal" })).toBeChecked();
+  await expect(form.getByRole("radio", { name: "Free" })).toBeChecked();
+  await expect(form.getByRole("radio", { name: "AI", exact: true })).toBeChecked();
+  await expect(form.getByRole("checkbox", { name: "Send place names and positions to the AI" })).toBeChecked();
+  await expect(page.getByText("Drop JPEG or PNG files here, up to 50 MB each")).toBeVisible();
+
+  await chooseOption(form, "Restricted");
+  await form.getByLabel("Add client").selectOption({ label: "Fjordkaffe AS" });
+  await form.getByLabel("New keyword").fill(keyword);
+  await form.getByRole("button", { name: "Add keyword" }).click();
+  await expect(form.getByRole("button", { name: `Remove keyword ${keyword}` })).toBeVisible();
+  await page.getByLabel("Choose files").setInputFiles([png("settings.png")]);
+
+  await expect(page).toHaveURL(/\/upload\?batch=[0-9a-f-]{36}$/);
+  const summary = page.locator(".batch-settings-summary");
+  await expect(summary).toContainText(`Restricted: Fjordkaffe AS · Free · AI metadata · Place names on · Keywords: ${keyword}`);
+  await selectRow(page, "settings.png");
+  const panel = details(page);
+  await expect(panel.getByText("Fjordkaffe AS", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: `Remove keyword ${keyword}` })).toBeVisible();
+  await expect(panel.getByText("Free", { exact: true })).toBeVisible();
+
+  await summary.getByRole("button", { name: "Edit batch settings" }).click();
+  const editor = page.getByRole("region", { name: "Batch settings" });
+  await chooseOption(editor, "Paid");
+  const save = editor.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Overwrite the drafts in this batch?" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(save).toBeFocused();
+  await expect(panel.getByText("Free", { exact: true })).toBeVisible();
+
+  await save.click();
+  await dialog.getByRole("button", { name: "Overwrite drafts" }).click();
+  await expect(summary).toContainText("Restricted: Fjordkaffe AS · Paid · AI metadata");
+  await expect(panel.getByText(/per licence, ex VAT$/)).toBeVisible();
+  await expect(panel.getByText("Fjordkaffe AS", { exact: true })).toBeVisible();
+
+  // Not the owner: another staff user sees the summary, without the edit action.
+  const batchUrl = page.url().replace(/&.*$/, "");
+  const other = await browser.newContext();
+  const perPage = await other.newPage();
+  await loginAs(perPage, fixtureUsers.per);
+  await perPage.goto(batchUrl);
+  await expect(perPage.locator(".batch-settings-summary")).toContainText("Restricted: Fjordkaffe AS · Paid");
+  await expect(perPage.getByRole("button", { name: "Edit batch settings" })).toHaveCount(0);
+  await other.close();
+});
+
+// Story 3.7: place names off and Manual metadata through the form. AI and place names alone never change
+// the drafts, so saving them asks nothing.
+test("batch settings: place names off reach the summary, and Manual saves without the confirm dialog", async ({ page }) => {
+  await loginAs(page, fixtureUsers.ida);
+  await page.goto("/upload");
+  const form = page.getByRole("region", { name: "Batch settings" });
+  await form.getByRole("checkbox", { name: "Send place names and positions to the AI" }).uncheck();
+  await page.getByLabel("Choose files").setInputFiles([png("no-places.png")]);
+
+  await expect(page).toHaveURL(/\/upload\?batch=[0-9a-f-]{36}$/);
+  const summary = page.locator(".batch-settings-summary");
+  await expect(summary).toContainText("Place names off");
+
+  await summary.getByRole("button", { name: "Edit batch settings" }).click();
+  const editor = page.getByRole("region", { name: "Batch settings" });
+  await chooseOption(editor, "Manual");
+  await expect(editor.getByRole("checkbox", { name: "Send place names and positions to the AI" })).toBeDisabled();
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(summary).toContainText("Manual metadata");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

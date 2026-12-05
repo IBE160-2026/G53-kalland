@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import type { ExistingImage, UploadRow } from "@/modules/images";
+import type { BatchSettings, ExistingImage, UploadRow } from "@/modules/images";
 import { startUpload, type StartUploadResult } from "./actions";
 import { mergeRows, removeRow, type BatchRow, type LocalRow } from "./batch-progress";
 
@@ -24,7 +24,8 @@ type UploadQueue = {
   entries: QueueEntry[];
   // The run of the fresh Upload page ("New batch"); null until a file is added there.
   freshRun: string | null;
-  addFiles: (batchId: string | null, files: File[]) => void;
+  // `settings` are the new-batch form's, used only when the files start a new batch (Story 3.7).
+  addFiles: (batchId: string | null, files: File[], settings?: BatchSettings) => void;
   // Called when the fresh page closes: files added on the next fresh page start another batch.
   endFreshRun: () => void;
   // "Remove from this list" (Story 3.2): drops a row that was not added.
@@ -90,6 +91,8 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
   // The batch each run created, and its additions, which run one after another so two quick drops
   // never create two batches.
   const runBatch = useRef(new Map<string, string>());
+  // The settings a fresh run creates its batch with, from the new-batch form.
+  const runSettings = useRef(new Map<string, BatchSettings>());
   const additions = useRef(new Map<string, Promise<void>>());
   const queue = useRef<{ key: string; imageId: string; file: File }[]>([]);
   const pumping = useRef(false);
@@ -140,7 +143,11 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       const toSend = added.filter((entry) => !entry.tooLarge);
       if (toSend.length === 0) return;
 
-      const result = await startUpload({ batchId: batchId ?? undefined, filenames: toSend.map((entry) => entry.file.name) }).catch(
+      const result = await startUpload({
+        batchId: batchId ?? undefined,
+        filenames: toSend.map((entry) => entry.file.name),
+        settings: batchId ? undefined : runSettings.current.get(run),
+      }).catch(
         (): StartUploadResult => ({ ok: false, error: "upload.rejected.connectionLost" }),
       );
       const keys = new Set(toSend.map((entry) => entry.key));
@@ -166,13 +173,15 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
   );
 
   const addFiles = useCallback(
-    (batchId: string | null, files: File[]) => {
+    (batchId: string | null, files: File[], settings?: BatchSettings) => {
       let run = batchId;
       if (run) runBatch.current.set(run, run);
       else {
         run = freshRunRef.current ?? `new-${keyPrefix}-${nextKey.current++}`;
         freshRunRef.current = run;
         setFreshRun(run);
+        // Until the run has created its batch, the latest form values count.
+        if (settings && !runBatch.current.has(run)) runSettings.current.set(run, settings);
       }
       for (let start = 0; start < files.length; start += GROUP_SIZE) {
         const group = files.slice(start, start + GROUP_SIZE);

@@ -320,6 +320,26 @@ body {
 .batch-head p {
   margin: 0;
 }
+/* Batch settings (Story 3.7): the form above the drop zone or under the summary, and the summary line. */
+.batch-settings,
+.batch-settings-fields {
+  display: grid;
+  gap: 16px;
+}
+.batch-settings {
+  justify-items: start;
+  padding: 16px;
+  border: 1px solid var(--ds-color-neutral-border-subtle);
+  border-radius: var(--radius-default);
+}
+.batch-settings > * {
+  margin: 0;
+}
+.batch-settings-summary {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
 .drop-zone p {
   margin: 0;
 }

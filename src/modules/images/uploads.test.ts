@@ -6,11 +6,14 @@ import { exiftool } from "exiftool-vendored";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import { getDb } from "@/db/client";
-import { batches, fileVersions, imageKeywords, images, metadataGenerations } from "@/db/schema";
+import { batches, fileVersions, imageClients, imageKeywords, images, metadataGenerations } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
+import { setClientStatus } from "@/modules/accounts";
+import { mockReceivedInputs } from "@/modules/ai";
 import { PLACEHOLDER_OUTPUT } from "@/modules/ai/providers/mock";
 import type { Actor } from "@/modules/auth";
-import { Conflict, Forbidden } from "@/modules/shared/errors";
+import { Conflict, Forbidden, Validation } from "@/modules/shared/errors";
+import { createTestClient } from "@/test/factories";
 import { chunksOf, listFiles, makeJpeg, makePng, useTempFileStore, withTags } from "@/test/images";
 import { loginAs } from "@/test/login-as";
 import {
@@ -24,6 +27,7 @@ import {
   UploadRejected,
   type UploadRejectionReason,
 } from "./uploads";
+import type { BatchSettings } from "./batch-settings";
 
 // Plants a location hit in a derived file on demand (AD-17), without touching the real check otherwise.
 const plant = vi.hoisted(() => ({ locationHit: false }));
@@ -115,6 +119,94 @@ describe("createUploadRows", () => {
     await expect(createUploadRows(db, jonas, { filenames: ["a.jpg"] })).rejects.toThrow(Forbidden);
     const { batchId } = await oneRow(ida);
     await expect(createUploadRows(db, per, { batchId, filenames: ["a.jpg"] })).rejects.toThrow(Forbidden);
+  });
+});
+
+// Story 3.7: the batch settings are copied onto each image as its row is created (AD-9).
+describe("createUploadRows with batch settings", () => {
+  const defaults: BatchSettings = { visibility: "internal", priceTier: "free", clientIds: [], aiEnabled: true, placeNamesToAi: true, keywords: [] };
+
+  async function clientsOf(imageId: string) {
+    return (await db.select({ clientId: imageClients.clientId }).from(imageClients).where(eq(imageClients.imageId, imageId))).map((r) => r.clientId);
+  }
+
+  async function keywordsOf(imageId: string) {
+    return db
+      .select({ keyword: imageKeywords.keyword, source: imageKeywords.source })
+      .from(imageKeywords)
+      .where(eq(imageKeywords.imageId, imageId))
+      .orderBy(imageKeywords.keyword);
+  }
+
+  it("defaults: an untouched form gives internal, free, AI and place names on, and no shared rows", async () => {
+    const { batchId, images: rows } = await createUploadRows(db, ida, { filenames: ["a.jpg", "b.jpg"], settings: { ...defaults } });
+    expect(await db.select().from(batches).where(eq(batches.id, batchId))).toEqual([
+      expect.objectContaining({ aiEnabled: true, placeNamesToAi: true, sharedKeywords: [] }),
+    ]);
+    for (const { id } of rows) {
+      expect(await imageRow(id)).toMatchObject({ visibility: "internal", priceTier: "free", aiEnabled: true, placeNamesToAi: true });
+      expect(await keywordsOf(id)).toEqual([]);
+      expect(await clientsOf(id)).toEqual([]);
+    }
+  });
+
+  it("settings copied: Restricted to A, Paid and two keywords reach every image", async () => {
+    const clientA = await createTestClient("Copied A AS");
+    const { images: rows } = await createUploadRows(db, ida, {
+      filenames: ["a.jpg", "b.jpg"],
+      settings: { ...defaults, visibility: "restricted", clientIds: [clientA], priceTier: "paid", keywords: ["fjordkaffe", "Autumn"] },
+    });
+    for (const { id } of rows) {
+      expect(await imageRow(id)).toMatchObject({ visibility: "restricted", priceTier: "paid" });
+      expect(await clientsOf(id)).toEqual([clientA]);
+      expect(await keywordsOf(id)).toEqual([
+        { keyword: "Autumn", source: "shared" },
+        { keyword: "fjordkaffe", source: "shared" },
+      ]);
+    }
+  });
+
+  it("ignores settings when adding to an existing batch, and skips a client made inactive since", async () => {
+    const clientA = await createTestClient();
+    const { batchId } = await createUploadRows(db, ida, {
+      filenames: ["a.jpg"],
+      settings: { ...defaults, visibility: "restricted", clientIds: [clientA] },
+    });
+    await setClientStatus(db, ida, clientA, "inactive");
+    const { images: rows } = await createUploadRows(db, ida, { batchId, filenames: ["b.jpg"], settings: { ...defaults, priceTier: "paid" } });
+    expect(await imageRow(rows[0].id)).toMatchObject({ visibility: "restricted", priceTier: "free" });
+    expect(await clientsOf(rows[0].id)).toEqual([]);
+  });
+
+  it("refuses an inactive client and a blank keyword, creating nothing", async () => {
+    const clientId = await createTestClient();
+    await setClientStatus(db, ida, clientId, "inactive");
+    const name = `inactive-${crypto.randomUUID()}.jpg`;
+    await expect(
+      createUploadRows(db, ida, { filenames: [name], settings: { ...defaults, visibility: "restricted", clientIds: [clientId] } }),
+    ).rejects.toThrow(Validation);
+    await expect(createUploadRows(db, ida, { filenames: [name], settings: { ...defaults, keywords: [" "] } })).rejects.toThrow(Validation);
+    expect(await db.select().from(images).where(eq(images.filename, name))).toEqual([]);
+  });
+
+  it("manual metadata: the upload ends ready with its embedded title and no AI call", async () => {
+    const before = mockReceivedInputs().length;
+    const { images: rows } = await createUploadRows(db, ida, { filenames: ["manual.png"], settings: { ...defaults, aiEnabled: false } });
+    const bytes = await withTags(await makePng(), "png", { "XMP-dc:Title": "Embedded harbour" });
+    expect(await completeUpload(ida, rows[0].id, chunksOf(bytes), bytes.length)).toMatchObject({ processingState: "ready", title: "Embedded harbour" });
+    expect(await imageRow(rows[0].id)).toMatchObject({ processingState: "ready", title: "Embedded harbour", titleSource: "embedded", aiEnabled: false });
+    expect(await db.select().from(metadataGenerations).where(eq(metadataGenerations.imageId, rows[0].id))).toEqual([]);
+    expect(mockReceivedInputs()).toHaveLength(before);
+  });
+
+  it("a shared keyword equal to an embedded one stays a single shared row", async () => {
+    const { images: rows } = await createUploadRows(db, ida, { filenames: ["oslo.png"], settings: { ...defaults, aiEnabled: false, keywords: ["Oslo"] } });
+    const bytes = await withTags(await makePng(), "png", { "XMP-dc:Subject": ["oslo", "Fjord"] });
+    await completeUpload(ida, rows[0].id, chunksOf(bytes), bytes.length);
+    expect(await keywordsOf(rows[0].id)).toEqual([
+      { keyword: "Fjord", source: "embedded" },
+      { keyword: "Oslo", source: "shared" },
+    ]);
   });
 });
 
@@ -358,6 +450,14 @@ describe("reads", () => {
       ownerId: ida.userId,
       ownerName: fixtureUsers.ida.name,
       createdAt: batch.createdAt,
+      settings: {
+        batchId,
+        ownerId: ida.userId,
+        version: 1,
+        settings: { visibility: "internal", priceTier: "free", clientIds: [], aiEnabled: true, placeNamesToAi: true, keywords: [] },
+        clients: [],
+        draftCount: 2,
+      },
       rows: [
         {
           id: rows[0].id,

@@ -1,7 +1,7 @@
 import type { Readable } from "node:stream";
 import { and, asc, count, desc, eq, lt, sql } from "drizzle-orm";
 import { getDb, type Tx } from "@/db/client";
-import { batches, fileVersions, imageKeywords, images, users } from "@/db/schema";
+import { batchClients, batches, clients, fileVersions, imageClients, imageKeywords, images, users } from "@/db/schema";
 import { DEFAULT_TENANT_ID } from "@/db/tenant";
 import { assertStaff, type Actor } from "@/modules/auth";
 import {
@@ -19,6 +19,16 @@ import {
 import { isUniqueViolation } from "@/modules/shared/db-errors";
 import { Conflict, Forbidden, ModuleError, NotFound } from "@/modules/shared/errors";
 import { log } from "@/modules/shared/log";
+import {
+  assertActiveClients,
+  batchColumns,
+  checkedSettings,
+  DEFAULT_BATCH_SETTINGS,
+  getBatchSettings,
+  writeBatchClients,
+  type BatchSettings,
+  type StoredBatchSettings,
+} from "./batch-settings";
 import { altFor } from "./display";
 import { generateMetadata } from "./generation";
 
@@ -69,8 +79,8 @@ export type UploadRow = {
 // How many images of a batch are in one state, for the batch list (Story 3.1).
 export type BatchStateCount = Pick<UploadRow, "status" | "processingState" | "hasAltText"> & { count: number };
 
-// A batch in the Upload sidebar. It has no stored name until batch settings (Story 3.7); the page names it
-// from its owner and `createdAt` (decided 2026-11-29).
+// A batch in the Upload sidebar. It has no stored name; the page names it from its owner and `createdAt`
+// (decided 2026-11-29, kept by Story 3.7).
 export type BatchListItem = {
   id: string;
   ownerId: string;
@@ -87,19 +97,39 @@ function thumbnailUrl(imageId: string): string {
 }
 
 // Creates the image rows of an upload, all `uploading`, before any file is sent (AD-11). Without a
-// batch id it creates the batch, owned by the actor; a single file is a batch of one. Each image gets
-// its own copy of the batch defaults (AD-9).
+// batch id it creates the batch, owned by the actor, with the settings given (else the defaults); a
+// single file is a batch of one. With a batch id the settings are ignored: the stored batch row counts.
+// Each image gets its own copy of the batch settings (AD-9): visibility, price tier, AI on/off, place
+// names, the batch's active clients and one `shared` keyword row per batch keyword.
 export async function createUploadRows(
   tx: Tx,
   actor: Actor,
-  input: { batchId?: string; filenames: string[] },
+  input: { batchId?: string; filenames: string[]; settings?: BatchSettings },
 ): Promise<{ batchId: string; images: { id: string; filename: string }[] }> {
   assertStaff(actor);
+  const settings = input.batchId ? null : checkedSettings(input.settings ?? DEFAULT_BATCH_SETTINGS);
   return tx.transaction(async (inner) => {
-    const defaults = { id: batches.id, ownerId: batches.ownerId, visibility: batches.visibility, priceTier: batches.priceTier };
-    const [batch] = input.batchId
-      ? await inner.select(defaults).from(batches).where(eq(batches.id, input.batchId))
-      : await inner.insert(batches).values({ tenantId: DEFAULT_TENANT_ID, ownerId: actor.userId }).returning(defaults);
+    const defaults = {
+      id: batches.id,
+      ownerId: batches.ownerId,
+      visibility: batches.visibility,
+      priceTier: batches.priceTier,
+      aiEnabled: batches.aiEnabled,
+      placeNamesToAi: batches.placeNamesToAi,
+      sharedKeywords: batches.sharedKeywords,
+    };
+    let batch;
+    if (settings) {
+      await assertActiveClients(inner, settings.clientIds);
+      [batch] = await inner
+        .insert(batches)
+        .values({ tenantId: DEFAULT_TENANT_ID, ownerId: actor.userId, ...batchColumns(settings) })
+        .returning(defaults);
+      await writeBatchClients(inner, batch.id, settings.clientIds);
+    } else {
+      // Locked, so a concurrent applyBatchSettings cannot leave the new drafts with old or mixed settings.
+      [batch] = await inner.select(defaults).from(batches).where(eq(batches.id, input.batchId!)).for("update");
+    }
     if (!batch) throw new NotFound();
     if (batch.ownerId !== actor.userId) throw new Forbidden();
     const rows = await inner
@@ -112,9 +142,29 @@ export async function createUploadRows(
           filename,
           visibility: batch.visibility,
           priceTier: batch.priceTier,
+          visibleToAllSince: batch.visibility === "public" ? new Date() : null,
+          aiEnabled: batch.aiEnabled,
+          placeNamesToAi: batch.placeNamesToAi,
         })),
       )
       .returning({ id: images.id, filename: images.filename });
+    // A client made inactive since the batch was saved is not copied (FR-21).
+    const chosen =
+      batch.visibility === "restricted"
+        ? await inner
+            .select({ clientId: batchClients.clientId })
+            .from(batchClients)
+            .innerJoin(clients, eq(clients.id, batchClients.clientId))
+            .where(and(eq(batchClients.batchId, batch.id), eq(clients.status, "active")))
+        : [];
+    if (chosen.length > 0) {
+      await inner.insert(imageClients).values(rows.flatMap(({ id }) => chosen.map(({ clientId }) => ({ imageId: id, clientId }))));
+    }
+    if (batch.sharedKeywords.length > 0) {
+      await inner
+        .insert(imageKeywords)
+        .values(rows.flatMap(({ id }) => batch.sharedKeywords.map((keyword) => ({ imageId: id, keyword, source: "shared" as const }))));
+    }
     return { batchId: batch.id, images: rows };
   });
 }
@@ -161,10 +211,11 @@ async function findImageByHash(hash: string): Promise<ExistingImage | null> {
 // Receives the file of an `uploading` image row and stores it as a draft (AD-11): the body streams to
 // tmp/ with its hash; the thumbnail and preview are made and checked; embedded metadata is read; then
 // one short transaction stores the file version, the fields and keywords, moves the files to their final
-// keys and sets `queued`. Any failure up to there deletes the row and the files. A rejected file throws
-// UploadRejected; a byte-identical file already stored is `duplicate`, with the stored image it matches.
-// After the commit, generation runs inline (AD-12) and the image ends `ready` or `failed`; a failed
-// generation never fails the upload.
+// keys and sets `queued`, or `ready` when the image has manual metadata (AI off, Story 3.7). Any failure up
+// to there deletes the row and the files. A rejected file throws UploadRejected; a byte-identical file
+// already stored is `duplicate`, with the stored image it matches. After the commit, generation runs
+// inline for an AI image (AD-12) and the image ends `ready` or `failed`; a failed generation never fails
+// the upload. A manual image is never sent to the AI and keeps its embedded text.
 export async function completeUpload(
   actor: Actor,
   imageId: string,
@@ -174,7 +225,7 @@ export async function completeUpload(
   assertStaff(actor);
   const db = getDb();
   const [row] = await db
-    .select({ uploadedBy: images.uploadedBy, processingState: images.processingState })
+    .select({ uploadedBy: images.uploadedBy, processingState: images.processingState, aiEnabled: images.aiEnabled })
     .from(images)
     .where(eq(images.id, imageId));
   if (!row) throw new NotFound();
@@ -216,7 +267,7 @@ export async function completeUpload(
           descriptionSource: description ? "embedded" : null,
           altText,
           altTextSource: altText ? "embedded" : null,
-          processingState: "queued",
+          processingState: row.aiEnabled ? "queued" : "ready",
           updatedAt: new Date(),
         })
         .where(and(eq(images.id, imageId), eq(images.processingState, "uploading")))
@@ -237,7 +288,7 @@ export async function completeUpload(
     throw error;
   }
 
-  await generateMetadata(imageId);
+  if (row.aiEnabled) await generateMetadata(imageId);
   const [stored] = await db
     .select({ processingState: images.processingState, title: images.title, failureReason: images.failureReason })
     .from(images)
@@ -269,13 +320,21 @@ export async function getDerivedFile(actor: Actor, imageId: string, kind: Derive
   return openDerivedFile(version.id, kind);
 }
 
-// The stored rows of a batch, in upload order, with its owner; null for a batch that does not exist.
+// The stored rows of a batch, in upload order, with its owner and its settings (Story 3.7); null for a
+// batch that does not exist.
 // Any staff user may open any batch: drafts are visible to all staff (FR-8). Only the owner adds files
 // (createUploadRows, completeUpload).
 export async function listBatchUploads(
   actor: Actor,
   batchId: string,
-): Promise<{ batchId: string; ownerId: string; ownerName: string; createdAt: Date; rows: UploadRow[] } | null> {
+): Promise<{
+  batchId: string;
+  ownerId: string;
+  ownerName: string;
+  createdAt: Date;
+  settings: StoredBatchSettings;
+  rows: UploadRow[];
+} | null> {
   assertStaff(actor);
   const db = getDb();
   const [batch] = await db
@@ -283,7 +342,8 @@ export async function listBatchUploads(
     .from(batches)
     .innerJoin(users, eq(users.id, batches.ownerId))
     .where(eq(batches.id, batchId));
-  if (!batch) return null;
+  const settings = batch ? await getBatchSettings(actor, batchId) : null;
+  if (!batch || !settings) return null;
   const rows = await db
     .select({
       id: images.id,
@@ -300,6 +360,7 @@ export async function listBatchUploads(
   return {
     batchId,
     ...batch,
+    settings,
     rows: rows.map((row) => ({ ...row, thumbnailUrl: row.processingState === "uploading" ? null : thumbnailUrl(row.id) })),
   };
 }
