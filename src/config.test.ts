@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import nextConfig from "../next.config";
 
-it(".env.example lists exactly the 13 environment variables of AD-24", () => {
+it(".env.example lists exactly the 11 environment variables in use (AD-24, D-096)", () => {
   const names = readFileSync(new URL("../.env.example", import.meta.url), "utf8")
     .split("\n")
     .filter((line) => /^[A-Z_]+=/.test(line))
@@ -19,9 +19,7 @@ it(".env.example lists exactly the 13 environment variables of AD-24", () => {
       "AI_EFFORT",
       "MOCK_DELAY_MS",
       "MOCK_FAIL",
-      "WORKER_CONCURRENCY",
       "SEED_ON_START",
-      "APP_ENCRYPTION_KEY",
     ].sort(),
   );
 });
