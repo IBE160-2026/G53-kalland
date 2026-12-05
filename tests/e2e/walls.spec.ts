@@ -67,6 +67,28 @@ test("at 1024 px a selected Library tile takes a full row, its details open unde
   await expect(first).toHaveAttribute("aria-expanded", "false");
 });
 
+test("at 1024 px a Library tile that the full row pushes down is scrolled back into view and keeps focus", async ({ page }) => {
+  await page.setViewportSize(NARROW);
+  await loginAs(page, fixtureUsers.ida);
+  await page.goto("/library");
+  // The last tile wholly on screen that does not start its row: expanded, it drops below the rest of its row.
+  const imageId = await wall(page).evaluate((list) => {
+    const left = list.getBoundingClientRect().left;
+    const fits = [...list.querySelectorAll<HTMLElement>("[data-image-id]")].filter((link) => {
+      const box = link.getBoundingClientRect();
+      return box.bottom <= innerHeight && box.left > left + 1;
+    });
+    return fits.at(-1)!.dataset.imageId!;
+  });
+  const tile = page.locator(`[data-image-id="${imageId}"]`);
+  await tile.focus();
+  await page.keyboard.press("Enter");
+
+  await expect(tile).toHaveAttribute("aria-expanded", "true");
+  await expect(tile).toBeInViewport({ ratio: 1 });
+  await expect(tile).toBeFocused();
+});
+
 test("at 1024 px a contact's tile opens with Enter and closes with Space on the same tile", async ({ page }) => {
   await page.setViewportSize(NARROW);
   await loginAs(page, fixtureUsers.jonas);
