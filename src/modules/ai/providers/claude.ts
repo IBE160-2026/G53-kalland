@@ -8,13 +8,13 @@ import {
   type ClientOptions,
 } from "@anthropic-ai/sdk";
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
-import { AiError, type AiInput, type AiProvider, type ProviderReply } from "../port";
+import { AiError, type AiInput, type AiProvider, type ProviderConfig, type ProviderReply } from "../port";
 import { OUTPUT_SCHEMA, SYSTEM_PROMPT } from "../prompt";
 
 export const DEFAULT_MODEL = "claude-haiku-5-5";
 export const DEFAULT_EFFORT = "medium";
-const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
-type Effort = (typeof EFFORTS)[number];
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+export type Effort = (typeof EFFORTS)[number];
 
 export const TIMEOUT_MS = 30_000;
 // Room for the model's thinking and the JSON answer at any effort: the pilot's v2 answers used about 700
@@ -25,23 +25,17 @@ export const MAX_TOKENS = 16_000;
 export type ClaudeClient = { messages: { create(params: MessageCreateParamsNonStreaming): Promise<Message> } };
 export type ClaudeClientOptions = Required<Pick<ClientOptions, "apiKey" | "timeout" | "maxRetries">>;
 
-type Env = Readonly<Record<string, string | undefined>>;
-
-function modelOf(env: Env): string {
-  return env.AI_MODEL || DEFAULT_MODEL;
-}
-
-function effortOf(env: Env): Effort {
-  const value = env.AI_EFFORT;
+// A known effort, or DEFAULT_EFFORT for anything else (an empty, unknown or differently cased value).
+export function effortOf(value: string | undefined): Effort {
   return EFFORTS.find((effort) => effort === value) ?? DEFAULT_EFFORT;
 }
 
-export function buildRequest(input: AiInput, env: Env): MessageCreateParamsNonStreaming {
+export function buildRequest(input: AiInput, config: ProviderConfig): MessageCreateParamsNonStreaming {
   return {
-    model: modelOf(env),
+    model: config.model || DEFAULT_MODEL,
     max_tokens: MAX_TOKENS,
     system: SYSTEM_PROMPT,
-    output_config: { effort: effortOf(env), format: { type: "json_schema", schema: OUTPUT_SCHEMA } },
+    output_config: { effort: effortOf(config.effort), format: { type: "json_schema", schema: OUTPUT_SCHEMA } },
     // The filename is never sent: it is not metadata the model should get (AiInput.filename).
     messages: [
       {
@@ -84,22 +78,20 @@ function toReply(message: Message): ProviderReply {
 }
 
 // The Claude adapter (AD-21): sends prompt v3 and OUTPUT_SCHEMA as structured output with the AI image,
-// and returns the model's text for the app to parse. The environment is read on every call, so a changed
-// AI_MODEL, AI_EFFORT or ANTHROPIC_API_KEY takes effect at once. No SDK retries (FR-16a retries are the app's).
-export function createClaudeProvider(options: { env: Env; createClient: (clientOptions: ClaudeClientOptions) => ClaudeClient }): AiProvider {
-  const { env, createClient } = options;
+// and returns the model's text for the app to parse. Model, effort and key come with each call, resolved
+// from the staff's settings and then the environment (Story 6.3), so a change takes effect at once.
+// No SDK retries (FR-16a retries are the app's).
+export function createClaudeProvider(options: { createClient: (clientOptions: ClaudeClientOptions) => ClaudeClient }): AiProvider {
+  const { createClient } = options;
   return {
     name: "claude",
-    get model() {
-      return modelOf(env);
-    },
-    async generate(input) {
-      const apiKey = env.ANTHROPIC_API_KEY?.trim();
-      if (!apiKey) throw new AiError("auth", "ANTHROPIC_API_KEY is not set.");
+    async generate(input, config) {
+      const apiKey = config.apiKey?.trim();
+      if (!apiKey) throw new AiError("auth", "No Anthropic API key is set.");
       let message: Message;
       try {
         const client = createClient({ apiKey, timeout: TIMEOUT_MS, maxRetries: 0 });
-        message = await client.messages.create(buildRequest(input, env));
+        message = await client.messages.create(buildRequest(input, config));
       } catch (error) {
         throw toAiError(error);
       }

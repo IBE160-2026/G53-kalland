@@ -16,6 +16,9 @@ x-app-env: &app-env
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   AI_MODEL: ${AI_MODEL:-claude-haiku-5-5}
   AI_EFFORT: ${AI_EFFORT:-medium}
+  # Local-only default when unset, like the DB password; replace it in .env for real use (.env.example).
+  # Set empty in .env, no key can be saved in the app.
+  APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY-JNAMXFFeoLhH6owH2wKOKEgbvpTkgBTJXwVjTPYewJI=}
   MOCK_DELAY_MS: ${MOCK_DELAY_MS:-1500}
   MOCK_FAIL: ${MOCK_FAIL:-false}
   SEED_ON_START: ${SEED_ON_START:-true}

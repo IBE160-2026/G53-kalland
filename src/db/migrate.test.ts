@@ -5,9 +5,10 @@ import { testPool } from "../test/test-db.ts";
 const pool = testPool();
 afterAll(() => pool.end());
 
+// Looked up by id: the AI settings tests add tenants of their own while this runs (Story 6.3).
 it("the migrations create the default tenant", async () => {
-  const { rows } = await pool.query("select id from tenants");
-  expect(rows).toEqual([{ id: DEFAULT_TENANT_ID }]);
+  const { rows } = await pool.query("select id, name from tenants where id = $1", [DEFAULT_TENANT_ID]);
+  expect(rows).toEqual([{ id: DEFAULT_TENANT_ID, name: expect.any(String) }]);
 });
 
 it("new rows get a UUID v7 id from the database", async () => {

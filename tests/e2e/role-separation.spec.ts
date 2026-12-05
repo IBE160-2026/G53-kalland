@@ -7,7 +7,7 @@ import { clientPages, fill, segmentNames, staffPages, staffRouteHandlers } from 
 // staff Route Handlers and client pages are discovered from src/app (route-tree.ts), never listed by hand.
 // Runs in the "app" project: it publishes and licenses images of its own.
 
-const KNOWN_STAFF_PAGES = ["/library", "/library/[imageId]", "/upload", "/licences", "/clients"];
+const KNOWN_STAFF_PAGES = ["/library", "/library/[imageId]", "/upload", "/licences", "/clients", "/settings"];
 
 // What a contact must never see: other clients, their contact, staff, and every client's staff notes.
 const LEAKS = [

@@ -289,6 +289,7 @@ const SCAN_LIST: ScanEntry[] = [
   { name: "Contact added with its setup link", path: "/clients", h1: "Add contact to Scan", as: fixtureUsers.ida, setup: async (page) => void (await addContactWithLink(page)) },
   { name: "Edit contact", path: "/clients", h1: `Edit ${fixtureUsers.jonas.name}`, as: fixtureUsers.ida, setup: openEditContact },
   { name: "Licences", path: "/licences", h1: "Licences", as: fixtureUsers.ida },
+  { name: "Settings", path: "/settings", h1: "Settings", as: fixtureUsers.ida },
   // Paid only and an inverted date range: the switch on, the To field's message and the table.
   { name: "Licences filtered", path: "/licences?from=2099-01-01&to=2000-01-01&paid=1", h1: "Licences", as: fixtureUsers.ida },
   { name: "Licences with no match", path: "/licences?from=2099-01-01", h1: "Licences", as: fixtureUsers.ida },

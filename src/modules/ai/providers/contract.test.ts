@@ -4,13 +4,15 @@ import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk
 import { desc, eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
-import { metadataGenerations } from "@/db/schema";
+import { aiSettings, metadataGenerations } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
+import { DEFAULT_TENANT_ID } from "@/db/tenant";
 import { createUploadRows } from "@/modules/images";
 import { createLogger, log } from "@/modules/shared/log";
 import { loginAs } from "@/test/login-as";
 import { generate } from "../generate";
-import { AI_ERROR_CATEGORIES, AiError, type AiInput, type AiOutput, type AiProvider } from "../port";
+import { saveAiSettings } from "../settings";
+import { AI_ERROR_CATEGORIES, AiError, type AiInput, type AiOutput, type ProviderConfig, type ProviderReply } from "../port";
 import { OUTPUT_SCHEMA, parseOutput, PROMPT_VERSION, SYSTEM_PROMPT } from "../prompt";
 import { createClaudeProvider, type ClaudeClient, type ClaudeClientOptions } from "./claude";
 import { mockProvider } from ".";
@@ -33,6 +35,8 @@ vi.mock("@anthropic-ai/sdk", async (importOriginal) => {
 });
 
 const KEY = "sk-ant-test-0123456789-secret";
+// What generate() resolves when nothing else is set: the default model and effort, with the key.
+const CONFIG: ProviderConfig = { model: "claude-haiku-5-5", effort: "medium", apiKey: KEY };
 const success = successRecording as unknown as Message;
 const refusal = refusalRecording as unknown as Message;
 const maxTokens = maxTokensRecording as unknown as Message;
@@ -51,8 +55,12 @@ function apiError(status: number, type: string): APIError {
   return APIError.generate(status, { type: "error", error: { type, message: `rejected key ${KEY}` } }, undefined, new Headers());
 }
 
+// A provider whose config is optional in tests: the Claude helper fills in its own.
+type TestProvider = { generate(input: AiInput, config?: ProviderConfig): Promise<ProviderReply> };
+
 // A Claude provider on a fake client that answers with `answer` (a recorded response or an SDK error).
-function claude(answer: Message | Error, env: Record<string, string | undefined> = { ANTHROPIC_API_KEY: KEY }) {
+// The provider is called with `config` unless a test passes its own.
+function claude(answer: Message | Error, config: ProviderConfig = CONFIG) {
   const requests: MessageCreateParamsNonStreaming[] = [];
   const clientOptions: ClaudeClientOptions[] = [];
   const createClient = vi.fn((options: ClaudeClientOptions): ClaudeClient => {
@@ -67,7 +75,9 @@ function claude(answer: Message | Error, env: Record<string, string | undefined>
       },
     };
   });
-  return { provider: createClaudeProvider({ env, createClient }), requests, clientOptions, createClient };
+  const created = createClaudeProvider({ createClient });
+  const provider: TestProvider & { name: string } = { name: created.name, generate: (input, given = config) => created.generate(input, given) };
+  return { provider, requests, clientOptions, createClient };
 }
 
 function withText(text: string): Message {
@@ -85,7 +95,7 @@ async function failure(promise: Promise<unknown>): Promise<AiError> {
 
 // The contract every provider keeps (AD-21): a success parses with the app's schema, and every failure is
 // an AiError with one of the port's categories.
-const contract: { name: string; succeeding: () => AiProvider; failing: [string, () => AiProvider][] }[] = [
+const contract: { name: string; succeeding: () => TestProvider; failing: [string, () => TestProvider][] }[] = [
   {
     name: "mock",
     succeeding: () => createMockProvider({ fixtures: {}, delayMs: () => 0, fail: () => false }),
@@ -95,7 +105,7 @@ const contract: { name: string; succeeding: () => AiProvider; failing: [string, 
     name: "claude",
     succeeding: () => claude(success).provider,
     failing: [
-      ["no key", () => claude(success, {}).provider],
+      ["no key", () => claude(success, { ...CONFIG, apiKey: undefined }).provider],
       ["401", () => claude(apiError(401, "authentication_error")).provider],
       ["429", () => claude(apiError(429, "rate_limit_error")).provider],
       ["timeout", () => claude(new APIConnectionTimeoutError()).provider],
@@ -158,51 +168,44 @@ describe("the Claude provider", () => {
     expect(reply).toEqual({ rawOutput: text?.type === "text" ? text.text : null, usage: { inputTokens: 2401, outputTokens: 1085 } });
   });
 
-  it("reads AI_MODEL and AI_EFFORT on every call, falling back to the defaults", async () => {
-    const env: Record<string, string | undefined> = { ANTHROPIC_API_KEY: KEY };
-    const { provider, requests } = claude(success, env);
-    expect(provider).toMatchObject({ name: "claude", model: "claude-haiku-5-5" });
+  it("uses the model and effort of each call's config, with the defaults for an empty model or an unknown effort", async () => {
+    const { provider, requests } = claude(success);
+    expect(createClaudeProvider({ createClient: vi.fn() })).not.toHaveProperty("model");
 
-    env.AI_MODEL = "claude-sonnet-5-5";
-    env.AI_EFFORT = "high";
-    expect(provider.model).toBe("claude-sonnet-5-5");
-    await provider.generate(input());
+    await provider.generate(input(), { ...CONFIG, model: "claude-sonnet-5-5", effort: "high" });
     expect(requests.at(-1)).toMatchObject({ model: "claude-sonnet-5-5", output_config: { effort: "high" } });
 
     for (const effort of ["xhigh", "max", "low"]) {
-      env.AI_EFFORT = effort;
-      await provider.generate(input());
+      await provider.generate(input(), { ...CONFIG, effort });
       expect(requests.at(-1)?.output_config?.effort).toBe(effort);
     }
-    for (const effort of ["", "extreme", "HIGH", undefined]) {
-      env.AI_EFFORT = effort;
-      await provider.generate(input());
+    for (const effort of ["", "extreme", "HIGH"]) {
+      await provider.generate(input(), { ...CONFIG, effort });
       expect(requests.at(-1)?.output_config?.effort).toBe("medium");
     }
-    env.AI_MODEL = "";
-    expect(provider.model).toBe("claude-haiku-5-5");
+    await provider.generate(input(), { ...CONFIG, model: "" });
+    expect(requests.at(-1)?.model).toBe("claude-haiku-5-5");
   });
 
   it.each([["an empty key", ""], ["a key of only whitespace", "  \t "]])("fails as auth with %s, and makes no request", async (_name, key) => {
-    const { provider, createClient } = claude(success, { ANTHROPIC_API_KEY: key });
+    const { provider, createClient } = claude(success, { ...CONFIG, apiKey: key });
     expect((await failure(provider.generate(input()))).category).toBe("auth");
     expect(createClient).not.toHaveBeenCalled();
   });
 
   it("sends the key trimmed", async () => {
-    const { provider, clientOptions } = claude(success, { ANTHROPIC_API_KEY: ` ${KEY}\n` });
+    const { provider, clientOptions } = claude(success, { ...CONFIG, apiKey: ` ${KEY}\n` });
     await provider.generate(input());
     expect(clientOptions[0]?.apiKey).toBe(KEY);
   });
 
   it("maps a client that cannot be created to unavailable, without the SDK error as cause", async () => {
     const provider = createClaudeProvider({
-      env: { ANTHROPIC_API_KEY: KEY },
       createClient: () => {
         throw new Error(`bad client options ${KEY}`);
       },
     });
-    const error = await failure(provider.generate(input()));
+    const error = await failure(provider.generate(input(), CONFIG));
     expect(error.category).toBe("unavailable");
     expect(error.cause).toBeUndefined();
     expect(`${error.message} ${error.stack}`).not.toContain(KEY);
@@ -264,8 +267,9 @@ describe("generate with AI_PROVIDER=claude", () => {
     const { images } = await createUploadRows(getDb(), actor, { filenames: ["claude-contract.jpg"] });
     imageId = images[0].id;
   });
-  afterEach(() => {
-    for (const name of ["AI_PROVIDER", "ANTHROPIC_API_KEY", "AI_MODEL", "AI_EFFORT"]) {
+  afterEach(async () => {
+    await getDb().delete(aiSettings).where(eq(aiSettings.tenantId, DEFAULT_TENANT_ID));
+    for (const name of ["AI_PROVIDER", "ANTHROPIC_API_KEY", "AI_MODEL", "AI_EFFORT", "APP_ENCRYPTION_KEY"]) {
       if (savedEnv[name] === undefined) delete process.env[name];
       else process.env[name] = savedEnv[name];
     }
@@ -289,8 +293,37 @@ describe("generate with AI_PROVIDER=claude", () => {
     const lines: string[] = [];
     const logger = createLogger(new Writable({ write: (chunk, _encoding, done) => (lines.push(String(chunk)), done()) }));
     vi.spyOn(log, "error").mockImplementation((...args: Parameters<typeof log.error>) => logger.error(...args));
+    vi.spyOn(log, "warn").mockImplementation((...args: Parameters<typeof log.warn>) => logger.warn(...args));
     return lines;
   }
+
+  // A key saved on the Settings page (Story 6.3). Only the key is saved: provider, model and effort stay
+  // the environment's, so the row changes nothing for the mock runs of other test files on this tenant.
+  const SAVED_KEY = "sk-ant-saved-in-settings-9876-secret";
+  async function saveKey() {
+    process.env.APP_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
+    const { actor } = await loginAs(fixtureUsers.ida);
+    await saveAiSettings(actor, { provider: "", model: "", effort: "", apiKey: SAVED_KEY });
+  }
+
+  it("sends the saved key to the SDK client instead of the environment key, and logs neither", async () => {
+    process.env.AI_PROVIDER = "claude";
+    process.env.ANTHROPIC_API_KEY = KEY;
+    const lines = captureLogs();
+    await saveKey();
+    sdk.create.mockResolvedValueOnce(success).mockRejectedValueOnce(apiError(401, "authentication_error"));
+
+    expect(await generate(imageId, input())).toMatchObject({ ok: true });
+    expect(await generate(imageId, input())).toEqual({ ok: false, category: "auth" });
+    expect(sdk.clientOptions).toEqual([
+      { apiKey: SAVED_KEY, timeout: 30_000, maxRetries: 0 },
+      { apiKey: SAVED_KEY, timeout: 30_000, maxRetries: 0 },
+    ]);
+    expect(lines.join("")).toContain("AI generation failed.");
+    expect(lines.join("")).not.toContain(SAVED_KEY);
+    expect(lines.join("")).not.toContain(KEY);
+    expect(JSON.stringify(await latestRun())).not.toContain(SAVED_KEY);
+  });
 
   it("records a success with provider claude, the model, prompt v3 and token usage", async () => {
     process.env.AI_PROVIDER = "claude";

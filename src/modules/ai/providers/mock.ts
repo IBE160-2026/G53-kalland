@@ -1,4 +1,4 @@
-import { AiError, KEYWORD_CATEGORIES, type AiInput, type AiOutput, type AiProvider } from "../port";
+import { AiError, KEYWORD_CATEGORIES, type AiInput, type AiOutput, type AiProvider, type ProviderConfig, type ProviderReply } from "../port";
 
 // Clearly labelled, so nobody mistakes it for a real description (AD-22).
 export const PLACEHOLDER_OUTPUT: AiOutput = {
@@ -15,7 +15,8 @@ export const SLOW_EXTRA_MS = 9_000;
 // How many inputs the mock keeps for tests to inspect (SC-13); older ones are dropped.
 const RECEIVED_LIMIT = 10;
 
-export type MockProvider = AiProvider & { readonly received: AiInput[] };
+// The mock ignores the settings, so tests may call it without a config.
+export type MockProvider = AiProvider & { readonly model: string; readonly received: AiInput[]; generate(input: AiInput, config?: ProviderConfig): Promise<ProviderReply> };
 
 // The mock provider (AD-22): fixture metadata for a known file name, placeholder metadata otherwise,
 // after `delayMs` (plus SLOW_EXTRA_MS when the file name contains "slow"). It fails as `unavailable` when
