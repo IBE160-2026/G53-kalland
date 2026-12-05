@@ -295,6 +295,9 @@ test("a save from a stale tab is refused, keeps the edits, and the retry succeed
   await expect(panel.getByText(message("errors.saveFailed"), { exact: true })).toBeVisible();
   await expect(panel.getByLabel("Place name")).toHaveValue("Bergen");
   await expect(panel.getByText("Unsaved changes (1 field)")).toBeVisible();
+  // Focus returns to the last edited field once the current version has loaded; typing before that
+  // would land in Place name.
+  await expect(panel.getByLabel("Place name")).toBeFocused();
   await panel.getByLabel("Latitude").fill("60.39");
   await panel.getByLabel("Longitude").fill("5.32");
   await expect(panel.getByText("Unsaved changes (2 fields)")).toBeVisible();
