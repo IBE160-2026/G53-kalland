@@ -32,6 +32,7 @@ const none = () => crypto.randomUUID();
 const clientInput = { name: "Role Test AS", orgNumber: "", billingEmail: "billing@role.example", accountManagerId: none(), staffNotes: "" };
 const contactInput = { name: "Role Test", email: "role@role.example", phone: "" };
 const emptyBody: AsyncIterable<Uint8Array> = (async function* () {})();
+const ROLE_TEST_SETTINGS = { visibility: "internal", priceTier: "free", clientIds: [], aiEnabled: true, placeNamesToAi: true, keywords: [] } as const;
 
 let nordlysId: string;
 let emilId: string;
@@ -80,6 +81,11 @@ const STAFF_ONLY: Lists = {
         fields: [{ name: "title", value: "Role test" }],
         keywords: { added: [], removed: [] },
       }),
+    getBatchSettings: (_tx, actor) => images.getBatchSettings(actor, none()),
+    saveBatchSettings: (_tx, actor) =>
+      images.saveBatchSettings(actor, none(), { version: 1, settings: { ...ROLE_TEST_SETTINGS, clientIds: [], keywords: [] } }),
+    applyBatchSettings: (_tx, actor) =>
+      images.applyBatchSettings(actor, none(), { version: 1, settings: { ...ROLE_TEST_SETTINGS, clientIds: [], keywords: [] } }),
   },
   downloads: {
     staffCopy: (_tx, actor) => downloads.staffCopy(actor, none()),

@@ -14,5 +14,6 @@ export {
   type DerivedKind,
   type StagedUpload,
 } from "./files";
+export { LOCATION_TAG } from "./location-check";
 export { MAX_UPLOAD_BYTES, receiveUpload, type ReceivedFile } from "./receive";
 export { type ImageMediaType } from "./sniff";

@@ -1,13 +1,14 @@
-import { inArray, like } from "drizzle-orm";
+import { eq, inArray, like } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
-import { images } from "@/db/schema";
+import { batches, images } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
 import type { Actor } from "@/modules/auth";
 import { SESSION_COOKIE } from "@/modules/auth/cookies";
 import { createLibraryImage, imageRow } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
-import { publishUploadAction, startUpload, updateDraftFieldAction } from "./actions";
+import type { BatchSettings } from "@/modules/images";
+import { publishUploadAction, saveBatchSettingsAction, startUpload, updateDraftFieldAction } from "./actions";
 
 // The request the guard sees, as in images-routes.test.ts.
 const request = vi.hoisted(() => ({ cookies: new Map<string, string>() }));
@@ -25,7 +26,8 @@ vi.mock("next/navigation", () => ({
     throw new Error("forbidden");
   },
 }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+const cache = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => cache);
 
 const db = getDb();
 let ida: Actor;
@@ -74,6 +76,63 @@ describe("startUpload", () => {
     const filenames = Array.from({ length: 501 }, (_, i) => `${prefix}-${i}.jpg`);
     expect(await startUpload({ filenames })).toEqual({ ok: false, error: "errors.validation" });
     expect(await db.select().from(images).where(like(images.filename, `${prefix}-%`))).toEqual([]);
+  });
+});
+
+const DEFAULTS: BatchSettings = { visibility: "internal", priceTier: "free", clientIds: [], aiEnabled: true, placeNamesToAi: true, keywords: [] };
+
+describe("startUpload with batch settings (Story 3.7)", () => {
+  it("creates the new batch with the settings and copies them onto its images", async () => {
+    const name = `${unique("settings")}.jpg`;
+    const result = await startUpload({ filenames: [name], settings: { ...DEFAULTS, priceTier: "paid", aiEnabled: false, keywords: ["autumn"] } });
+    if (!result.ok) throw new Error(result.error);
+    const [batch] = await db.select().from(batches).where(eq(batches.id, result.batchId));
+    expect(batch).toMatchObject({ priceTier: "paid", aiEnabled: false, sharedKeywords: ["autumn"] });
+    expect(await imageRow(result.images[0].id)).toMatchObject({ priceTier: "paid", aiEnabled: false });
+  });
+
+  it("refuses malformed settings with errors.validation", async () => {
+    const input = { filenames: [`${unique("bad")}.jpg`], settings: { ...DEFAULTS, visibility: "everyone" } };
+    expect(await startUpload(input as never)).toEqual({ ok: false, error: "errors.validation" });
+  });
+});
+
+describe("saveBatchSettingsAction", () => {
+  async function newBatch() {
+    const result = await startUpload({ filenames: [`${unique("edit")}.jpg`] });
+    if (!result.ok) throw new Error(result.error);
+    return { batchId: result.batchId, imageId: result.images[0].id };
+  }
+
+  it("saves for later files without apply, and overwrites the drafts with apply; both refresh Upload", async () => {
+    const { batchId, imageId } = await newBatch();
+    cache.revalidatePath.mockClear();
+    expect(await saveBatchSettingsAction({ batchId, version: 1, settings: { ...DEFAULTS, priceTier: "paid" }, apply: false })).toEqual({
+      ok: true,
+      version: 2,
+    });
+    expect(await imageRow(imageId)).toMatchObject({ priceTier: "free" });
+    expect(await saveBatchSettingsAction({ batchId, version: 2, settings: { ...DEFAULTS, priceTier: "paid" }, apply: true })).toEqual({
+      ok: true,
+      version: 3,
+    });
+    expect(await imageRow(imageId)).toMatchObject({ priceTier: "paid" });
+    expect(cache.revalidatePath).toHaveBeenCalledTimes(2);
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/upload");
+  });
+
+  it("returns the failed-save message for a stale version, and errors.validation for a malformed input", async () => {
+    const { batchId } = await newBatch();
+    cache.revalidatePath.mockClear();
+    expect(await saveBatchSettingsAction({ batchId, version: 5, settings: DEFAULTS, apply: true })).toEqual({ ok: false, error: "errors.saveFailed" });
+    // Refreshed, so the editor gets the current version for the next Save.
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/upload");
+    cache.revalidatePath.mockClear();
+    expect(await saveBatchSettingsAction({ batchId: "nope", version: 1, settings: DEFAULTS, apply: false })).toEqual({
+      ok: false,
+      error: "errors.validation",
+    });
+    expect(cache.revalidatePath).not.toHaveBeenCalled();
   });
 });
 
