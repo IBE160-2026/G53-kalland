@@ -14,6 +14,7 @@ import { AccessControls, type AccessValue } from "./access-controls";
 import { archiveImageAction, publishImageAction, restoreImageAction, saveImageEditsAction, type SaveImageEditsResult } from "./actions";
 import { LIBRARY_LEAVE_EVENT } from "./library-href";
 import { metadataValuesOf, MetadataFields, type MetadataValues, type TextName } from "./metadata-fields";
+import { processingTag } from "./processing-tag";
 import { PublishDialog } from "./publish-dialog";
 import { UnsavedDialog } from "./unsaved-dialog";
 
@@ -169,6 +170,7 @@ export function DetailsPanel({
   // The width comes from the latest file version, set when the file is stored: then a staff copy can be made.
   const hasFile = image.width !== null;
   const archived = image.status === "archived";
+  const processing = processingTag(image);
 
   function startEdit() {
     const initial: EditValue = {
@@ -412,9 +414,7 @@ export function DetailsPanel({
 
       <div className="panel-status">
         <StatusTag state={image.status}>{t(`tag.${image.status}`)}</StatusTag>
-        {image.processingState !== "ready" && (
-          <StatusTag state={image.processingState}>{t(`tag.${image.processingState}`)}</StatusTag>
-        )}
+        {processing && <StatusTag state={processing}>{t(`tag.${processing}`)}</StatusTag>}
         <span role="status" className="save-status" data-state={saved ? "saved" : undefined}>
           {saved ? t(`panel.${saved}`) : ""}
         </span>

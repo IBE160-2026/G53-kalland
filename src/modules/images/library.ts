@@ -24,6 +24,8 @@ export type LibraryItem = {
   alt: string;
   status: Image["status"];
   processingState: Image["processingState"];
+  // Set by the first publish and never cleared (AD-8).
+  publishedAt: Date | null;
   visibility: Image["visibility"];
   priceTier: Image["priceTier"];
   clientNames: string[];
@@ -42,7 +44,6 @@ export type LibraryImage = LibraryItem & {
   description: string | null;
   altText: string | null;
   keywords: string[];
-  publishedAt: Date | null;
   clients: { id: string; name: string }[];
   missingFields: MetadataField[];
 };
@@ -61,6 +62,7 @@ const itemColumns = {
   altText: images.altText,
   status: images.status,
   processingState: images.processingState,
+  publishedAt: images.publishedAt,
   visibility: images.visibility,
   priceTier: images.priceTier,
   version: images.version,
@@ -110,7 +112,6 @@ export async function getLibraryImage(actor: Actor, imageId: string): Promise<Li
       ...itemColumns,
       filename: images.filename,
       description: images.description,
-      publishedAt: images.publishedAt,
     })
     .from(images)
     .where(eq(images.id, imageId));

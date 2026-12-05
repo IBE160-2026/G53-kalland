@@ -7,6 +7,7 @@ import { ActiveFilters, type ActiveFilterChip } from "@/app/_components/wall/act
 import { Wall, WallTile } from "@/app/_components/wall/wall";
 import type { LibraryItem, LibraryQuery } from "@/modules/images";
 import { libraryHref } from "./library-href";
+import { processingTag } from "./processing-tag";
 
 // One Library tile (UX-DR-13): status tags on the image, and the meta line (visibility and price).
 function Tile({ item, href, selected, paidPrice }: { item: LibraryItem; href: string; selected: boolean; paidPrice: string | null }) {
@@ -20,6 +21,7 @@ function Tile({ item, href, selected, paidPrice }: { item: LibraryItem; href: st
         ? item.clientNames.join(", ")
         : t("visibility.internal");
   const price = item.priceTier === "free" ? t("free") : (paidPrice ?? t("paid"));
+  const processing = processingTag(item);
   return (
     <WallTile
       imageId={item.id}
@@ -31,7 +33,7 @@ function Tile({ item, href, selected, paidPrice }: { item: LibraryItem; href: st
       overlay={
         <span className="wall-tile-tags">
           <StatusTag state={item.status}>{t(`tag.${item.status}`)}</StatusTag>
-          {item.processingState !== "ready" && <StatusTag state={item.processingState}>{t(`tag.${item.processingState}`)}</StatusTag>}
+          {processing && <StatusTag state={processing}>{t(`tag.${processing}`)}</StatusTag>}
         </span>
       }
       title={item.title}
