@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { startTransition, useActionState, useId, useState, type FormEvent } from "react";
 import NextLink from "next/link";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Field, Input, Label, Link, Select, Textarea, ValidationMessage } from "@digdir/designsystemet-react";
@@ -10,6 +10,8 @@ import type { ClientFormState } from "./actions";
 
 // The one form for Add client and Edit client (FR-1). Each field shows its own inline error; the fields
 // are controlled, so a refused save keeps every value entered. Add client carries a nonce (idempotency).
+// Submitted from onSubmit rather than the form's action prop, so React does not reset the form after a refused
+// save: a reset puts the Account manager select back to its first-rendered option, out of step with the state.
 export function ClientForm({
   action,
   initial,
@@ -35,6 +37,12 @@ export function ClientForm({
     return (event: { target: { value: string } }) => setValues((current) => ({ ...current, [field]: event.target.value }));
   }
 
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    startTransition(() => formAction(data));
+  }
+
   // Ids for the inputs and, when a field has an error, its message.
   const ids = (field: keyof ClientInput) => ({ input: `${id}-${field}`, error: `${id}-${field}-error` });
 
@@ -58,7 +66,7 @@ export function ClientForm({
   }
 
   return (
-    <form ref={formRef} className="form-stack client-form" action={formAction} noValidate>
+    <form ref={formRef} className="form-stack client-form" onSubmit={submit} noValidate>
       {state.error && (
         <Alert role="alert" data-color="danger" data-size="sm">
           {tRoot(state.error)}
