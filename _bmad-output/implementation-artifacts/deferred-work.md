@@ -138,3 +138,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-7-staff-set-batch-settings-once-for-a-whole-shoot.md`
   summary: Test the new-batch form's recovery after a refused first start (for example a client deactivated mid-form) and the message shown in the queue.
   evidence: Review of Story 3.7 found no test for `runSettings` replacement or `showSettings` staying visible after a refused `startUpload`; only module-level refusals are tested.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-3-staff-choose-the-ai-provider-and-key-in-the-app.md`
+  summary: Story 6.3's settings tests insert their own tenants and never delete them, so `src/db/migrate.test.ts` now checks only that the default tenant exists, not that it is the only one.
+  evidence: `settings.test.ts` and `settings/actions.test.ts` insert tenants …e603 and …e604 with no afterAll cleanup; `migrate.test.ts` was loosened to a lookup by id.
