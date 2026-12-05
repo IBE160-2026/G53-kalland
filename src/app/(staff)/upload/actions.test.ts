@@ -8,7 +8,7 @@ import { SESSION_COOKIE } from "@/modules/auth/cookies";
 import { createLibraryImage, imageRow } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
 import type { BatchSettings } from "@/modules/images";
-import { publishUploadAction, saveBatchSettingsAction, startUpload, updateDraftFieldAction } from "./actions";
+import { publishUploadAction, retryFailedAction, saveBatchSettingsAction, startUpload, updateDraftFieldAction } from "./actions";
 
 // The request the guard sees, as in images-routes.test.ts.
 const request = vi.hoisted(() => ({ cookies: new Map<string, string>() }));
@@ -31,10 +31,12 @@ vi.mock("next/cache", () => cache);
 
 const db = getDb();
 let ida: Actor;
+let idaToken: string;
 
 beforeAll(async () => {
   const session = await loginAs(fixtureUsers.ida);
   ida = session.actor;
+  idaToken = session.token;
   request.cookies.set(SESSION_COOKIE, session.token);
 });
 
@@ -160,6 +162,64 @@ describe("publishUploadAction", () => {
 
   it("refuses a non-UUID id with errors.validation", async () => {
     expect(await publishUploadAction({ imageId: "nope" })).toEqual({ error: "errors.validation" });
+  });
+});
+
+describe("retryFailedAction (Story 3.9)", () => {
+  // A failed draft that has no stored file: the retry runs, and generation fails it again as unavailable.
+  async function failedDraft() {
+    return createLibraryImage(ida, { processingState: "failed" });
+  }
+
+  it("retries a failed image and refreshes Upload", async () => {
+    const imageId = await failedDraft();
+    const { version } = await imageRow(imageId);
+    cache.revalidatePath.mockClear();
+    expect(await retryFailedAction({ imageId })).toEqual({});
+    expect(await imageRow(imageId)).toMatchObject({ processingState: "failed", failureReason: "unavailable", version: version + 1 });
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/upload");
+  });
+
+  it("retries a batch by its id, and refreshes Upload when none is left", async () => {
+    const imageId = await failedDraft();
+    const { batchId } = await imageRow(imageId);
+    expect(await retryFailedAction({ batchId })).toEqual({});
+    await db.update(images).set({ processingState: "ready" }).where(eq(images.id, imageId));
+    cache.revalidatePath.mockClear();
+    expect(await retryFailedAction({ batchId })).toEqual({});
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/upload");
+  });
+
+  it("refuses an image that is not a failed draft with the conflict message, changing nothing, and refreshes Upload", async () => {
+    const imageId = await createLibraryImage(ida);
+    const before = await imageRow(imageId);
+    cache.revalidatePath.mockClear();
+    expect(await retryFailedAction({ imageId })).toEqual({ error: "errors.conflict" });
+    expect(await imageRow(imageId)).toEqual(before);
+    // Refreshed, so the rows show the image's current state.
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/upload");
+  });
+
+  it.each([{ imageId: "nope" }, { batchId: "nope" }, {}, { imageId: "nope", batchId: crypto.randomUUID() }])(
+    "refuses %j with errors.validation",
+    async (input) => {
+      cache.revalidatePath.mockClear();
+      expect(await retryFailedAction(input as never)).toEqual({ error: "errors.validation" });
+      expect(cache.revalidatePath).not.toHaveBeenCalled();
+    },
+  );
+
+  it("is refused to a contact, and writes nothing", async () => {
+    const imageId = await failedDraft();
+    const before = await imageRow(imageId);
+    const contact = await loginAs(fixtureUsers.jonas);
+    request.cookies.set(SESSION_COOKIE, contact.token);
+    try {
+      await expect(retryFailedAction({ imageId })).rejects.toThrow("forbidden");
+    } finally {
+      request.cookies.set(SESSION_COOKIE, idaToken);
+    }
+    expect(await imageRow(imageId)).toEqual(before);
   });
 });
 

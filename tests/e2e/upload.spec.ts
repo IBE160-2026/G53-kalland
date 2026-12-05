@@ -93,6 +93,22 @@ test("a failed generation shows Failed with its reason and the embedded title, e
   await expect(reloaded.getByText("Published", { exact: true })).toBeVisible();
 });
 
+test("a failed file can be tried again from its row, and the to-do list offers the batch retry (Story 3.9)", async ({ page }) => {
+  await startBatch(page, [png("fail-retry.png")]);
+
+  const failed = fileRow(page, "fail-retry.png");
+  await expect(failed.getByText("Failed", { exact: true })).toBeVisible();
+  await expect(sidebar(page).getByRole("button", { name: "Try the failed file again" })).toBeVisible();
+
+  // The mock fails the file again: the row ends Failed with the same reason once the retry is done.
+  const retry = failed.getByRole("button", { name: "Try again" });
+  await retry.click();
+  await expect(failed.getByRole("button", { name: "Trying again – up to 30 seconds per image" })).toHaveCount(0);
+  await expect(retry).toBeEnabled();
+  await expect(failed.getByText("Failed", { exact: true })).toBeVisible();
+  await expect(failed.getByText(UNAVAILABLE, { exact: true })).toBeVisible();
+});
+
 test("a failed PNG without metadata is an Untitled image with its file name below", async ({ page }) => {
   await startBatch(page, [png("fail-plain.png")]);
   const row = fileRow(page, "fail-plain.png");

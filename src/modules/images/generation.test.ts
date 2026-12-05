@@ -13,7 +13,8 @@ import { PLACEHOLDER_OUTPUT } from "@/modules/ai/providers/mock";
 import type { Actor } from "@/modules/auth";
 import { chunksOf, makeJpeg, makePng, useTempFileStore, withTags } from "@/test/images";
 import { loginAs } from "@/test/login-as";
-import { COORDINATES_RULE, failInterruptedGenerations, generateMetadata, LEASE_MS, saveAiResult } from "./generation";
+import { Conflict, Forbidden } from "@/modules/shared/errors";
+import { COORDINATES_RULE, failInterruptedGenerations, generateMetadata, LEASE_MS, retryFailedImages, saveAiResult } from "./generation";
 import { completeUpload, createUploadRows } from "./uploads";
 
 vi.mock("@/modules/ai/providers/mock-fixtures", () => ({
@@ -397,6 +398,148 @@ describe("saveAiResult", () => {
     await running;
     expect(await imageRow(imageId)).toMatchObject({ processingState: "generating", generationToken: otherToken });
     expect(await runsOf(imageId)).toHaveLength(2);
+  });
+});
+
+describe("retryFailedImages (Story 3.9)", () => {
+  // Uploads the files as one batch while the mock fails, so every image ends as a failed draft.
+  async function failedBatch(...filenames: string[]) {
+    process.env.MOCK_FAIL = "true";
+    const { batchId, images: rows } = await createUploadRows(db, ida, { filenames });
+    for (const row of rows) {
+      const body = await withTags(await makeJpeg(), "jpg", TAGS);
+      await completeUpload(ida, row.id, chunksOf(body), body.length);
+    }
+    delete process.env.MOCK_FAIL;
+    return { batchId, ids: rows.map((row) => row.id) };
+  }
+
+  it("generates a failed draft again: it ends ready with no reason and a new version", async () => {
+    const { ids: [imageId] } = await failedBatch("retry-one.jpg");
+    const before = await imageRow(imageId);
+    expect(before).toMatchObject({ processingState: "failed", failureReason: "unavailable" });
+
+    expect(await retryFailedImages(ida, { imageId })).toBe(1);
+    expect(await imageRow(imageId)).toMatchObject({
+      processingState: "ready",
+      failureReason: null,
+      generationToken: null,
+      title: PLACEHOLDER_OUTPUT.title,
+      version: before.version + 1,
+    });
+    expect((await runsOf(imageId)).map((run) => run.outcome).sort()).toEqual(["error", "success"]);
+  });
+
+  it("fails again with the new reason, keeping the embedded fields", async () => {
+    const { ids: [imageId] } = await failedBatch("retry-fail-again.jpg");
+    await db.update(images).set({ failureReason: "timeout" }).where(eq(images.id, imageId));
+    const keywordsBefore = await keywordsOf(imageId);
+
+    expect(await retryFailedImages(ida, { imageId })).toBe(1);
+    expect(await imageRow(imageId)).toMatchObject({
+      processingState: "failed",
+      failureReason: "unavailable",
+      title: "Harbour",
+      titleSource: "embedded",
+    });
+    expect(await keywordsOf(imageId)).toEqual(keywordsBefore);
+    expect(await runsOf(imageId)).toHaveLength(2);
+  });
+
+  it.each([
+    ["published", { status: "published" as const }],
+    ["ready", { processingState: "ready" as const }],
+    ["generating", { processingState: "generating" as const }],
+    ["manual (AI off)", { aiEnabled: false }],
+  ])("refuses a single %s image with Conflict and changes nothing", async (_name, fields) => {
+    const { ids: [imageId] } = await failedBatch("retry-refused.jpg");
+    await db.update(images).set(fields).where(eq(images.id, imageId));
+    const before = await imageRow(imageId);
+
+    await expect(retryFailedImages(ida, { imageId })).rejects.toThrow(Conflict);
+    await expect(retryFailedImages(ida, { imageId })).rejects.toMatchObject({ messageKey: "errors.conflict" });
+    expect(await imageRow(imageId)).toEqual(before);
+    expect(await runsOf(imageId)).toHaveLength(1);
+  });
+
+  it("retries a batch's failed drafts only; its ready and published images and other batches stay as they were", async () => {
+    const { batchId, ids } = await failedBatch("batch-a.jpg", "batch-b.jpg", "batch-c.jpg", "batch-ready.jpg", "batch-published.jpg");
+    const [a, b, c, ready, published] = ids;
+    await db.update(images).set({ processingState: "ready" }).where(eq(images.id, ready));
+    await db.update(images).set({ status: "published", publishedAt: new Date() }).where(eq(images.id, published));
+    const { ids: [otherBatch] } = await failedBatch("other-batch.jpg");
+    const untouched = [await imageRow(ready), await imageRow(published), await imageRow(otherBatch)];
+    const untouchedKeywords = [await keywordsOf(ready), await keywordsOf(published), await keywordsOf(otherBatch)];
+
+    expect(await retryFailedImages(ida, { batchId })).toBe(3);
+    for (const id of [a, b, c]) {
+      expect(await imageRow(id)).toMatchObject({ processingState: "ready", failureReason: null, title: PLACEHOLDER_OUTPUT.title });
+    }
+    expect([await imageRow(ready), await imageRow(published), await imageRow(otherBatch)]).toEqual(untouched);
+    expect([await keywordsOf(ready), await keywordsOf(published), await keywordsOf(otherBatch)]).toEqual(untouchedKeywords);
+    // A failed draft in another batch is not generated again.
+    expect(await runsOf(otherBatch)).toHaveLength(1);
+  });
+
+  it("returns 0 for a batch with no failed drafts left", async () => {
+    const { batchId } = await failedBatch("batch-done.jpg");
+    expect(await retryFailedImages(ida, { batchId })).toBe(1);
+    expect(await retryFailedImages(ida, { batchId })).toBe(0);
+  });
+
+  it("keeps staff-edited fields and staff keywords, replaces the rest, and sends only embedded text as embedded (SC-7)", async () => {
+    const { ids: [imageId] } = await failedBatch("retry-staff.jpg");
+    await db
+      .update(images)
+      .set({
+        title: "Staff title",
+        titleSource: "staff",
+        description: "Staff description",
+        descriptionSource: "staff",
+        altText: "Embedded alt text",
+        altTextSource: "embedded",
+      })
+      .where(eq(images.id, imageId));
+    await db.insert(imageKeywords).values({ imageId, keyword: "Fjord", source: "staff" });
+
+    expect(await retryFailedImages(ida, { imageId })).toBe(1);
+    expect(await imageRow(imageId)).toMatchObject({
+      processingState: "ready",
+      title: "Staff title",
+      titleSource: "staff",
+      description: "Staff description",
+      descriptionSource: "staff",
+      altText: PLACEHOLDER_OUTPUT.altText,
+      altTextSource: "ai",
+    });
+    const keywords = await keywordsOf(imageId);
+    expect(keywords.filter((k) => k.source !== "ai")).toEqual([{ keyword: "Fjord", source: "staff", category: null }]);
+    expect(keywords.filter((k) => k.source === "ai")).toHaveLength(7);
+    const received = mockReceivedInputs().at(-1)!;
+    expect(received.filename).toBe("retry-staff.jpg");
+    expect(received.metadataText).not.toContain("Staff title");
+    expect(received.metadataText).not.toContain("Title:");
+    expect(received.metadataText).not.toContain("Staff description");
+    expect(received.metadataText).not.toContain("Description:");
+    expect(received.metadataText).toContain("Alt text: Embedded alt text");
+  });
+
+  it("generates the image once when two retries arrive together; the second is refused", async () => {
+    const { ids: [imageId] } = await failedBatch("retry-double.jpg");
+    const results = await Promise.allSettled([retryFailedImages(ida, { imageId }), retryFailedImages(ida, { imageId })]);
+    expect(results.filter((r): r is PromiseFulfilledResult<number> => r.status === "fulfilled").map((r) => r.value)).toEqual([1]);
+    const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason).toBeInstanceOf(Conflict);
+    expect((await runsOf(imageId)).filter((run) => run.outcome === "success")).toHaveLength(1);
+    expect(await runsOf(imageId)).toHaveLength(2);
+  });
+
+  it("refuses a contact", async () => {
+    const { ids: [imageId] } = await failedBatch("retry-contact.jpg");
+    const contact = (await loginAs(fixtureUsers.jonas)).actor;
+    await expect(retryFailedImages(contact, { imageId })).rejects.toThrow(Forbidden);
+    expect(await imageRow(imageId)).toMatchObject({ processingState: "failed" });
   });
 });
 

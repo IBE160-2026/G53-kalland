@@ -9,6 +9,7 @@ import {
   createUploadRows,
   DraftFieldInvalid,
   publishImage,
+  retryFailedImages,
   saveBatchSettings,
   updateDraftField,
   type BatchSettings,
@@ -68,6 +69,25 @@ export async function publishUploadAction(input: { imageId: string }): Promise<F
   try {
     await publishImage(actor, parsed.data.imageId);
   } catch (error) {
+    return toFormState(error);
+  }
+  revalidatePath("/upload");
+  return {};
+}
+
+const retryInput = z.union([z.strictObject({ imageId: z.uuid() }), z.strictObject({ batchId: z.uuid() })]);
+
+// "Try again" on a failed row, or "Try the n failed again" for the open batch (FR-16b, Story 3.9). Waits
+// until each retried image is saved or failed again, then refreshes Upload. An image that is no longer a
+// failed draft is refused with the conflict message, and Upload is refreshed so it shows the current rows.
+export async function retryFailedAction(input: { imageId: string } | { batchId: string }): Promise<FormState> {
+  const actor = await requireStaff();
+  const parsed = retryInput.safeParse(input);
+  if (!parsed.success) return { error: "errors.validation" };
+  try {
+    await retryFailedImages(actor, parsed.data);
+  } catch (error) {
+    if (error instanceof Conflict) revalidatePath("/upload");
     return toFormState(error);
   }
   revalidatePath("/upload");

@@ -542,6 +542,10 @@ a.file-row-body:hover {
   margin: -6px 16px 10px 82px;
   font-size: 0.875rem;
 }
+/* "Try again" on a failed row, in the same place (Story 3.9). */
+.file-row-retry {
+  margin-top: 0;
+}
 
 /* The Details panel as an accordion under the selected row at ≤ 1240 px (UX-DR-49, inline-details). */
 .file-row-details {
@@ -752,6 +756,13 @@ a.file-row-body:hover {
 .todo-text small {
   color: var(--ds-color-neutral-text-subtle);
   font-size: 0.8125rem;
+}
+/* "Try the n failed again" under the failed to-do item (Story 3.9), lined up with its label. */
+.todo-retry {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 4px 10px 8px calc(10px + 2ch + 12px);
 }
 
 /* Library filters (UX-DR-11): checkbox-chip groups, the client select and the date range. */

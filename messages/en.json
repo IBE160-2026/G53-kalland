@@ -330,6 +330,11 @@
         "interrupted": "the app restarted before it finished"
       }
     },
+    "retry": {
+      "one": "Try again",
+      "batch": "{n, plural, one {Try the failed file again} other {Try the # failed again}}",
+      "pending": "Trying again – up to 30 seconds per image"
+    },
     "duplicate": {
       "open": "Open the existing image",
       "inLibrary": "In the library",

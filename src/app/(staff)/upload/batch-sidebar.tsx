@@ -1,8 +1,11 @@
 "use client";
 
+import { useState, useTransition } from "react";
 import NextLink from "next/link";
 import { useTranslations } from "next-intl";
+import { Alert, Button } from "@digdir/designsystemet-react";
 import { ContextSidebar } from "@/app/_components/shell/sidebar";
+import { retryFailedAction } from "./actions";
 import { countRows } from "./batch-progress";
 import { useBatchRows, type OpenBatch } from "./upload-queue";
 import { useUploadView } from "./upload-view";
@@ -21,6 +24,7 @@ const TODO = [
 // The Upload sidebar (UX-DR-26, UX-DR-30): "New batch" on top, "To do in this batch" with the same counts
 // as the progress legend, then "Your batches" and "Other staff", newest first. Each to-do item is a toggle
 // that moves its files to the top of the file list; pressing it again gives the usual order back (Story 3.6).
+// Under the failed item, "Try the n failed again" retries the open batch's failed drafts (Story 3.9).
 export function BatchSidebar({ batch, own, other }: { batch: OpenBatch | null; own: BatchLink[]; other: BatchLink[] }) {
   const t = useTranslations("upload");
   const counts = countRows(useBatchRows(batch).rows);
@@ -52,6 +56,7 @@ export function BatchSidebar({ batch, own, other }: { batch: OpenBatch | null; o
                     <small>{t(`todo.hint.${key}`)}</small>
                   </span>
                 </button>
+                {key === "failed" && batch && <RetryBatch batchId={batch.id} failed={counts.failed} />}
               </li>
             ))}
           </ul>
@@ -61,6 +66,33 @@ export function BatchSidebar({ batch, own, other }: { batch: OpenBatch | null; o
       <BatchGroup heading={t("batches.own")} empty={t("batches.ownEmpty")} batches={own} currentBatchId={currentBatchId} />
       <BatchGroup heading={t("batches.other")} empty={t("batches.otherEmpty")} batches={other} currentBatchId={currentBatchId} />
     </ContextSidebar>
+  );
+}
+
+// The server picks the batch's failed drafts; the count is only the label.
+function RetryBatch({ batchId, failed }: { batchId: string; failed: number }) {
+  const t = useTranslations();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function retry() {
+    startTransition(async () => {
+      const result = await retryFailedAction({ batchId });
+      setError(result.error ?? null);
+    });
+  }
+
+  return (
+    <div className="todo-retry">
+      <Button type="button" variant="secondary" data-size="sm" loading={pending} disabled={pending} onClick={retry}>
+        {pending ? t("upload.retry.pending") : t("upload.retry.batch", { n: failed })}
+      </Button>
+      {error && (
+        <Alert role="alert" data-color="danger" data-size="sm">
+          {t(error)}
+        </Alert>
+      )}
+    </div>
   );
 }
 
