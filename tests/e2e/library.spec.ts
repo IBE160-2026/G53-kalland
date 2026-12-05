@@ -84,6 +84,37 @@ test("Ida restricts a draft to Fjordkaffe at the paid price, then publishes it a
   await expect(page.getByRole("region", { name: title }).getByText("Published", { exact: true })).toBeVisible();
 });
 
+test("a failed image filled in by hand and published loses its Failed tag; a failed draft keeps it", async ({ page }) => {
+  const word = uniqueWord("buoy");
+  const tile = await uploadAndOpenLibrary(page, "fail-filled.png", `${word} filled`);
+  await expect(tile).toContainText("Failed");
+
+  await tile.click();
+  const panel = details(page);
+  await expect(panel.getByText("Failed", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Edit" }).click();
+  await panel.getByLabel("Description").fill("A red buoy in a calm harbour");
+  await panel.getByLabel("Alt text").fill("Red buoy floating in a harbour");
+  await panel.getByLabel("New keyword").fill("buoy");
+  await panel.getByRole("button", { name: "Add keyword" }).click();
+  await panel.getByRole("button", { name: "Save changes" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Changes saved");
+  // Nothing is missing any more, so Publish goes straight through.
+  await panel.getByRole("button", { name: "Publish this image" }).click();
+  await expect(panel.getByText("Published", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Failed", { exact: true })).toHaveCount(0);
+
+  await uploadImage(page, "fail-unfilled.png", "Failed", `${word} unfilled`);
+  await page.goto(`/library?q=${word}`);
+  const tiles = page.getByRole("list", { name: "Images" }).getByRole("button");
+  const published = tiles.filter({ hasText: `${word} filled` });
+  await expect(published).toContainText("Published");
+  await expect(published.getByText("Failed", { exact: true })).toHaveCount(0);
+  const draft = tiles.filter({ hasText: `${word} unfilled` });
+  await expect(draft).toContainText("Draft");
+  await expect(draft.getByText("Failed", { exact: true })).toBeVisible();
+});
+
 test("Cancel drops the edits and returns to view mode", async ({ page }) => {
   const title = `Pier ${crypto.randomUUID()}`;
   const tile = await uploadAndOpenLibrary(page, "fail-pier.png", title);

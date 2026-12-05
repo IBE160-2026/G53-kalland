@@ -58,6 +58,35 @@ test("an invalid org number and billing email show inline errors, keep the value
   await expect(sidebar(page)).not.toContainText(name);
 });
 
+test("after a refused save the chosen account manager stays, and the corrected save goes through", async ({ page }) => {
+  await loginAs(page, fixtureUsers.ida);
+  await page.goto("/clients/new");
+  const name = `Refused Then Saved ${Date.now()}`;
+  const manager = page.getByLabel("Account manager");
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Org number (optional)").fill("123456789");
+  await page.getByLabel("Billing email").fill("faktura@refused.example");
+  await manager.selectOption({ label: fixtureUsers.per.name });
+  await page.getByRole("button", { name: "Save client" }).click();
+  await expect(page.getByText("Enter a valid org number: nine digits, for example 921 456 786.")).toBeVisible();
+  await expect(manager.locator("option:checked")).toHaveText(fixtureUsers.per.name);
+
+  await page.getByLabel("Org number (optional)").fill("921456786");
+  await page.getByRole("button", { name: "Save client" }).click();
+  await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("main").getByText(fixtureUsers.per.name)).toBeVisible();
+
+  // Edit client starts with the stored manager selected; a refused save keeps it too.
+  await page.getByRole("main").getByRole("link", { name: "Edit client" }).click();
+  await page.getByLabel("Org number (optional)").fill("123456789");
+  await page.getByRole("button", { name: "Save client" }).click();
+  await expect(page.getByText("Enter a valid org number: nine digits, for example 921 456 786.")).toBeVisible();
+  await expect(manager.locator("option:checked")).toHaveText(fixtureUsers.per.name);
+  await page.getByLabel("Org number (optional)").fill("921456786");
+  await page.getByRole("button", { name: "Save client" }).click();
+  await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
+});
+
 test("setting a client inactive refuses its logged-in contact; setting it active lets them log in", async ({ page, browser }) => {
   const contact = await browser.newPage();
   await loginAs(contact, fixtureUsers.emil);
@@ -177,6 +206,23 @@ test("a duplicate email shows an inline error, keeps the values and saves nothin
   await expect(page).toHaveURL(/\/contacts\/new$/);
   await page.goto(clientUrl);
   await expect(page.getByRole("main").getByText("This client has no contacts yet.")).toBeVisible();
+});
+
+test("after a refused contact save the values stay, and the corrected save goes through", async ({ page }) => {
+  await loginAs(page, fixtureUsers.ida);
+  await addClient(page, `Contact Refused ${Date.now()}`);
+  await page.goto(`${page.url()}/contacts/new`);
+  await page.getByLabel("Name").fill("Lars Holm");
+  await page.getByLabel("Email").fill(fixtureUsers.ida.email);
+  await page.getByLabel("Phone (optional)").fill("+47 912 34 567");
+  await page.getByRole("button", { name: "Save contact" }).click();
+  await expect(page.getByText("This email is already used by another user.")).toBeVisible();
+  await expect(page.getByLabel("Name")).toHaveValue("Lars Holm");
+  await expect(page.getByLabel("Phone (optional)")).toHaveValue("+47 912 34 567");
+
+  await page.getByLabel("Email").fill(`lars-${Date.now()}@contacts.example`);
+  await page.getByRole("button", { name: "Save contact" }).click();
+  await expect(page.getByRole("main").getByText("Contact added")).toBeVisible();
 });
 
 test("deactivating a logged-in contact refuses them; reactivating lets them log in", async ({ page, browser }) => {
