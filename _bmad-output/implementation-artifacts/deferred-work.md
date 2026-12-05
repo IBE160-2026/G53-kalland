@@ -145,3 +145,9 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-7-staff-revoke-a-licence.md`
   summary: Story 5.6 is still `review` in sprint-status.yaml although its PR #117 is merged.
   evidence: sprint-status.yaml line `5-6-contacts-collect-images-in-a-cart-and-check-out-together-pla: review`; commit 8608b1a merged PR #117.
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-8-contacts-land-on-their-client-s-overview.md`
+  summary: The Overview's New empty state and its "since your last login" vs "in the last 30 days" wording are not tested on the real page.
+  evidence: In an e2e run every seeded image was published at seed time, so New is never empty and the previous login is always recent; only `overviewSince` and `listNewClientImages` are unit-tested. A page-level test needs a controllable clock or DB setup in e2e.
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-8-contacts-land-on-their-client-s-overview.md`
+  summary: The Overview's licence row for an image the client can no longer see (plain-text title) has no page-level test.
+  evidence: The state needs a revoke (Story 5.7, backlog); add it with 5.7 together with the Licence history equivalent (`licence-history.spec.ts:71-73`).
