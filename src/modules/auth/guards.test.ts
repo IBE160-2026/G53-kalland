@@ -76,8 +76,8 @@ describe("requireStaff and requireContact", () => {
     const contact = await createTestContact();
     const { token } = await login(contact.email, FACTORY_PASSWORD, new Date(Date.now() - IDLE_TIMEOUT_MS - 60_000));
     holdCookie(token);
-    request.path = "/my-images";
-    await expect(requireContact()).rejects.toThrow("redirect:/login?returnTo=%2Fmy-images");
+    request.path = "/overview";
+    await expect(requireContact()).rejects.toThrow("redirect:/login?returnTo=%2Foverview");
     expect(await sessionExists(token)).toBe(false);
   });
 

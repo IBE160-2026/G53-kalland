@@ -5,7 +5,7 @@ import type { LibraryFilters } from "@/modules/images";
 // One tab list and one search target per shell (UX-DR-6).
 export type Surface = "staff" | "client";
 
-export type Tab = { href: string; labelKey: "library" | "upload" | "clients" | "licences" | "myImages" | "findImages" };
+export type Tab = { href: string; labelKey: "library" | "upload" | "clients" | "licences" | "overview" | "myImages" | "findImages" };
 
 export const tabs: Record<Surface, readonly Tab[]> = {
   staff: [
@@ -15,6 +15,7 @@ export const tabs: Record<Surface, readonly Tab[]> = {
     { href: "/licences", labelKey: "licences" },
   ],
   client: [
+    { href: "/overview", labelKey: "overview" },
     { href: "/my-images", labelKey: "myImages" },
     { href: "/find-images", labelKey: "findImages" },
     { href: "/licence-history", labelKey: "licences" },
@@ -41,5 +42,5 @@ export const searchKeep: Record<Surface, readonly string[]> = {
 
 export const landingPath: Record<Surface, string> = {
   staff: "/library",
-  client: "/my-images",
+  client: "/overview",
 };

@@ -107,6 +107,7 @@ const CONTACT_ONLY: Lists = {
     getClientImage: (tx, actor) => access.getClientImage(actor, none(), tx),
     listClientImages: (_tx, actor) => access.listClientImages(actor, { page: 1 }),
     countOwnImages: (_tx, actor) => access.countOwnImages(actor),
+    listNewClientImages: (_tx, actor) => access.listNewClientImages(actor, new Date(), 24),
     visibleImageIds: (_tx, actor) => access.visibleImageIds(actor, [none()]),
   },
   auth: {
@@ -165,6 +166,7 @@ const EXEMPT: Record<string, Record<string, string>> = {
     assertSameOrigin: "CSRF check on a request, not on a role",
     safeReturnTo: "pure check of a return-to path",
     login: "auth flow: how a user gets an Actor",
+    getPreviousLoginAt: "the caller's own login time, read with the guard's actor.userId",
     logout: "auth flow: deletes the session of the given token",
     resolveSession: "auth flow: turns a session token into an Actor",
     setPassword: "seed and test factories only; never imported under src/app (checked below)",

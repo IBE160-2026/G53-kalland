@@ -21,9 +21,42 @@ export type ClientTile = {
   priceLabel: string;
 };
 
+// One client tile (UX-DR-13): an own image gets the tick on the image and "Yours to download"; every other
+// tile "In cart" when it is in the contact's cart, else its price ("90 USD") or "Free". The walls and the
+// Overview's sections use it.
+export function ClientWallTile({ tile, href, selected }: { tile: ClientTile; href: string; selected: boolean }) {
+  const t = useTranslations("findImages");
+  const tCart = useTranslations("cart");
+  return (
+    <WallTile
+      imageId={tile.id}
+      href={href}
+      selected={selected}
+      width={tile.width}
+      height={tile.height}
+      showImage
+      overlay={tile.own ? <CheckIcon className="own-tick" /> : undefined}
+      title={tile.title}
+      alt={tile.alt}
+      meta={
+        tile.own ? (
+          <span className="own-label">
+            <CheckIcon className="own-tick-inline" />
+            {t("yoursToDownload")}
+          </span>
+        ) : tile.inCart ? (
+          <span className="in-cart-label">{tCart("inCart")}</span>
+        ) : (
+          <span className="price">{tile.priceLabel}</span>
+        )
+      }
+    />
+  );
+}
+
 // The Find images and My images wall (FR-28; UX-DR-13, UX-DR-15, UX-DR-16): count, active-filter chips
-// and the captions switch, then the tiles and the selected image's client Details panel. An own image gets the tick on the image and "Yours to download"; every other tile
-// "In cart" when it is in the contact's cart, else its price ("90 USD") or "Free". Every link keeps the search and the filters.
+// and the captions switch, then the tiles and the selected image's client Details panel. Every link keeps
+// the search and the filters.
 export function ClientWall({
   base,
   query,
@@ -47,8 +80,6 @@ export function ClientWall({
   details?: ReactNode;
   showCaptions: boolean;
 }) {
-  const t = useTranslations("findImages");
-  const tCart = useTranslations("cart");
   const hrefFor = (to: number, image?: string) => clientHref(base, query, { page: to, image });
   return (
     <Wall
@@ -63,30 +94,7 @@ export function ClientWall({
       showCaptions={showCaptions}
     >
       {tiles.map((tile) => (
-        <WallTile
-          key={tile.id}
-          imageId={tile.id}
-          href={hrefFor(page, tile.id)}
-          selected={tile.id === selectedId}
-          width={tile.width}
-          height={tile.height}
-          showImage
-          overlay={tile.own ? <CheckIcon className="own-tick" /> : undefined}
-          title={tile.title}
-          alt={tile.alt}
-          meta={
-            tile.own ? (
-              <span className="own-label">
-                <CheckIcon className="own-tick-inline" />
-                {t("yoursToDownload")}
-              </span>
-            ) : tile.inCart ? (
-              <span className="in-cart-label">{tCart("inCart")}</span>
-            ) : (
-              <span className="price">{tile.priceLabel}</span>
-            )
-          }
-        />
+        <ClientWallTile key={tile.id} tile={tile} href={hrefFor(page, tile.id)} selected={tile.id === selectedId} />
       ))}
     </Wall>
   );

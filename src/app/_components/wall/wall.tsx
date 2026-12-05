@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import NextLink from "next/link";
 import { useTranslations } from "next-intl";
 import { Link, Pagination, usePagination } from "@digdir/designsystemet-react";
+import { pressOnSpace } from "../link-button-keys";
 import { useInlineDetails } from "../use-inline-details";
 import { CaptionsSwitch } from "./captions-switch";
 
@@ -81,13 +82,6 @@ export function WallTile({
     if (selected) reveal(itemRef.current);
   }, [selected, expanded]);
 
-  function onKeyDown(event: KeyboardEvent<HTMLAnchorElement>) {
-    // Once per press, like a button: a held Space repeats keydown.
-    if (event.key !== " " || event.repeat) return;
-    event.preventDefault();
-    event.currentTarget.click();
-  }
-
   return (
     <>
       <li
@@ -106,7 +100,7 @@ export function WallTile({
           aria-expanded={inline ? selected : undefined}
           aria-controls={expanded ? DETAILS_ID : undefined}
           data-image-id={imageId}
-          onKeyDown={onKeyDown}
+          onKeyDown={pressOnSpace}
         >
           <span className="wall-tile-image" style={{ aspectRatio: `${w} / ${h}` }}>
             {showImage && width !== null && (

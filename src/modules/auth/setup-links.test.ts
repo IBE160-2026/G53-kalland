@@ -109,7 +109,7 @@ describe("redeemSetupLink", () => {
 
     const result = await redeemSetupLink(contact.token, NEW_PASSWORD, later(1000));
     expect(result.actor).toEqual({ userId: contact.userId, role: "contact", clientId: contact.clientId });
-    expect(landingPathFor(result.actor)).toBe("/my-images");
+    expect(landingPathFor(result.actor)).toBe("/overview");
 
     expect(await resolveSession(first.token, later(2000))).toEqual({ status: "none" });
     expect(await resolveSession(second.token, later(2000))).toEqual({ status: "none" });

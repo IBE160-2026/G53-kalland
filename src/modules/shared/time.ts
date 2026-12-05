@@ -6,3 +6,10 @@ const osloTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Oslo", hou
 export function formatOsloDateTime(value: Date): string {
   return `${osloDate.format(value)}, ${osloTime.format(value)}`;
 }
+
+const osloShortDate = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Oslo", day: "numeric", month: "short", year: "numeric" });
+
+// "16 Nov 2026" in Oslo time, e.g. the Overview's "Your last login was …".
+export function formatOsloShortDate(value: Date): string {
+  return osloShortDate.format(value);
+}

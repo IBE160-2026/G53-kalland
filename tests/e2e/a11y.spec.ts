@@ -125,6 +125,12 @@ async function openClientPanel(page: Page) {
   await expect(page.getByRole("heading", { name: "About the image" })).toBeVisible();
 }
 
+// The Overview with the client Details panel of one of the client's own images (Story 4.8).
+async function openOverviewPanel(page: Page) {
+  await page.getByRole("list", { name: "Your newest images" }).getByRole("button").first().click();
+  await expect(page.locator(".overview .details-panel")).toBeVisible();
+}
+
 // At 1000 px a wall's details open inline under the selected full-row tile (Story 4.7).
 async function inlineLibraryDetails(page: Page) {
   await page.setViewportSize({ width: 1000, height: 900 });
@@ -147,7 +153,7 @@ async function freshContactWithCart(page: Page) {
   const imageId = await publishPaidImage(browser, "fail-scan-cart.png", `Scan ${crypto.randomUUID()}`);
   await page.goto("/login");
   await fillLogin(page, contact.email, contact.password);
-  await expect(page).toHaveURL(/\/my-images$/);
+  await expect(page).toHaveURL(/\/overview$/);
   return imageId;
 }
 
@@ -281,6 +287,8 @@ const SCAN_LIST: ScanEntry[] = [
   { name: "Upload editor with an inline error", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: editorWithError },
   { name: "Upload accordion at 1000 px", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: narrowAccordion },
   { name: "Upload with a duplicate selected", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: selectDuplicateRow },
+  { name: "Overview", path: "/overview", h1: "Welcome", as: fixtureUsers.jonas },
+  { name: "Overview with the Details panel", path: "/overview", h1: "Welcome", as: fixtureUsers.jonas, setup: openOverviewPanel },
   { name: "My images", path: "/my-images", h1: "My images", as: fixtureUsers.jonas },
   { name: "Find images", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas },
   // A search and filters: the chips on the toolbar and the checked filters in the sidebar.

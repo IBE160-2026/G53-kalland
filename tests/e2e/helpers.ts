@@ -12,7 +12,7 @@ export async function fillLogin(page: Page, email: string, password: string) {
 export async function loginAs(page: Page, user: FixtureUser) {
   await page.goto("/login");
   await fillLogin(page, user.email, DEMO_PASSWORD);
-  await expect(page).toHaveURL(user.role === "staff" ? /\/library$/ : /\/my-images$/);
+  await expect(page).toHaveURL(user.role === "staff" ? /\/library$/ : /\/overview$/);
 }
 
 // Logs out through the account menu in the top bar (avatar and first name).
@@ -75,7 +75,7 @@ export type FactoryContact = {
   // To log the contact in again elsewhere, e.g. as another device.
   email: string;
   password: string;
-  // The contact's own browser context, logged in on My images. The caller closes it.
+  // The contact's own browser context, logged in on Overview. The caller closes it.
   context: BrowserContext;
   page: Page;
 };
@@ -100,7 +100,7 @@ export async function createClientWithContact(browser: Browser, prefix: string):
   await page.goto(link);
   await page.getByLabel("New password").fill(password);
   await page.getByRole("button", { name: "Set password" }).click();
-  await expect(page).toHaveURL(/\/my-images$/);
+  await expect(page).toHaveURL(/\/overview$/);
   return { clientName, clientUrl, contactName, email, password, context, page };
 }
 

@@ -10,7 +10,7 @@ import { loginAs } from "@/test/login-as";
 import messages from "../../../messages/en.json";
 import { landingPathFor } from "./actor";
 import { getDummyHash, verifyPassword } from "./password";
-import { IDLE_TIMEOUT_MS, LAST_SEEN_THROTTLE_MS, login, logout, resolveSession, setPassword } from "./sessions";
+import { getPreviousLoginAt, IDLE_TIMEOUT_MS, LAST_SEEN_THROTTLE_MS, login, logout, resolveSession, setPassword } from "./sessions";
 import { hashToken } from "./tokens";
 
 // Pass-through spy, so the tests can see which hash each login attempt verified against.
@@ -59,7 +59,7 @@ describe("login", () => {
     const { actor } = await login(`  ${fixtureUsers.jonas.email.toUpperCase()} `, DEMO_PASSWORD);
     expect(actor.role).toBe("contact");
     expect(actor.clientId).toEqual(expect.any(String));
-    expect(landingPathFor(actor)).toBe("/my-images");
+    expect(landingPathFor(actor)).toBe("/overview");
   });
 
   it("records the previous login time", async () => {
@@ -69,6 +69,14 @@ describe("login", () => {
     const [row] = await db.select().from(credentials).where(eq(credentials.userId, contact.userId));
     expect(row.lastLoginAt).toEqual(later(1000));
     expect(row.previousLoginAt).toEqual(t0);
+  });
+
+  it("reads the previous login time: null on a first login, then the login before the current one", async () => {
+    const contact = await createTestContact();
+    await login(contact.email, FACTORY_PASSWORD, t0);
+    expect(await getPreviousLoginAt(contact.userId)).toBeNull();
+    await login(contact.email, FACTORY_PASSWORD, later(1000));
+    expect(await getPreviousLoginAt(contact.userId)).toEqual(t0);
   });
 
   it("refuses an unknown email and a wrong password with the same error and the same argon2 work", async () => {
