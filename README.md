@@ -142,9 +142,7 @@ Compose works without a `.env` file. To change a setting, copy `.env.example` to
 | `ANTHROPIC_API_KEY` | Only for `AI_PROVIDER=claude`; without it every image fails with the `auth` reason | empty |
 | `AI_MODEL`, `AI_EFFORT` | Claude model and effort (`low`, `medium`, `high`, `xhigh` or `max`; any other value means `medium`) | `claude-haiku-5-5`, `medium` |
 | `MOCK_DELAY_MS`, `MOCK_FAIL` | Mock provider delay, and forced failures | `1500`, `false` |
-| `WORKER_CONCURRENCY` | Not used in v1: no code reads it. It is meant for the background worker (FR-15, [cut](#what-v1-does-not-include)); today each image is generated during its upload, one at a time | `2` |
 | `SEED_ON_START` | Seed the demo users on a database without users, and the sample library on one without images (dev and tests only) | `true` |
-| `APP_ENCRYPTION_KEY` | Not used in v1: no code reads it. It is meant to encrypt an AI key saved in Settings (FR-39, [cut](#what-v1-does-not-include)); the AI key is set only in `.env` | empty |
 
 **The mock AI provider** (`AI_PROVIDER=mock`, the default) needs no key or network. It waits `MOCK_DELAY_MS` milliseconds per image (`0` in the tests), then returns the fixture metadata written for each [sample image](#sample-images) (in [`mock-fixtures.ts`](src/modules/ai/providers/mock-fixtures.ts), covering all seven keyword categories) or clearly labelled placeholder metadata ("Placeholder title from the mock AI", one `mock <category>` keyword per keyword category) for any other file. It fails, and the image ends Failed with its embedded text kept, when `MOCK_FAIL=true` or when the file name contains `fail` (for example `fail-boat.jpg`); the other files in the batch carry on. A file name containing `slow` waits 4.5 seconds longer, so the tests can see an image while it is generating. Every provider run is recorded in the `metadata_generations` table. **The Claude provider** (`AI_PROVIDER=claude`) sends the AI image (never the filename), the embedded metadata text and prompt v3 to the Anthropic API, with a 30-second timeout and no automatic retries, and asks for the answer as JSON in the app's schema. It costs a little per image on your own key. Any other `AI_PROVIDER` value makes generation fail.
 
@@ -197,14 +195,12 @@ The other 7 files, including the location test files `tromso-harbour-gps.jpg` (J
 
 ```text
 src/app/            routes only: pages and /api Route Handlers
-src/modules/        domain modules (auth, accounts, images, access, licences, downloads, media, ai, places, activity)
+src/modules/        domain modules (auth, accounts, images, access, licences, downloads, media, ai, activity)
 src/db/             schema/ (one file per owning module), migrations/ (committed SQL), seed/ (demo users, sample images with SOURCES.md, and the test fixture), migrate and test-reset scripts
 src/styles/theme/   generated Graphite theme CSS (from designsystemet.config.json) and its token test
 src/test/           Vitest setup and helpers (loginAs, factories)
-src/worker/         empty in v1: the background worker (FR-15) is cut
 messages/en.json    every UI string
 tests/e2e/          Playwright tests
-data/places/        empty in v1: place-name lookup (FR-13) is cut
 scripts/            developer scripts: the search scale check (npm run scale) and the AI timing check (npm run ai-timing)
 docker/             database init script
 _bmad-output/       planning (PRD, architecture, UX, epics) and implementation specs
