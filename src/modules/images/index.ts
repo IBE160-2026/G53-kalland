@@ -22,7 +22,7 @@ export {
   type ImageEditField,
   type ImageEditsInput,
 } from "./edit";
-export { failInterruptedGenerations, generateMetadata } from "./generation";
+export { failInterruptedGenerations, generateMetadata, retryFailedImages } from "./generation";
 export {
   getLibraryImage,
   LIBRARY_PAGE_SIZE,

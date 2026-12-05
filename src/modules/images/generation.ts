@@ -2,7 +2,9 @@ import { and, type AnyColumn, desc, eq, inArray, lt, or, sql } from "drizzle-orm
 import { getDb } from "@/db/client";
 import { fileVersions, imageKeywords, images } from "@/db/schema";
 import { generate, type AiErrorCategory, type AiResult } from "@/modules/ai";
+import { assertStaff, type Actor } from "@/modules/auth";
 import { LOCATION_TAG, makeAiInput } from "@/modules/media";
+import { Conflict } from "@/modules/shared/errors";
 import { log } from "@/modules/shared/log";
 import { stripControlCharacters } from "@/modules/shared/text";
 
@@ -23,12 +25,15 @@ const PLACE_NAME = "Place name";
 
 // The text input (FR-12): the stored embedded metadata, headed by the coordinates rule. With place names
 // off (Story 3.7, SC-13) it has no place name and no line whose label is on media's location checklist.
+// Title, description and alt text are sent only while their source is `embedded`: a value staff wrote
+// (kept on a retry, Story 3.9) is not embedded metadata.
 function buildMetadataText(row: ImageRow, keywords: string[]): string {
   const camera = [row.cameraMake, row.cameraModel].filter(Boolean).join(" ");
+  const embedded = (value: string | null, source: ImageRow["titleSource"]) => source === "embedded" && value && oneLine(value);
   const fields: [label: string, value: string | null | false][] = [
-    ["Title", row.title && oneLine(row.title)],
-    ["Description", row.description && oneLine(row.description)],
-    ["Alt text", row.altText && oneLine(row.altText)],
+    ["Title", embedded(row.title, row.titleSource)],
+    ["Description", embedded(row.description, row.descriptionSource)],
+    ["Alt text", embedded(row.altText, row.altTextSource)],
     ["Keywords", keywords.length > 0 && keywords.map(oneLine).join(", ")],
     ["Date taken", row.dateTaken && `${row.dateTaken}${row.dateTakenOffset ? ` ${row.dateTakenOffset}` : ""}`],
     ["Camera", camera && oneLine(camera)],
@@ -171,6 +176,27 @@ export async function generateMetadata(imageId: string): Promise<void> {
       );
     }
   }
+}
+
+type RetryTarget = { imageId: string } | { batchId: string };
+
+// "Try again" on a failed row, or "Try the n failed again" for a batch (FR-16b, AD-8, Story 3.9). One
+// conditional UPDATE moves the failed drafts with AI on back to `queued`, clears the reason and bumps
+// `version` (an editor open on the old version cannot save over the new result). A batch's images are
+// chosen here by `batchId`, never from a client list. Only the images this UPDATE returned are generated,
+// one after another, so a double submit generates each image once. Returns how many were retried; a
+// single image that is not a failed draft throws Conflict and nothing changes.
+export async function retryFailedImages(actor: Actor, target: RetryTarget): Promise<number> {
+  assertStaff(actor);
+  const scope = "imageId" in target ? eq(images.id, target.imageId) : eq(images.batchId, target.batchId);
+  const moved = await getDb()
+    .update(images)
+    .set({ processingState: "queued", failureReason: null, version: sql`${images.version} + 1`, updatedAt: new Date() })
+    .where(and(scope, eq(images.status, "draft"), eq(images.processingState, "failed"), eq(images.aiEnabled, true)))
+    .returning({ id: images.id });
+  if (moved.length === 0 && "imageId" in target) throw new Conflict("errors.conflict");
+  for (const { id } of moved) await generateMetadata(id);
+  return moved.length;
 }
 
 // At app start (AD-12, without the FR-15 worker): every `queued` image, and every `generating` image

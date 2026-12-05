@@ -86,6 +86,7 @@ const STAFF_ONLY: Lists = {
       images.saveBatchSettings(actor, none(), { version: 1, settings: { ...ROLE_TEST_SETTINGS, clientIds: [], keywords: [] } }),
     applyBatchSettings: (_tx, actor) =>
       images.applyBatchSettings(actor, none(), { version: 1, settings: { ...ROLE_TEST_SETTINGS, clientIds: [], keywords: [] } }),
+    retryFailedImages: (_tx, actor) => images.retryFailedImages(actor, { imageId: none() }),
   },
   downloads: {
     staffCopy: (_tx, actor) => downloads.staffCopy(actor, none()),
