@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
 import { fixtureClients, fixtureUsers } from "../../src/db/seed/fixture.ts";
-import { loginAs, publishPaidImage } from "./helpers.ts";
+import { buyThroughCart, loginAs, publishPaidImage } from "./helpers.ts";
 import { clientPages, fill, segmentNames, staffPages, staffRouteHandlers } from "./route-tree.ts";
 
 // Contacts never reach staff routes or data (FR-6, NFR-2a, AD-5, AD-7, S6, Story 2.4). The staff pages,
@@ -50,15 +50,6 @@ async function send(request: APIRequestContext, method: string, url: string) {
   return request.fetch(url, { method, headers: { Origin: origin() }, data, maxRedirects: 0 });
 }
 
-// Checks one paid image out through the real checkout form; returns the confirmation URL.
-async function buy(page: Page, imageId: string): Promise<string> {
-  await page.goto(`/checkout?image=${imageId}`);
-  await page.getByLabel("I accept the licence terms for this image on behalf of my organisation").check();
-  await page.getByRole("button", { name: "Check out" }).click();
-  await expect(page).toHaveURL(/\/checkout\/confirmation\?licence=[0-9a-f-]{36}$/);
-  return page.url();
-}
-
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(120_000);
   // Nordlys's and Emil's ids, read from Ida's Clients pages.
@@ -83,18 +74,19 @@ test.beforeAll(async ({ browser }) => {
 
   const emil = await browser.newPage();
   await loginAs(emil, fixtureUsers.emil);
-  const confirmation = new URL(await buy(emil, emilImage));
+  const confirmation = new URL(await buyThroughCart(emil, emilImage));
   emilConfirmation = `${confirmation.pathname}${confirmation.search}`;
   await emil.close();
 
   jonasContext = await browser.newContext();
   jonasPage = await jonasContext.newPage();
   await loginAs(jonasPage, fixtureUsers.jonas);
-  const jonasConfirmation = new URL(await buy(jonasPage, jonasImage));
+  const jonasConfirmation = new URL(await buyThroughCart(jonasPage, jonasImage));
 
   clientUrls["/my-images"] = "/my-images";
   clientUrls["/find-images"] = `/find-images?image=${buyable}`;
-  clientUrls["/checkout"] = `/checkout?image=${buyable}`;
+  clientUrls["/cart"] = "/cart";
+  clientUrls["/checkout"] = "/checkout";
   clientUrls["/checkout/confirmation"] = `${jonasConfirmation.pathname}${jonasConfirmation.search}`;
   clientUrls["/licence-history"] = "/licence-history";
 });

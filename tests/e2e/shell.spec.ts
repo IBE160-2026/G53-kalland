@@ -210,6 +210,13 @@ test.describe("responsive shell", () => {
         const name = bar.getByRole("button", { name: firstName(user) }).getByText(firstName(user));
         if (width <= 560) expect((await box(name)).width).toBeLessThanOrEqual(1);
         else expect((await box(name)).width).toBeGreaterThan(1);
+
+        // A contact's Cart link keeps its icon and badge; its "Cart" label is hidden visually at <= 560 px (Story 5.6).
+        if (user.role === "contact") {
+          const label = bar.getByRole("link", { name: /^Cart, / }).getByText("Cart", { exact: true });
+          if (width <= 560) expect((await box(label)).width).toBeLessThanOrEqual(1);
+          else expect((await box(label)).width).toBeGreaterThan(1);
+        }
       });
     }
   }

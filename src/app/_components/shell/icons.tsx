@@ -1,5 +1,5 @@
 // Inline SVG icons copied from the mockup's symbols (i-panel, i-close), plus the own-image check, the
-// more-actions dots, the open-page arrow and the download arrow.
+// more-actions dots, the open-page arrow, the download arrow and the cart.
 export function PanelIcon({ className }: { className?: string }) {
   return (
     <svg className={`icon ${className ?? ""}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -49,6 +49,17 @@ export function DownloadIcon({ className }: { className?: string }) {
   return (
     <svg className={`icon ${className ?? ""}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path d="M12 4v11M7 10.5l5 5 5-5M5 19h14" />
+    </svg>
+  );
+}
+
+// A shopping cart, for the contact's Cart link; the link carries the name.
+export function CartIcon({ className }: { className?: string }) {
+  return (
+    <svg className={`icon ${className ?? ""}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M3 4h2.5l2.2 10.5a1 1 0 0 0 1 .8h8.6a1 1 0 0 0 1-.8L20 8H6.4" />
+      <circle cx="9.5" cy="19" r="1.3" />
+      <circle cx="17" cy="19" r="1.3" />
     </svg>
   );
 }

@@ -20,7 +20,7 @@ import {
 } from "@/modules/access";
 import { getShowCaptions } from "@/modules/accounts";
 import type { Actor } from "@/modules/auth";
-import { currentLicenceText, currentLicenceType, formatPrice, getActiveImageLicence } from "@/modules/licences";
+import { cartTotal, currentLicenceText, currentLicenceType, formatPrice, getActiveImageLicence, listCart, type CartLine } from "@/modules/licences";
 import { altFor } from "@/modules/images";
 import { clientHref, clientPageParam, type ClientWallBase } from "./client-href";
 import { ClientFilterSidebar } from "./client-filters";
@@ -36,11 +36,11 @@ function priceLabel(image: ClientImage, free: string): string {
 const licenceDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
 
 // What the panel offers for the selected image, by its access layout (UX-DR-34): the licence option of a
-// buyable image, the licence card of an own image (the client's active licence, or "Made for you" for an
-// own image with no licence, A4), or the free card of a public free image (A1). Name and terms of a free
-// or buyable image are the current licence type's, the same type access prices paid images by; an own
-// image's come from the client's licence. Nothing comes from the request.
-async function panelLicence(t: Translate, actor: Actor, image: ClientImage): Promise<PanelLicence> {
+// buyable image with the contact's cart, the licence card of an own image (the client's active licence, or
+// "Made for you" for an own image with no licence, A4), or the free card of a public free image (A1). Name
+// and terms of a free or buyable image are the current licence type's, the same type access prices paid
+// images by; an own image's come from the client's licence. Nothing comes from the request.
+async function panelLicence(t: Translate, actor: Actor, image: ClientImage, cart: CartLine[]): Promise<PanelLicence> {
   const db = getDb();
   const type = await currentLicenceType(db);
   const free = t("findImages.free");
@@ -63,7 +63,13 @@ async function panelLicence(t: Translate, actor: Actor, image: ClientImage): Pro
     return { kind: "own", name: type?.name ?? "", priceLabel: free, line: t("findImages.licence.madeFor"), text, grantsOnDownload: true };
   }
   if (image.price === "free") return { kind: "free", name: type?.name ?? "", priceLabel: free, text };
-  return { kind: "buyable", name: type?.name ?? "", priceLabel: formatPrice(image.price.priceMinor, image.price.currency), text };
+  return {
+    kind: "buyable",
+    name: type?.name ?? "",
+    priceLabel: formatPrice(image.price.priceMinor, image.price.currency),
+    text,
+    cart: { inCart: cart.some((line) => line.imageId === image.id), count: cart.length, totalLabel: cartTotal(cart) },
+  };
 }
 
 // The active search and filters as toolbar chips, each with the address that clears it alone (page 1, no
@@ -118,7 +124,7 @@ export async function ClientBrowse({
     selected = imageId.success ? await getClientImage(actor, imageId.data) : null;
     if (!selected || (mine && !selected.own)) notFound();
   }
-  const [list, ownCount, showCaptions] = await Promise.all([
+  const [list, ownCount, showCaptions, cart] = await Promise.all([
     listClientImages(actor, {
       page: clientPageParam.parse(params.page),
       q: query.q,
@@ -126,7 +132,9 @@ export async function ClientBrowse({
     }),
     countOwnImages(actor),
     getShowCaptions(actor.userId),
+    listCart(actor),
   ]);
+  const inCart = new Set(cart.map((line) => line.imageId));
   const free = t("findImages.free");
   const tiles: ClientTile[] = list.items.map((image) => ({
     id: image.id,
@@ -135,9 +143,10 @@ export async function ClientBrowse({
     width: image.width,
     height: image.height,
     own: image.own,
+    inCart: inCart.has(image.id),
     priceLabel: priceLabel(image, free),
   }));
-  const licence = selected ? await panelLicence(t, actor, selected) : null;
+  const licence = selected ? await panelLicence(t, actor, selected, cart) : null;
   const chips = activeChips(t, base, query);
   const filtering = chips.length > 0;
 

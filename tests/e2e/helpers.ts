@@ -157,3 +157,28 @@ export async function publishImage(
 export async function publishPaidImage(browser: Browser, filename: string, title?: string, buffer?: Buffer): Promise<string> {
   return publishImage(browser, filename, { title, visibility: "Public", price: "Paid" }, buffer);
 }
+
+// The checkout's terms checkbox (Story 5.6).
+export const CART_TERMS = "I accept the licence terms for these images on behalf of my organisation";
+
+// As a logged-in contact: adds a buyable image to their cart from its Details panel, and waits until the
+// panel says it is in the cart.
+export async function addToCart(page: Page, imageId: string) {
+  await page.goto(`/find-images?image=${imageId}`);
+  const panel = page.locator(".details-panel");
+  await panel.getByRole("button", { name: "Add to cart" }).click();
+  await expect(panel.getByRole("link", { name: "View cart" })).toBeVisible();
+}
+
+// As a logged-in contact: buys a paid image through the cart (adds it, accepts the terms and checks the
+// cart out) and returns the confirmation URL. Checking out takes every line in the contact's cart, and a
+// fixture contact's cart is shared by tests running in parallel, so tests buy as a fresh contact
+// (createClientWithContact) unless they need a fixture contact.
+export async function buyThroughCart(page: Page, imageId: string): Promise<string> {
+  await addToCart(page, imageId);
+  await page.goto("/checkout");
+  await page.getByLabel(CART_TERMS).check();
+  await page.getByRole("button", { name: "Check out" }).click();
+  await expect(page).toHaveURL(/\/checkout\/confirmation\?licence=[0-9a-f-]{36}/);
+  return page.url();
+}

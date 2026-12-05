@@ -1,17 +1,19 @@
 import { Fragment } from "react";
 import Image from "next/image";
 import NextLink from "next/link";
-import { Button } from "@digdir/designsystemet-react";
+import { Button, Link } from "@digdir/designsystemet-react";
 import { getTranslations } from "next-intl/server";
 import type { ClientImage } from "@/modules/access";
-import { CheckIcon } from "@/app/_components/shell/icons";
+import { CartIcon, CheckIcon } from "@/app/_components/shell/icons";
 import { altFor } from "@/modules/images";
+import { AddToCartButton } from "../cart/add-to-cart-button";
 import { ClientDownloadButton } from "./client-download-button";
 import { cameraName, formatDateTaken } from "./format";
 import { LicenceTermsDialog } from "./licence-terms-dialog";
 
 // What the panel offers under the image, one variant per access layout (UX-DR-34). The page builds it:
-// - buyable (A2, A5): the licence option with its price, scope, terms and "License this image";
+// - buyable (A2, A5): the licence option with its price, scope and terms, and Add to cart, or "In cart" with a
+//   link to the cart once it is there; while the cart has lines, its summary and "Go to checkout" (UX-DR-36);
 // - own (A3, A4, A6, A8, A10, A12): the licence card (the client's licence, or "Made for you" for an own
 //   image with no licence, A4) and the download area;
 // - free (A1): the licence card for a free first download and the download area.
@@ -19,9 +21,12 @@ import { LicenceTermsDialog } from "./licence-terms-dialog";
 // Download, and the page reloads after it, so the panel shows the new licence and the tick.
 // `text` is the licence text "Read the licence terms" opens; null leaves the link out.
 export type PanelLicence =
-  | { kind: "buyable"; name: string; priceLabel: string; text: string | null }
+  | { kind: "buyable"; name: string; priceLabel: string; text: string | null; cart: PanelCart }
   | { kind: "own"; name: string; priceLabel: string; line: string; text: string | null; grantsOnDownload: boolean }
   | { kind: "free"; name: string; priceLabel: string; text: string | null };
+
+// The contact's cart as the buyable panel shows it: whether this image is in it, and its count and total.
+export type PanelCart = { inCart: boolean; count: number; totalLabel: string };
 
 type Field = { label: string; value: string | null };
 
@@ -49,6 +54,7 @@ function Fields({ fields }: { fields: Field[] }) {
 // All image text is untrusted and rendered as escaped React text.
 export async function ClientDetailsPanel({ image, licence }: { image: ClientImage; licence: PanelLicence }) {
   const t = await getTranslations("findImages");
+  const tCart = await getTranslations("cart");
   const grantsOnDownload = licence.kind === "free" || (licence.kind === "own" && licence.grantsOnDownload);
   const titleId = `panel-title-${image.id}`;
   const orientation =
@@ -121,9 +127,27 @@ export async function ClientDetailsPanel({ image, licence }: { image: ClientImag
         {/* A download that records a licence links its terms from the note under Download instead. */}
         {licence.text && !grantsOnDownload && <LicenceTermsDialog name={licence.name} text={licence.text} />}
         {licence.kind === "buyable" && (
-          <Button asChild data-size="sm">
-            <NextLink href={`/checkout?image=${image.id}`}>{t("licence.licenseImage")}</NextLink>
-          </Button>
+          <div className="panel-cart">
+            {licence.cart.inCart ? (
+              <p className="panel-cart-status">
+                <CartIcon />
+                <span>{tCart("inCart")}</span>
+                <Link asChild>
+                  <NextLink href="/cart">{tCart("viewCart")}</NextLink>
+                </Link>
+              </p>
+            ) : (
+              <AddToCartButton imageId={image.id} />
+            )}
+            {licence.cart.count > 0 && (
+              <>
+                <p className="panel-cart-summary">{tCart("panelSummary", { n: licence.cart.count, total: licence.cart.totalLabel })}</p>
+                <Button asChild variant="secondary" data-size="sm">
+                  <NextLink href="/checkout">{tCart("goToCheckout")}</NextLink>
+                </Button>
+              </>
+            )}
+          </div>
         )}
       </section>
 

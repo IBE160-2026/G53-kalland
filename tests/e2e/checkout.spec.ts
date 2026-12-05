@@ -1,12 +1,23 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureUsers } from "../../src/db/seed/fixture.ts";
-import { loginAs, publishPaidImage } from "./helpers.ts";
+import { setCartLinePrice } from "./db.ts";
+import {
+  addToCart,
+  buyThroughCart,
+  CART_TERMS,
+  chooseOption,
+  createClientWithContact,
+  fillLogin,
+  loginAs,
+  publishImage,
+  publishPaidImage,
+  type FactoryContact,
+} from "./helpers.ts";
 import { message } from "./messages.ts";
 
-// Single-image checkout (Story 1.9). Each test licenses an image it publishes itself, so the seeded access
-// rows stay as the other tests expect them.
+// The cart and its checkout (Story 5.6). Each test buys as a fresh client's contact and licenses images it
+// publishes itself, so no other test's cart or the seeded access rows change.
 
-const TERMS = "I accept the licence terms for this image on behalf of my organisation";
 const REASON = "Accept the licence terms to continue.";
 
 function wallTile(page: Page, title: string) {
@@ -17,117 +28,207 @@ function licenceRows(page: Page, title: string) {
   return page.getByRole("table").getByRole("row").filter({ hasText: title });
 }
 
-test("a contact licenses a paid image once the terms are accepted; it becomes own and staff see the licence", async ({ browser, page }) => {
-  const title = `Fjord ${crypto.randomUUID()}`;
-  const imageId = await publishPaidImage(browser, "fail-checkout.png", title);
-  await loginAs(page, fixtureUsers.jonas);
-  await page.goto(`/find-images?image=${imageId}`);
-  await page.getByRole("region", { name: title }).getByRole("link", { name: "License this image" }).click();
+// The top bar's Cart link, by the number of images its name gives.
+function cartLink(page: Page, count: number) {
+  return page.getByRole("banner").getByRole("link", { name: `Cart, ${count} ${count === 1 ? "image" : "images"}`, exact: true });
+}
 
-  await expect(page).toHaveURL(new RegExp(`/checkout\\?image=${imageId}$`));
-  await expect(page.getByRole("heading", { level: 1, name: "Check out" })).toBeVisible();
-  const line = page.getByRole("list", { name: "Image to license" }).getByRole("listitem");
-  await expect(line).toHaveCount(1);
-  for (const text of [title, "Standard commercial use", "90 USD"]) await expect(line).toContainText(text);
-  await expect(page.getByRole("button", { name: "Read the licence terms" })).toBeVisible();
+function cartLines(page: Page) {
+  return page.getByRole("list", { name: "Images in your cart" }).getByRole("listitem");
+}
 
-  // Check out stays disabled, with the reason next to it, until the terms box is ticked.
-  const checkOut = page.getByRole("button", { name: "Check out" });
-  await expect(checkOut).toBeDisabled();
-  await expect(page.getByText(REASON, { exact: true })).toBeVisible();
-  await page.getByLabel(TERMS).check();
-  await expect(checkOut).toBeEnabled();
-  await expect(page.getByText(REASON, { exact: true })).toHaveCount(0);
-  await page.getByLabel(TERMS).uncheck();
-  await expect(checkOut).toBeDisabled();
-  await page.getByLabel(TERMS).check();
+const opened: FactoryContact[] = [];
+test.afterAll(async () => {
+  for (const contact of opened) await contact.context.close();
+});
 
-  // A double submit records one licence.
-  await checkOut.dblclick();
-  await expect(page).toHaveURL(/\/checkout\/confirmation\?licence=[0-9a-f-]{36}$/);
-  const confirmation = page.url();
-  await expect(page.getByRole("heading", { level: 1, name: "Licence recorded" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Image to license" })).toContainText(title);
+test("a contact collects images in the cart, keeps it across logins, and checks out once for one licence per image", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const contact = await createClientWithContact(browser, "Cart");
+  opened.push(contact);
+  const first = { title: `Cart fjord ${crypto.randomUUID()}`, id: "" };
+  const second = { title: `Cart quay ${crypto.randomUUID()}`, id: "" };
+  first.id = await publishPaidImage(browser, "fail-cart-first.png", first.title);
+  second.id = await publishPaidImage(browser, "fail-cart-second.png", second.title);
+  const own = contact.page;
 
-  await page.getByRole("link", { name: "Back to Find images" }).click();
-  await expect(page).toHaveURL(/\/find-images$/);
-  const tile = wallTile(page, title);
-  await expect(tile).toContainText("Yours to download");
-  await expect(tile.locator(".own-tick")).toBeVisible();
-  await tile.click();
-  const panel = page.getByRole("region", { name: title });
-  await expect(panel.getByRole("heading", { level: 2, name: title })).toBeVisible();
-  await expect(panel.getByRole("link", { name: "License this image" })).toHaveCount(0);
-  expect((await page.goto(`/checkout?image=${imageId}`))?.status()).toBe(404);
+  // Add to cart updates the panel and the badge without a full reload.
+  await own.goto(`/find-images?image=${first.id}`);
+  await expect(cartLink(own, 0)).toBeVisible();
+  await expect(cartLink(own, 0).locator(".ds-badge")).toHaveCount(0);
+  const panel = own.getByRole("region", { name: first.title });
+  await own.evaluate(() => Object.assign(window, { notReloaded: true }));
+  await panel.getByRole("button", { name: "Add to cart" }).click();
+  await expect(panel.getByText("In cart", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "View cart" })).toHaveAttribute("href", "/cart");
+  await expect(panel.getByRole("button", { name: "Add to cart" })).toHaveCount(0);
+  await expect(panel).toContainText("Cart: 1 image, 90 USD");
+  await expect(panel.getByRole("link", { name: "Go to checkout" })).toHaveAttribute("href", "/checkout");
+  await expect(cartLink(own, 1).locator(".ds-badge")).toHaveAttribute("data-count", "1");
+  expect(await own.evaluate(() => "notReloaded" in window)).toBe(true);
 
-  // Another client's contact gets Not found for the confirmation.
+  // A second image: the summary and badge count both; the tiles say In cart instead of the price.
+  await own.goto(`/find-images?image=${second.id}`);
+  await own.getByRole("region", { name: second.title }).getByRole("button", { name: "Add to cart" }).click();
+  await expect(own.getByRole("region", { name: second.title })).toContainText("Cart: 2 images, 180 USD");
+  await expect(cartLink(own, 2).locator(".ds-badge")).toHaveAttribute("data-count", "2");
+  for (const image of [first, second]) {
+    await own.goto(`/find-images?q=${encodeURIComponent(image.title)}`);
+    await expect(wallTile(own, image.title)).toContainText("In cart");
+    await expect(wallTile(own, image.title)).not.toContainText("90 USD");
+  }
+
+  // The cart page: the lines and the summary; removing the last line leaves the empty state.
+  await cartLink(own, 2).click();
+  await expect(own).toHaveURL(/\/cart$/);
+  await expect(own.getByRole("heading", { level: 1, name: "Cart" })).toBeVisible();
+  await expect(cartLines(own)).toHaveCount(2);
+  for (const text of [first.title, second.title, "Standard commercial use", "90 USD"])
+    await expect(cartLines(own).filter({ hasText: text }).first()).toBeVisible();
+  const summary = own.getByRole("region", { name: "Summary" });
+  for (const text of ["Images", "2", "Licence", "Standard commercial use", "Total ex VAT", "180 USD"]) await expect(summary).toContainText(text);
+  await own.getByRole("button", { name: `Remove ${second.title} from the cart` }).click();
+  await expect(cartLines(own)).toHaveCount(1);
+  await expect(cartLink(own, 1)).toBeVisible();
+  await own.getByRole("button", { name: `Remove ${first.title} from the cart` }).click();
+  await expect(own.getByText("Your cart is empty.", { exact: true })).toBeVisible();
+  await expect(own.getByRole("main").getByRole("link", { name: "Find images" })).toHaveAttribute("href", "/find-images");
+  await expect(own.getByRole("link", { name: "Go to checkout" })).toHaveCount(0);
+  await expect(cartLink(own, 0)).toBeVisible();
+
+  // The cart survives logging out and in again.
+  await addToCart(own, first.id);
+  await own.getByRole("button", { name: contact.contactName.split(" ")[0], exact: true }).click();
+  await own.getByRole("button", { name: "Log out" }).click();
+  await expect(own).toHaveURL(/\/login/);
+  await fillLogin(own, contact.email, contact.password);
+  await expect(own).toHaveURL(/\/my-images$/);
+  await expect(cartLink(own, 1)).toBeVisible();
+
+  // Another contact never sees this cart.
   const emil = await browser.newPage();
   await loginAs(emil, fixtureUsers.emil);
-  expect((await emil.goto(confirmation))?.status()).toBe(404);
+  await emil.goto("/cart");
+  await expect(emil.getByRole("heading", { level: 1, name: "Cart" })).toBeVisible();
+  await expect(emil.getByRole("main")).not.toContainText(first.title);
   await emil.close();
 
-  const ida = await browser.newPage();
-  await loginAs(ida, fixtureUsers.ida);
-  await ida.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Licences" }).click();
-  await expect(ida.getByRole("heading", { level: 1, name: "Licences" })).toBeVisible();
-  const row = licenceRows(ida, title);
-  await expect(row).toHaveCount(1);
-  for (const text of ["Fjordkaffe AS", "Jonas Fjell", "Standard commercial use", "90 USD"]) await expect(row).toContainText(text);
-  await expect(row).toContainText(/\d{1,2} [A-Z][a-z]+ \d{4}, \d{2}:\d{2}/);
-  await ida.close();
-});
+  // Checkout: both lines; Check out stays disabled with its reason until the terms are ticked.
+  await addToCart(own, second.id);
+  await own.goto("/cart");
+  await own.getByRole("link", { name: "Go to checkout" }).click();
+  await expect(own).toHaveURL(/\/checkout$/);
+  await expect(own.getByRole("heading", { level: 1, name: "Check out" })).toBeVisible();
+  const lines = own.getByRole("list", { name: "Images to license" }).getByRole("listitem");
+  await expect(lines).toHaveCount(2);
+  for (const image of [first, second]) await expect(lines.filter({ hasText: image.title })).toContainText("90 USD");
+  await expect(own.getByRole("main")).toContainText("180 USD");
+  await expect(own.getByRole("button", { name: "Read the licence terms" })).toBeVisible();
+  const checkOut = own.getByRole("button", { name: "Check out" });
+  await expect(checkOut).toBeDisabled();
+  await expect(own.getByText(REASON, { exact: true })).toBeVisible();
+  await own.getByLabel(CART_TERMS).check();
+  await expect(checkOut).toBeEnabled();
+  await expect(own.getByText(REASON, { exact: true })).toHaveCount(0);
 
-test("a changed price records nothing and shows the NFR-7 message; confirming records the licence at the new price", async ({ browser, page }) => {
-  const title = `Quay ${crypto.randomUUID()}`;
-  const imageId = await publishPaidImage(browser, "fail-checkout-price.png", title);
-  await loginAs(page, fixtureUsers.jonas);
-  await page.goto(`/checkout?image=${imageId}`);
-  await page.getByLabel(TERMS).check();
-  // The price the contact saw: as if the agency raised it from 80 USD while the page was open.
-  await page.locator('input[name="seenPriceMinor"]').evaluate((input: HTMLInputElement) => {
-    input.value = "8000";
-  });
-  await page.getByRole("button", { name: "Check out" }).click();
+  // A double submit records one licence per image.
+  await checkOut.dblclick();
+  await expect(own).toHaveURL(/\/checkout\/confirmation\?licence=[0-9a-f-]{36}&licence=[0-9a-f-]{36}$/);
+  await expect(own.getByRole("heading", { level: 1, name: "Licences recorded" })).toBeVisible();
+  const licensed = own.getByRole("list", { name: "Licensed images" }).getByRole("listitem");
+  await expect(licensed).toHaveCount(2);
+  for (const image of [first, second])
+    await expect(licensed.filter({ hasText: image.title }).getByRole("button", { name: "Download" })).toBeVisible();
+  await expect(cartLink(own, 0)).toBeVisible();
+  const download = own.waitForEvent("download");
+  await licensed.filter({ hasText: first.title }).getByRole("button", { name: "Download" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.png$/);
 
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText(message("checkout.priceChanged", { title, oldPrice: 80, newPrice: 90 }));
-  await expect(page).toHaveURL(new RegExp(`/checkout\\?image=${imageId}$`));
-  await expect(page.getByRole("button", { name: "Check out" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Confirm new price" }).click();
-  await expect(page).toHaveURL(/\/checkout\/confirmation\?licence=/);
-  await expect(page.getByRole("list", { name: "Image to license" })).toContainText("90 USD");
-});
-
-test("a line that is already held is removed with the NFR-7 message, and no second licence is recorded", async ({ browser, page }) => {
-  const title = `Pier ${crypto.randomUUID()}`;
-  const imageId = await publishPaidImage(browser, "fail-checkout-held.png", title);
-  await loginAs(page, fixtureUsers.jonas);
-  const second = await page.context().newPage();
-  for (const tab of [page, second]) {
-    await tab.goto(`/checkout?image=${imageId}`);
-    await tab.getByLabel(TERMS).check();
-  }
-  await second.getByRole("button", { name: "Check out" }).click();
-  await expect(second).toHaveURL(/\/checkout\/confirmation\?licence=/);
-
-  await page.getByRole("button", { name: "Check out" }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText(message("checkout.removed", { title }));
-  await expect(page.getByRole("button", { name: "Check out" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Back to Find images" })).toBeVisible();
+  // Both images are now the client's own.
+  await own.goto(`/find-images?q=${encodeURIComponent(first.title)}`);
+  await expect(wallTile(own, first.title)).toContainText("Yours to download");
 
   const ida = await browser.newPage();
   await loginAs(ida, fixtureUsers.ida);
   await ida.goto("/licences");
-  await expect(licenceRows(ida, title)).toHaveCount(1);
+  for (const image of [first, second]) {
+    const row = licenceRows(ida, image.title);
+    await expect(row).toHaveCount(1);
+    for (const text of [contact.clientName, contact.contactName, "Standard commercial use", "90 USD"]) await expect(row).toContainText(text);
+  }
   await ida.close();
 });
 
-test("checkout of an image the client may not buy is Not found, and Licences is staff only", async ({ page }) => {
+test("a changed price records nothing and shows the NFR-7 message; confirming records the licence at the new price", async ({ browser }) => {
+  const contact = await createClientWithContact(browser, "Price");
+  opened.push(contact);
+  const title = `Price quay ${crypto.randomUUID()}`;
+  const imageId = await publishPaidImage(browser, "fail-cart-price.png", title);
+  const own = contact.page;
+  await addToCart(own, imageId);
+  // The price the contact saw: as if the agency lowered it from 120 USD after the image went in the cart.
+  await setCartLinePrice(imageId, 12000);
+
+  await own.goto("/checkout");
+  await expect(own.getByRole("list", { name: "Images to license" })).toContainText("120 USD");
+  await own.getByLabel(CART_TERMS).check();
+  await own.getByRole("button", { name: "Check out" }).click();
+
+  await expect(own.getByRole("main").getByRole("alert")).toHaveText(message("checkout.priceChanged", { title, oldPrice: 120, newPrice: 90 }));
+  await expect(own).toHaveURL(/\/checkout$/);
+  await expect(own.getByRole("list", { name: "Images to license" })).toContainText("90 USD");
+  await expect(own.getByRole("button", { name: "Check out" })).toHaveCount(0);
+  await own.getByRole("button", { name: "Confirm new price" }).click();
+  await expect(own).toHaveURL(/\/checkout\/confirmation\?licence=[0-9a-f-]{36}$/);
+  await expect(own.getByRole("list", { name: "Licensed images" })).toContainText("90 USD");
+});
+
+test("a line that is no longer for sale is removed with the NFR-7 message, and nothing is recorded", async ({ browser, page }) => {
+  const contact = await createClientWithContact(browser, "Removed");
+  opened.push(contact);
+  const title = `Removed pier ${crypto.randomUUID()}`;
+  const imageId = await publishImage(browser, "fail-cart-removed.png", { title, visibility: "Public", price: "Paid" });
+  const own = contact.page;
+  await addToCart(own, imageId);
+  await own.goto("/checkout");
+  await own.getByLabel(CART_TERMS).check();
+
+  // Meanwhile Ida makes it free.
+  await loginAs(page, fixtureUsers.ida);
+  await page.goto(`/library?image=${imageId}`);
+  const panel = page.locator(".details-panel");
+  await panel.getByRole("button", { name: "Edit" }).click();
+  await chooseOption(panel, "Free");
+  await panel.getByRole("button", { name: "Save changes" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Changes saved");
+
+  await own.getByRole("button", { name: "Check out" }).click();
+  await expect(own.getByRole("main").getByRole("alert")).toHaveText(message("checkout.removed", { title }));
+  await expect(own.getByText("Your cart is empty.", { exact: true })).toBeVisible();
+  await expect(own.getByRole("button", { name: "Check out" })).toHaveCount(0);
+  await expect(cartLink(own, 0)).toBeVisible();
+
+  await page.goto("/licences");
+  await expect(licenceRows(page, title)).toHaveCount(0);
+});
+
+test("a confirmation of no licence of the client's is Not found, and Licences is staff only", async ({ page }) => {
   await loginAs(page, fixtureUsers.jonas);
-  expect((await page.goto(`/checkout?image=${crypto.randomUUID()}`))?.status()).toBe(404);
-  expect((await page.goto("/checkout"))?.status()).toBe(404);
   expect((await page.goto(`/checkout/confirmation?licence=${crypto.randomUUID()}`))?.status()).toBe(404);
+  expect((await page.goto("/checkout/confirmation"))?.status()).toBe(404);
   expect((await page.goto("/licences"))?.status()).toBe(403);
   await expect(page.getByRole("heading", { level: 1, name: "No access" })).toBeVisible();
+});
+
+test("another client's contact gets Not found for a confirmation", async ({ browser, page }) => {
+  const contact = await createClientWithContact(browser, "Confirm");
+  opened.push(contact);
+  const imageId = await publishPaidImage(browser, "fail-cart-confirm.png", `Confirm ${crypto.randomUUID()}`);
+  const confirmation = await buyThroughCart(contact.page, imageId);
+  expect((await contact.page.goto(confirmation))?.status()).toBe(200);
+
+  await loginAs(page, fixtureUsers.emil);
+  expect((await page.goto(confirmation))?.status()).toBe(404);
 });
 
 test("staff see the seeded licences in Licences, newest first", async ({ page }) => {
@@ -135,7 +236,13 @@ test("staff see the seeded licences in Licences, newest first", async ({ page })
   await page.goto("/licences");
   const headers = page.getByRole("table").getByRole("columnheader");
   await expect(headers).toHaveText(["Client", "Contact", "Image", "Licence", "Price", "Source", "Date"]);
-  for (const title of ["Coastline from a plane window", "Birch-lined path in the thaw", "King crab at the glass", "Seal swimming past the window", "Starfish and sea anemone"]) {
+  for (const title of [
+    "Coastline from a plane window",
+    "Birch-lined path in the thaw",
+    "King crab at the glass",
+    "Seal swimming past the window",
+    "Starfish and sea anemone",
+  ]) {
     await expect(licenceRows(page, title)).toContainText("Jonas Fjell");
   }
 });

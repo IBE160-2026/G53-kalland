@@ -1,11 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureUsers } from "../../src/db/seed/fixture.ts";
-import { createClientWithContact, loginAs, publishImage, publishPaidImage } from "./helpers.ts";
+import { buyThroughCart, createClientWithContact, loginAs, publishImage, publishPaidImage } from "./helpers.ts";
 
 // The staff Licences filters (Story 5.5). A fresh client buys one image and downloads a free one, both
 // published here, so the seeded access rows and licences stay as the other tests expect them.
-
-const TERMS = "I accept the licence terms for this image on behalf of my organisation";
 
 function tableRows(page: Page) {
   return page.getByRole("table").getByRole("row").filter({ has: page.getByRole("cell") });
@@ -20,10 +18,7 @@ test("staff filter the log by client and Paid only, the filters live in the URL,
 
   // One licence by checkout, one by a free first download.
   const own = contact.page;
-  await own.goto(`/checkout?image=${paidId}`);
-  await own.getByLabel(TERMS).check();
-  await own.getByRole("button", { name: "Check out" }).click();
-  await expect(own).toHaveURL(/\/checkout\/confirmation\?licence=/);
+  await buyThroughCart(own, paidId);
   await own.goto(`/find-images?image=${freeId}`);
   const panel = own.getByRole("region", { name: freeTitle });
   await Promise.all([own.waitForEvent("download"), panel.getByRole("button", { name: "Download" }).click()]);

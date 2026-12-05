@@ -112,8 +112,11 @@ const CONTACT_ONLY: Lists = {
     assertContact: async (_tx, actor) => auth.assertContact(actor),
   },
   licences: {
-    checkOut: (_tx, actor) =>
-      licences.checkOut(actor, { imageId: none(), licenceTypeId: none(), seenPriceMinor: 9000, seenTitle: "Role test" }),
+    checkOutCart: (_tx, actor) => licences.checkOutCart(actor),
+    addToCart: (_tx, actor) => licences.addToCart(actor, none()),
+    removeFromCart: (_tx, actor) => licences.removeFromCart(actor, none()),
+    listCart: (_tx, actor) => licences.listCart(actor),
+    cartCount: (_tx, actor) => licences.cartCount(actor),
     grantLicence: (tx, actor) =>
       licences.grantLicence(tx, actor, { imageId: none(), source: "purchase", licenceTypeId: none(), priceMinor: 9000, currency: "USD" }),
     grantFreeLicence: (tx, actor) => licences.grantFreeLicence(tx, actor, none()),
@@ -186,6 +189,7 @@ const EXEMPT: Record<string, Record<string, string>> = {
   licences: {
     formatAmount: "pure display helper",
     formatPrice: "pure display helper",
+    cartTotal: "pure display helper",
     parseLicenceLogQuery: "pure input check of the Licences search params",
     hasLicenceLogFilters: "pure: reads only its argument",
     currentLicenceType: "display read of the one licence type, for either role after a guard",

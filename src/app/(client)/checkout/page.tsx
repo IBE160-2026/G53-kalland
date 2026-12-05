@@ -1,27 +1,20 @@
 import { Heading } from "@digdir/designsystemet-react";
-import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { z } from "zod";
 import { PageMain } from "@/app/_components/shell/shell";
 import { getDb } from "@/db/client";
-import { getClientImage } from "@/modules/access";
 import { requireContact } from "@/modules/auth";
-import { currentLicenceText, currentLicenceType, formatPrice } from "@/modules/licences";
+import { cartTotal, currentLicenceText, currentLicenceType, formatPrice, listCart } from "@/modules/licences";
 import { CheckoutForm } from "./checkout-form";
 
-// Single-image checkout (`/checkout?image=<id>`, FR-32 first cut; the Epic 5 cart replaces the entry
-// point). Only for an image the contact's client may buy now: anything else is Not found (AD-6).
-export default async function CheckoutPage({ searchParams }: PageProps<"/checkout">) {
+// The checkout (`/checkout`, FR-32, UX-DR-37): the contact's cart lines as they saw them, the licence terms
+// and the terms checkbox. The form also shows an empty cart, so the messages of a checkout that removed
+// every line stay on screen.
+export default async function CheckoutPage() {
   const actor = await requireContact();
   const t = await getTranslations("checkout");
-  const params = await searchParams;
-  const imageId = z.string().safeParse(params.image);
-  const image = imageId.success ? await getClientImage(actor, imageId.data) : null;
-  if (!image || !image.canBuy || image.price === "free") notFound();
   const db = getDb();
-  const type = await currentLicenceType(db);
-  if (!type || type.id !== image.price.licenceTypeId) notFound();
-  const text = await currentLicenceText(db, type.id);
+  const [lines, type] = await Promise.all([listCart(actor), currentLicenceType(db)]);
+  const text = type ? await currentLicenceText(db, type.id) : null;
 
   return (
     <PageMain>
@@ -29,15 +22,14 @@ export default async function CheckoutPage({ searchParams }: PageProps<"/checkou
         {t("title")}
       </Heading>
       <CheckoutForm
-        line={{
-          imageId: image.id,
-          title: image.title,
-          licenceTypeId: type.id,
-          licenceName: type.name,
-          priceMinor: image.price.priceMinor,
-          priceLabel: formatPrice(image.price.priceMinor, image.price.currency),
-        }}
-        termsText={text?.body ?? null}
+        lines={lines.map((line) => ({
+          id: line.id,
+          title: line.title,
+          licenceName: line.licenceTypeName,
+          priceLabel: formatPrice(line.priceMinor, line.currency),
+        }))}
+        totalLabel={cartTotal(lines)}
+        terms={type && text ? { name: type.name, text: text.body } : null}
       />
     </PageMain>
   );

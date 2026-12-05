@@ -431,7 +431,6 @@
       "readTerms": "Read the licence terms",
       "termsTitle": "Licence terms: {name}",
       "close": "Close",
-      "licenseImage": "License this image",
       "licensedOn": "Licensed to you on {date}. Download it as often as you need.",
       "madeFor": "Made for you. Download it as often as you need.",
       "freeFor": "Free for you. The first download records a free licence.",
@@ -470,12 +469,32 @@
       "toChip": "Taken until {date}"
     }
   },
+  "cart": {
+    "title": "Cart",
+    "link": "Cart",
+    "linkLabel": "Cart, {n, plural, one {# image} other {# images}}",
+    "lines": "Images in your cart",
+    "remove": "Remove",
+    "removeLabel": "Remove {title} from the cart",
+    "summary": "Summary",
+    "images": "Images",
+    "licence": "Licence",
+    "total": "Total ex VAT",
+    "goToCheckout": "Go to checkout",
+    "empty": "Your cart is empty.",
+    "findImages": "Find images",
+    "add": "Add to cart",
+    "inCart": "In cart",
+    "viewCart": "View cart",
+    "panelSummary": "Cart: {n, plural, one {# image} other {# images}}, {total}",
+    "notBuyable": "This image can no longer be added to the cart."
+  },
   "checkout": {
     "title": "Check out",
-    "recheck": "The image is checked again when you check out. Nothing is recorded until then.",
-    "noPayment": "No payment is taken in the portal. Checking out records one licence for your organisation.",
-    "lines": "Image to license",
-    "acceptTerms": "I accept the licence terms for this image on behalf of my organisation",
+    "recheck": "The images are checked again when you check out. Nothing is recorded until then.",
+    "noPayment": "No payment is taken in the portal. Checking out records one licence per image for your organisation.",
+    "lines": "Images to license",
+    "acceptTerms": "I accept the licence terms for these images on behalf of my organisation",
     "termsRequired": "Accept the licence terms to continue.",
     "submit": "Check out",
     "confirmNewPrice": "Confirm new price",
@@ -483,10 +502,12 @@
     "priceChanged": "The price of {title} has changed from {oldPrice} to {newPrice} USD. Confirm to continue.",
     "backToFindImages": "Back to Find images",
     "confirmation": {
-      "title": "Licence recorded",
-      "body": "Your organisation now holds a licence for this image.",
-      "licensed": "Licensed {date}"
-    }
+      "title": "Licences recorded",
+      "body": "Your organisation now holds a licence for each of these images.",
+      "licensed": "Licensed {date}",
+      "lines": "Licensed images"
+    },
+    "backToCart": "Back to cart"
   },
   "licences": {
     "title": "Licences",

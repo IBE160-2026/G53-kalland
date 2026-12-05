@@ -16,7 +16,7 @@ import { IDENTIFYING_TAG, LOCATION_TAG } from "../../src/modules/media/location-
 import { get, loginAs, post } from "./helpers.ts";
 
 // The access table through the real routes (AD-7, Stories 1.8 and 4.6): every row, as a contact of each
-// client, through the image page, checkout, thumbnail, preview, client copy, My images, Find images, counts
+// client, through the image page, cart offer, thumbnail, preview, client copy, My images, Find images, counts
 // and search.
 // Runs in the "seeded library" project, while the test database holds only the sample library, so the
 // counts are exact.
@@ -117,15 +117,14 @@ for (const user of CONTACTS) {
       // A free image the client holds no licence for (A1, A4, A7): its first download records one (Story 5.3).
       const grantsLicence = visible && image.priceTier === "free" && !(image.licensedTo ?? []).includes(user.client);
       const state = !visible ? "404 and absent" : own ? "own" : canBuy ? "buyable" : "visible";
-      test(`${image.row} is ${state}: image page, checkout, thumbnail, preview, client copy, My images and Find images`, async ({ page }) => {
+      test(`${image.row} is ${state}: image page, cart offer, thumbnail, preview, client copy, My images and Find images`, async ({ page }) => {
         const id = ids.get(key)!;
         const imagePage = await get(page.request, `/find-images?image=${id}`);
         expect(imagePage.status()).toBe(visible ? 200 : 404);
         const html = await imagePage.text();
         if (!visible) expect(html).toContain("Not found");
-        // Only a buyable image offers the licence and its checkout page; an own one shows Yours to download.
-        expect(html.includes(`/checkout?image=${id}`), "License this image").toBe(canBuy);
-        expect((await get(page.request, `/checkout?image=${id}`)).status(), "checkout").toBe(canBuy ? 200 : 404);
+        // Only a buyable image offers the cart (Add to cart, Story 5.6); an own one shows Yours to download.
+        expect(html.includes('class="panel-cart"'), "Add to cart").toBe(canBuy);
 
         for (const kind of ["thumbnail", "preview"]) {
           const file = await get(page.request, `/api/images/${id}/${kind}`);
@@ -168,7 +167,7 @@ for (const user of CONTACTS) {
           const status = own ? "Your image" : canBuy ? "Preview, up to 800 px" : "Free to download";
           await expect(panel.locator(".panel-file")).toHaveText(status);
           await expect(panel.locator(".panel-loupe .own-tick")).toHaveCount(own ? 1 : 0);
-          await expect(panel.getByRole("link", { name: "License this image" })).toHaveCount(canBuy ? 1 : 0);
+          await expect(panel.getByRole("button", { name: "Add to cart" })).toHaveCount(canBuy ? 1 : 0);
           await expect(panel.getByRole("button", { name: "Download" })).toHaveCount(canBuy ? 0 : 1);
           await expect(panel.getByText("Downloading accepts the licence terms.")).toHaveCount(grantsLicence ? 1 : 0);
           if (!own && !canBuy) await expect(panel.locator(".licence-option .price")).toHaveText("Free");

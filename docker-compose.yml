@@ -106,6 +106,8 @@ services:
     profiles: [test]
     environment:
       APP_ORIGIN: http://app-test:3000
+      # The test database, for the few states no page can make yet (tests/e2e/db.ts).
+      DATABASE_URL: postgres://crm_dam:crm_dam@db:5432/crm_dam_test
     depends_on:
       app-test: { condition: service_healthy }
 

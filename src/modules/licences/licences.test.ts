@@ -1,18 +1,21 @@
 import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
-import { imageClients, images, licences, licenceTexts, licenceTypes, users } from "@/db/schema";
+import { cartItems, imageClients, images, licences, licenceTexts, licenceTypes, users } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
 import { DEFAULT_TENANT_ID } from "@/db/tenant";
 import type { Actor } from "@/modules/auth";
-import { Forbidden } from "@/modules/shared/errors";
+import { Conflict, Forbidden, NotFound } from "@/modules/shared/errors";
 import { createUploadRows } from "@/modules/images";
 import { createTestClient, createTestContact } from "@/test/factories";
 import { createLibraryImage } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
 import {
   activeLicenceCount,
-  checkOut,
+  addToCart,
+  cartCount,
+  cartTotal,
+  checkOutCart,
   currentLicenceText,
   currentLicenceType,
   ensureStandardLicenceType,
@@ -22,10 +25,12 @@ import {
   getClientLicence,
   grantFreeLicence,
   grantLicence,
+  listCart,
   listClientLicences,
   LICENCE_LOG_PAGE_SIZE,
   listLicences,
   NO_LICENCE_LOG_FILTERS,
+  removeFromCart,
   type LicenceLogFilters,
   type LicenceType,
 } from ".";
@@ -97,7 +102,7 @@ describe("formatPrice", () => {
   });
 });
 
-// Story 1.9: the grant path, single-image checkout and the logs. Every test uses fresh clients, contacts
+// Stories 1.9 and 5.6: the grant path, the cart, checkout and the logs. Every test uses fresh clients, contacts
 // and images (AD-7), so other test files never see these licences change their access rows.
 let ida: Actor;
 let type: LicenceType;
@@ -129,8 +134,12 @@ async function titleOf(imageId: string): Promise<string> {
   return row.title ?? "";
 }
 
-function line(imageId: string, title: string, seenPriceMinor = 9000) {
-  return { imageId, licenceTypeId: type.id, seenPriceMinor, seenTitle: title };
+// Buys one image the way a contact does: adds it to their (empty) cart and checks out; gives the licence id.
+async function buy(contact: Actor, imageId: string): Promise<string> {
+  await addToCart(contact, imageId);
+  const result = await checkOutCart(contact);
+  if (!("ok" in result)) throw new Error(`The checkout recorded nothing: ${JSON.stringify(result)}`);
+  return result.licenceIds[0];
 }
 
 beforeAll(async () => {
@@ -216,81 +225,217 @@ describe("grantFreeLicence", () => {
   });
 });
 
-describe("checkOut", () => {
-  it("records one purchase at the current price for a buyable image", async () => {
+describe("the cart", () => {
+  it("keeps one line per image with the title, licence type and price seen, however often the image is added", async () => {
     const contact = await newContact();
     const imageId = await newImage();
-    const title = await titleOf(imageId);
-    const result = await checkOut(contact, line(imageId, title));
-    expect(result).toEqual({ ok: true, licenceId: expect.any(String) });
-    const rows = await licenceRows(contact.clientId, imageId);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ id: (result as { licenceId: string }).licenceId, source: "purchase", contactId: contact.userId, priceMinor: 9000, currency: "USD", imageTitle: title });
+    await addToCart(contact, imageId);
+    await addToCart(contact, imageId);
+    await Promise.all([addToCart(contact, imageId), addToCart(contact, imageId)]);
+    expect(await listCart(contact)).toEqual([
+      { id: expect.any(String), imageId, title: await titleOf(imageId), licenceTypeId: type.id, licenceTypeName: type.name, priceMinor: 9000, currency: "USD" },
+    ]);
+    expect(await cartCount(contact)).toBe(1);
   });
 
-  it("records nothing when the price changed, and records the licence at the new price once confirmed", async () => {
+  it("lists the lines oldest first and removes one line, and nothing for an image not in the cart", async () => {
     const contact = await newContact();
-    const imageId = await newImage();
-    const title = await titleOf(imageId);
-    expect(await checkOut(contact, line(imageId, title, 8000))).toEqual({
-      priceChanged: true,
-      title,
-      licenceTypeId: type.id,
-      oldMinor: 8000,
-      newMinor: 9000,
-      currency: "USD",
-    });
-    expect(await checkOut(contact, { ...line(imageId, title), licenceTypeId: crypto.randomUUID() })).toMatchObject({ priceChanged: true });
-    expect(await licenceRows(contact.clientId, imageId)).toHaveLength(0);
-
-    expect(await checkOut(contact, line(imageId, title, 9000))).toMatchObject({ ok: true });
-    expect((await licenceRows(contact.clientId, imageId)).map((row) => row.priceMinor)).toEqual([9000]);
+    const first = await newImage();
+    const second = await newImage();
+    await addToCart(contact, first);
+    await addToCart(contact, second);
+    expect((await listCart(contact)).map((line) => line.imageId)).toEqual([first, second]);
+    await removeFromCart(contact, first);
+    await removeFromCart(contact, crypto.randomUUID());
+    await removeFromCart(contact, "not-a-uuid");
+    expect((await listCart(contact)).map((line) => line.imageId)).toEqual([second]);
+    expect(await cartCount(contact)).toBe(1);
   });
 
-  it.each([
-    ["hidden (internal)", { visibility: "internal" as const }],
-    ["hidden (restricted, not on the list)", { visibility: "restricted" as const }],
-    ["now free", { priceTier: "free" as const }],
-  ])("removes a line that is %s, with the title the form sent, and records nothing", async (_, state) => {
-    const contact = await newContact();
-    const imageId = await newImage(state);
-    expect(await checkOut(contact, line(imageId, "The title I saw"))).toEqual({ removed: true, title: "The title I saw" });
-    expect(await licenceRows(contact.clientId, imageId)).toHaveLength(0);
-  });
-
-  it("removes a line the client already holds, and records nothing more", async () => {
-    const contact = await newContact();
-    const imageId = await newImage();
-    const title = await titleOf(imageId);
-    expect(await checkOut(contact, line(imageId, title))).toMatchObject({ ok: true });
-    expect(await checkOut(contact, line(imageId, title))).toEqual({ removed: true, title });
-    expect(await licenceRows(contact.clientId, imageId)).toHaveLength(1);
-  });
-
-  it("refuses a direct request for a free or own image at the write function (S7)", async () => {
+  it("refuses a free, own or held image with Conflict and stores nothing (S7)", async () => {
     const contact = await newContact();
     const free = await newImage({ priceTier: "free" });
     const own = await newImage({ visibility: "restricted", priceTier: "free" });
     await db.insert(imageClients).values({ imageId: own, clientId: contact.clientId });
-    for (const imageId of [free, own]) {
-      expect(await checkOut(contact, line(imageId, "Sent directly"))).toEqual({ removed: true, title: "Sent directly" });
+    const held = await newImage();
+    await buy(contact, held);
+    for (const imageId of [free, own, held]) await expect(addToCart(contact, imageId)).rejects.toThrow(Conflict);
+    expect(await listCart(contact)).toEqual([]);
+  });
+
+  it("gives Not found for an image the client cannot see, and stores nothing", async () => {
+    const contact = await newContact();
+    const internal = await newImage({ visibility: "internal" });
+    const restricted = await newImage({ visibility: "restricted" });
+    for (const imageId of [internal, restricted, crypto.randomUUID(), "not-a-uuid"]) await expect(addToCart(contact, imageId)).rejects.toThrow(NotFound);
+    expect(await listCart(contact)).toEqual([]);
+  });
+
+  it("belongs to one contact: two contacts of one client each see and change only their own cart", async () => {
+    const jonas = await newContact();
+    const emil = await newContact(jonas.clientId);
+    const shared = await newImage();
+    const his = await newImage();
+    await addToCart(jonas, shared);
+    await addToCart(jonas, his);
+    await addToCart(emil, shared);
+    await removeFromCart(emil, his);
+    expect((await listCart(jonas)).map((line) => line.imageId)).toEqual([shared, his]);
+    expect((await listCart(emil)).map((line) => line.imageId)).toEqual([shared]);
+    await removeFromCart(emil, shared);
+    expect(await cartCount(jonas)).toBe(2);
+    expect(await cartCount(emil)).toBe(0);
+  });
+
+  it("sums the lines' prices per currency", () => {
+    expect(cartTotal([])).toBe("");
+    expect(cartTotal([{ priceMinor: 12000, currency: "USD" }, { priceMinor: 15050, currency: "USD" }])).toBe("270.50 USD");
+    expect(cartTotal([{ priceMinor: 9000, currency: "USD" }, { priceMinor: 5000, currency: "EUR" }])).toBe("90 USD + 50 EUR");
+  });
+
+  it("is refused to staff", async () => {
+    await expect(addToCart(ida, crypto.randomUUID())).rejects.toThrow(Forbidden);
+    await expect(listCart(ida)).rejects.toThrow(Forbidden);
+  });
+});
+
+describe("checkOutCart", () => {
+  it("records one purchase per line at the price seen, empties the cart, and returns the licences in line order", async () => {
+    const contact = await newContact();
+    const first = await newImage();
+    const second = await newImage();
+    await addToCart(contact, first);
+    await addToCart(contact, second);
+    const result = await checkOutCart(contact);
+    expect(result).toEqual({ ok: true, licenceIds: [expect.any(String), expect.any(String)] });
+    const { licenceIds } = result as { licenceIds: string[] };
+    for (const [index, imageId] of [first, second].entries()) {
+      expect(await licenceRows(contact.clientId, imageId)).toMatchObject([
+        { id: licenceIds[index], source: "purchase", contactId: contact.userId, priceMinor: 9000, currency: "USD", imageTitle: await titleOf(imageId) },
+      ]);
+    }
+    expect(await listCart(contact)).toEqual([]);
+  });
+
+  it("records nothing for an empty cart", async () => {
+    const contact = await newContact();
+    expect(await checkOutCart(contact)).toEqual({ empty: true });
+    expect(await db.select().from(licences).where(eq(licences.clientId, contact.clientId))).toEqual([]);
+  });
+
+  it("records nothing when a line's price changed, moves the line to the new price, and records both once confirmed", async () => {
+    const contact = await newContact();
+    const changed = await newImage();
+    const unchanged = await newImage();
+    await addToCart(contact, changed);
+    await addToCart(contact, unchanged);
+    // The price the contact saw differs from the current one (as after a price change in Settings).
+    await db.update(cartItems).set({ priceMinor: 12000 }).where(and(eq(cartItems.contactId, contact.userId), eq(cartItems.imageId, changed)));
+
+    expect(await checkOutCart(contact)).toEqual({
+      changes: [{ priceChanged: true, title: await titleOf(changed), oldMinor: 12000, newMinor: 9000, currency: "USD" }],
+    });
+    for (const imageId of [changed, unchanged]) expect(await licenceRows(contact.clientId, imageId)).toHaveLength(0);
+    expect((await listCart(contact)).map((line) => [line.imageId, line.priceMinor])).toEqual([
+      [changed, 9000],
+      [unchanged, 9000],
+    ]);
+
+    expect(await checkOutCart(contact)).toMatchObject({ ok: true });
+    for (const imageId of [changed, unchanged]) expect(await licenceRows(contact.clientId, imageId)).toHaveLength(1);
+  });
+
+  it("records nothing when a line's currency differs at the same price, and moves the line to the current currency", async () => {
+    const contact = await newContact();
+    const imageId = await newImage();
+    await addToCart(contact, imageId);
+    await db.update(cartItems).set({ currency: "EUR" }).where(eq(cartItems.contactId, contact.userId));
+
+    expect(await checkOutCart(contact)).toEqual({
+      changes: [{ priceChanged: true, title: await titleOf(imageId), oldMinor: 9000, newMinor: 9000, currency: "USD" }],
+    });
+    expect(await licenceRows(contact.clientId, imageId)).toHaveLength(0);
+    expect((await listCart(contact)).map((line) => line.currency)).toEqual(["USD"]);
+    await removeFromCart(contact, imageId);
+  });
+
+  it("records nothing when a line has another licence type at the same price, and moves the line to the current type", async () => {
+    const contact = await newContact();
+    const imageId = await newImage();
+    await addToCart(contact, imageId);
+    // A second, newer type; access keeps pricing paid images by the oldest, the current one.
+    const [other] = await db.insert(licenceTypes).values({ tenantId: DEFAULT_TENANT_ID, name: "Temporary type", priceMinor: 9000, currency: "USD" }).returning();
+    try {
+      await db.update(cartItems).set({ licenceTypeId: other.id }).where(eq(cartItems.contactId, contact.userId));
+      expect(await checkOutCart(contact)).toEqual({
+        changes: [{ priceChanged: true, title: await titleOf(imageId), oldMinor: 9000, newMinor: 9000, currency: "USD" }],
+      });
       expect(await licenceRows(contact.clientId, imageId)).toHaveLength(0);
+      expect((await listCart(contact)).map((line) => line.licenceTypeId)).toEqual([type.id]);
+    } finally {
+      // counts() reads the number of licence types, so the line and the temporary type go again.
+      await db.delete(cartItems).where(eq(cartItems.contactId, contact.userId));
+      await db.delete(licenceTypes).where(eq(licenceTypes.id, other.id));
     }
   });
 
-  it("records exactly one active licence when two checkouts of one image run in parallel for one client (S5)", async () => {
+  it("drops lines now hidden, free or held, with the title the contact saw, and records nothing until confirmed", async () => {
+    const contact = await newContact();
+    const colleague = await newContact(contact.clientId);
+    const hidden = await newImage();
+    const nowFree = await newImage();
+    const held = await newImage();
+    const kept = await newImage();
+    for (const imageId of [hidden, nowFree, held, kept]) await addToCart(contact, imageId);
+    const seen = await titleOf(hidden);
+    // The images are this test's own, so changing them touches nothing another test reads.
+    await db.update(images).set({ visibility: "internal", title: "Renamed while hidden" }).where(eq(images.id, hidden));
+    await db.update(images).set({ priceTier: "free" }).where(eq(images.id, nowFree));
+    await buy(colleague, held);
+
+    expect(await checkOutCart(contact)).toEqual({
+      changes: [
+        { removed: true, title: seen },
+        { removed: true, title: await titleOf(nowFree) },
+        { removed: true, title: await titleOf(held) },
+      ],
+    });
+    expect(await licenceRows(contact.clientId, kept)).toHaveLength(0);
+    expect((await listCart(contact)).map((line) => line.imageId)).toEqual([kept]);
+
+    expect(await checkOutCart(contact)).toMatchObject({ ok: true, licenceIds: [expect.any(String)] });
+    expect(await licenceRows(contact.clientId, kept)).toHaveLength(1);
+    expect(await licenceRows(contact.clientId, held)).toHaveLength(1);
+    expect(await licenceRows(contact.clientId, nowFree)).toHaveLength(0);
+  });
+
+  it("records exactly one licence per image when two checkouts of one cart run in parallel; the second sees an empty cart (S5)", async () => {
+    const contact = await newContact();
+    const first = await newImage();
+    const second = await newImage();
+    await addToCart(contact, first);
+    await addToCart(contact, second);
+    const results = await Promise.all([checkOutCart(contact), checkOutCart(contact)]);
+    expect(results.filter((result) => "ok" in result)).toHaveLength(1);
+    expect(results.filter((result) => "empty" in result)).toHaveLength(1);
+    for (const imageId of [first, second]) expect(await licenceRows(contact.clientId, imageId)).toHaveLength(1);
+  });
+
+  it("records exactly one licence when two contacts of one client check out the same image in parallel (S5)", async () => {
     const contact = await newContact();
     const colleague = await newContact(contact.clientId);
     const imageId = await newImage();
     const title = await titleOf(imageId);
-    const results = await Promise.all([checkOut(contact, line(imageId, title)), checkOut(colleague, line(imageId, title))]);
+    await addToCart(contact, imageId);
+    await addToCart(colleague, imageId);
+    const results = await Promise.all([checkOutCart(contact), checkOutCart(colleague)]);
     expect(results.filter((result) => "ok" in result)).toHaveLength(1);
-    expect(results.filter((result) => "removed" in result)).toEqual([{ removed: true, title }]);
+    expect(results.filter((result) => "changes" in result)).toEqual([{ changes: [{ removed: true, title }] }]);
     expect(await licenceRows(contact.clientId, imageId)).toHaveLength(1);
   });
 
   it("is refused to staff", async () => {
-    await expect(checkOut(ida, line(crypto.randomUUID(), "x"))).rejects.toThrow(Forbidden);
+    await expect(checkOutCart(ida)).rejects.toThrow(Forbidden);
   });
 });
 
@@ -349,8 +494,8 @@ describe("listLicences", () => {
     const contact = await newContact();
     const first = await newImage();
     const second = await newImage({ title: null });
-    await checkOut(contact, line(first, await titleOf(first)));
-    await checkOut(contact, line(second, "Untitled image"));
+    await buy(contact, first);
+    await buy(contact, second);
 
     const ours = await db.select({ id: licences.id, imageId: licences.imageId }).from(licences).where(eq(licences.clientId, contact.clientId));
     const idOf = (imageId: string) => ours.find((row) => row.imageId === imageId)!.id;
@@ -386,7 +531,7 @@ describe("listLicences", () => {
     const contact = await newContact();
     const imageId = await newImage();
     const title = await titleOf(imageId);
-    const { licenceId } = (await checkOut(contact, line(imageId, title))) as { licenceId: string };
+    const licenceId = await buy(contact, imageId);
     // The image is this test's own, so renaming it touches nothing another test reads.
     await db.update(images).set({ title: "Renamed after the grant" }).where(eq(images.id, imageId));
 
@@ -456,7 +601,7 @@ describe("listLicences", () => {
     const freeImage = await newImage({ priceTier: "free" });
     const paidTitle = await titleOf(paidImage);
     const before = new Date(Date.now() - 1000);
-    const { licenceId: paidId } = (await checkOut(contact, line(paidImage, paidTitle))) as { licenceId: string };
+    const paidId = await buy(contact, paidImage);
     const { licence: free } = await db.transaction((tx) => grantFreeLicence(tx, contact, freeImage));
     const text = (await currentLicenceText(db, type.id))!;
 
@@ -485,15 +630,15 @@ describe("getClientLicence", () => {
     const stranger = await newContact();
     const imageId = await newImage();
     const title = await titleOf(imageId);
-    const result = (await checkOut(contact, line(imageId, title))) as { licenceId: string };
+    const licenceId = await buy(contact, imageId);
 
-    const expected = { id: result.licenceId, imageId, imageTitle: title, licenceTypeName: "Standard commercial use", priceMinor: 9000, currency: "USD" };
-    expect(await getClientLicence(contact, result.licenceId)).toMatchObject(expected);
-    expect(await getClientLicence(colleague, result.licenceId)).toMatchObject(expected);
-    expect(await getClientLicence(stranger, result.licenceId)).toBeNull();
+    const expected = { id: licenceId, imageId, imageTitle: title, licenceTypeName: "Standard commercial use", priceMinor: 9000, currency: "USD" };
+    expect(await getClientLicence(contact, licenceId)).toMatchObject(expected);
+    expect(await getClientLicence(colleague, licenceId)).toMatchObject(expected);
+    expect(await getClientLicence(stranger, licenceId)).toBeNull();
     expect(await getClientLicence(contact, crypto.randomUUID())).toBeNull();
     expect(await getClientLicence(contact, "not-a-uuid")).toBeNull();
-    await expect(getClientLicence(ida, result.licenceId)).rejects.toThrow(Forbidden);
+    await expect(getClientLicence(ida, licenceId)).rejects.toThrow(Forbidden);
   });
 });
 
@@ -505,7 +650,7 @@ describe("getActiveImageLicence", () => {
     const imageId = await newImage();
     expect(await getActiveImageLicence(contact, imageId)).toBeNull();
 
-    const result = (await checkOut(contact, line(imageId, await titleOf(imageId)))) as { licenceId: string };
+    const licenceId = await buy(contact, imageId);
     const text = await currentLicenceText(db, type.id);
     const expected = { licenceTypeName: "Standard commercial use", priceMinor: 9000, currency: "USD", text: text!.body };
     expect(await getActiveImageLicence(contact, imageId)).toMatchObject(expected);
@@ -514,7 +659,7 @@ describe("getActiveImageLicence", () => {
     expect(await getActiveImageLicence(contact, "not-a-uuid")).toBeNull();
     await expect(getActiveImageLicence(ida, imageId)).rejects.toThrow(Forbidden);
 
-    await db.update(licences).set({ revokedAt: new Date() }).where(eq(licences.id, result.licenceId));
+    await db.update(licences).set({ revokedAt: new Date() }).where(eq(licences.id, licenceId));
     expect(await getActiveImageLicence(contact, imageId)).toBeNull();
   });
 });
@@ -535,9 +680,9 @@ describe("listClientLicences", () => {
     const second = await newImage({ priceTier: "free" });
     const theirs = await newImage();
     const firstTitle = await titleOf(first);
-    const { licenceId: firstId } = (await checkOut(anna, line(first, firstTitle))) as { licenceId: string };
+    const firstId = await buy(anna, first);
     const { licence: free } = await db.transaction((tx) => grantFreeLicence(tx, bo, second));
-    await checkOut(stranger, line(theirs, await titleOf(theirs)));
+    await buy(stranger, theirs);
 
     const text = (await currentLicenceText(db, type.id))!.body;
     const expected = [
@@ -556,8 +701,8 @@ describe("listClientLicences", () => {
     const titled = await newImage();
     const untitled = await newImage({ title: null });
     const title = await titleOf(titled);
-    await checkOut(contact, line(titled, title));
-    const { licenceId: untitledId } = (await checkOut(contact, line(untitled, "Untitled image"))) as { licenceId: string };
+    await buy(contact, titled);
+    const untitledId = await buy(contact, untitled);
     const before = await listClientLicences(contact);
 
     await db.update(images).set({ title: "Renamed after the grant", status: "archived", visibility: "internal", priceTier: "free" }).where(eq(images.id, titled));
@@ -614,13 +759,11 @@ describe("listClientLicences", () => {
 
 // Story 2.4: a contact's client and user come only from the Actor (AD-5).
 describe("another client's ids in a contact's input", () => {
-  it("are ignored by checkOut: the licence is the Actor's client's and contact's", async () => {
+  it("are never read by the cart or checkout: the licence is the Actor's client's and contact's", async () => {
     const contact = await newContact();
     const emil = (await loginAs(fixtureUsers.emil)).actor;
     const imageId = await newImage();
-    const title = await titleOf(imageId);
-    const input = { ...line(imageId, title), clientId: emil.clientId, contactId: emil.userId } as Parameters<typeof checkOut>[1];
-    expect(await checkOut(contact, input)).toEqual({ ok: true, licenceId: expect.any(String) });
+    await buy(contact, imageId);
     expect(await licenceRows(emil.clientId!, imageId)).toHaveLength(0);
     expect(await licenceRows(contact.clientId, imageId)).toMatchObject([{ clientId: contact.clientId, contactId: contact.userId }]);
   });
@@ -629,8 +772,8 @@ describe("another client's ids in a contact's input", () => {
     const jonas = (await loginAs(fixtureUsers.jonas)).actor;
     const emil = (await loginAs(fixtureUsers.emil)).actor;
     const imageId = await newImage();
-    const result = (await checkOut(emil, line(imageId, await titleOf(imageId)))) as { licenceId: string };
-    expect(await getClientLicence(emil, result.licenceId)).toMatchObject({ id: result.licenceId });
-    expect(await getClientLicence(jonas, result.licenceId)).toBeNull();
+    const licenceId = await buy(emil, imageId);
+    expect(await getClientLicence(emil, licenceId)).toMatchObject({ id: licenceId });
+    expect(await getClientLicence(jonas, licenceId)).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureClients, fixtureUsers, type FixtureUser } from "../../src/db/seed/fixture.ts";
-import { addClient, addContact, loginAs, publishPaidImage } from "./helpers.ts";
+import { addClient, addContact, addToCart, buyThroughCart, createClientWithContact, fillLogin, loginAs, publishPaidImage } from "./helpers.ts";
 import { message } from "./messages.ts";
 import { makePng } from "./png.ts";
 
@@ -138,10 +138,34 @@ async function inlineClientDetails(page: Page) {
   await expect(page.locator(".wall-details").getByRole("link", { name: "Close details" })).toBeVisible();
 }
 
-// Checkout of a paid image (A5), from its Details panel. Nothing is checked out.
+// A fresh client's contact, logged in on `page` (the entry has no `as`), with one paid image published here
+// in the cart, so the cart scanned is theirs alone and the seeded rows stay as they are.
+async function freshContactWithCart(page: Page) {
+  const browser = page.context().browser()!;
+  const contact = await createClientWithContact(browser, "Scan");
+  await contact.context.close();
+  const imageId = await publishPaidImage(browser, "fail-scan-cart.png", `Scan ${crypto.randomUUID()}`);
+  await page.goto("/login");
+  await fillLogin(page, contact.email, contact.password);
+  await expect(page).toHaveURL(/\/my-images$/);
+  return imageId;
+}
+
+// The cart with one line and the summary (Story 5.6).
+async function openCart(page: Page) {
+  await addToCart(page, await freshContactWithCart(page));
+  await page.goto("/cart");
+}
+
+// A buyable image's panel once it is in the cart: In cart, the cart summary and Go to checkout.
+async function openPanelInCart(page: Page) {
+  await addToCart(page, await freshContactWithCart(page));
+}
+
+// The checkout of a cart with one line. Nothing is checked out.
 async function openCheckout(page: Page) {
-  await openClientPanel(page);
-  await page.getByRole("link", { name: "License this image" }).click();
+  await addToCart(page, await freshContactWithCart(page));
+  await page.goto("/checkout");
 }
 
 // The full page of a sample image (A5), opened from its Library Details panel (Story 4.3).
@@ -153,11 +177,7 @@ async function openImagePage(page: Page) {
 
 // The confirmation of a checkout of an image published here, so the seeded rows stay as they are.
 async function openConfirmation(page: Page) {
-  const imageId = await publishPaidImage(page.context().browser()!, "fail-scan-checkout.png", `Scan ${crypto.randomUUID()}`);
-  await page.goto(`/checkout?image=${imageId}`);
-  await page.getByLabel("I accept the licence terms for this image on behalf of my organisation").check();
-  await page.getByRole("button", { name: "Check out" }).click();
-  await expect(page).toHaveURL(/\/checkout\/confirmation/);
+  await buyThroughCart(page, await freshContactWithCart(page));
 }
 
 // The seeded Fjordkaffe client page, from the Clients sidebar (Story 2.1).
@@ -219,7 +239,7 @@ async function scan(page: Page, entry: ScanEntry) {
 }
 
 // Every page goes on this list as it is built (NFR-5a). `as` logs in first; the 403 page is a
-// contact on a staff route. `h1` confirms which page was scanned; `title` is the tab title, the app's
+// contact on a staff route; an entry with a setup and no `as` logs in a fresh contact itself. `h1` confirms which page was scanned; `title` is the tab title, the app's
 // name unless the page sets its own; `setup` brings the page to the state scanned.
 const SCAN_LIST: ScanEntry[] = [
   { name: "Login", path: "/login", h1: "Log in" },
@@ -256,8 +276,11 @@ const SCAN_LIST: ScanEntry[] = [
   { name: "Find images with a free image's panel", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas, setup: openFreePanel },
   { name: "Find images inline details at 1000 px", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas, setup: inlineClientDetails },
   { name: "Find images licence terms dialog", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas, setup: openLicenceTerms },
-  { name: "Checkout", path: "/find-images", h1: "Check out", as: fixtureUsers.jonas, setup: openCheckout },
-  { name: "Checkout confirmation", path: "/find-images", h1: "Licence recorded", as: fixtureUsers.jonas, setup: openConfirmation },
+  { name: "Cart", path: "/cart", h1: "Cart", as: fixtureUsers.jonas },
+  { name: "Find images with an image in the cart", path: "/login", h1: "Find images", setup: openPanelInCart },
+  { name: "Cart with a line", path: "/login", h1: "Cart", setup: openCart },
+  { name: "Checkout", path: "/login", h1: "Check out", setup: openCheckout },
+  { name: "Checkout confirmation", path: "/login", h1: "Licences recorded", setup: openConfirmation },
   { name: "Clients", path: "/clients", h1: "Clients", as: fixtureUsers.ida },
   { name: "Client page", path: "/clients", h1: fixtureClients.fjordkaffe.name, as: fixtureUsers.ida, setup: openSeededClient },
   { name: "New client", path: "/clients/new", h1: "Add client", as: fixtureUsers.ida },
@@ -277,6 +300,8 @@ const SCAN_LIST: ScanEntry[] = [
 
 for (const entry of SCAN_LIST) {
   test(`${entry.name} has no serious or critical axe violations`, async ({ page }) => {
+    // A setup that makes its own client and contact (no `as`) takes longer.
+    if (entry.setup && !entry.as) test.slow();
     if (entry.as) await loginAs(page, entry.as);
     await page.goto(entry.path);
     await entry.setup?.(page);

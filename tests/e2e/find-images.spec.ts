@@ -59,7 +59,7 @@ test("a paid image's panel shows the sections and the licence option, whose term
 
 // Story 4.5 (UX-DR-34): an own image shows "Your image" with the tick, its licence card and Download, and
 // never the licence to buy; a licensed one names the date, one made for the client (A4) says so.
-test("an own image's panel shows Your image, the tick, the licence card and a working Download, never License this image", async ({ page }) => {
+test("an own image's panel shows Your image, the tick, the licence card and a working Download, never Add to cart", async ({ page }) => {
   for (const [title, line] of [
     [A3, /^Licensed to you on \d{1,2} \w+ \d{4}\. Download it as often as you need\.$/],
     [A4, /^Made for you\. Download it as often as you need\.$/],
@@ -71,7 +71,7 @@ test("an own image's panel shows Your image, the tick, the licence card and a wo
     const licence = panel.getByRole("region", { name: "Licence" });
     await expect(licence.locator(".licence-scope")).toHaveText(line);
     await expect(licence.getByRole("button", { name: "Read the licence terms" })).toHaveCount(title === A3 ? 1 : 0);
-    await expect(panel.getByRole("link", { name: "License this image" })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Add to cart" })).toHaveCount(0);
     const download = panel.getByRole("button", { name: "Download" });
     await expect(download).not.toHaveAttribute("aria-disabled", "true");
     if (title === A4) {
@@ -130,7 +130,7 @@ test("a free image's panel shows Free, no tick, and the terms note whose link op
   const licence = panel.getByRole("region", { name: "Licence" });
   await expect(licence.locator(".price")).toHaveText("Free");
   await expect(licence.getByText("Free for you. The first download records a free licence.")).toBeVisible();
-  await expect(panel.getByRole("link", { name: "License this image" })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Add to cart" })).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Download" })).not.toHaveAttribute("aria-disabled", "true");
   await expect(panel.getByText("Downloading accepts the licence terms.")).toBeVisible();
   // The terms link lives in the download note only, never also in the licence card.
