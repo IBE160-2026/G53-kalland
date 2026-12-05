@@ -1,0 +1,105 @@
+# Manual test plan, v1
+
+A hand-test pass over the browser checks that the automated tests do not cover, collected from the open "check story X by hand" items in the session logs (`.logs/<user>/issues.md`). The Playwright suite already proves the access rules and the main flows; this pass is about what a person sees: wording, layout, focus, files on disk.
+
+## How to run it
+
+- Start the app on an empty database from `main`: `docker compose down -v && docker compose up --build`, then open <http://localhost:3000>.
+- Demo users and the seeded images (A1–A13, S4) are listed in the README under [Test data](../README.md#test-data). All demo users share the password `crm-dam-demo-2026`.
+- Use a desktop browser at about 1440 px wide unless a step says otherwise. Use a private window to be a second user at the same time.
+- Test files: three new JPEGs with names that do not match a seed file, one PNG whose name starts with `fail-` (the mock AI fails it on purpose), and a copy of a seed file (`seal-pool-window.jpg`, to trigger the duplicate check).
+- Run the parts in order: later parts rely on data from earlier ones (for example, Part 2 records a free licence that Part 4 checks).
+- Result: **Pass**, **Fail** (with what happened) or **Skip** (with why). A Fail becomes a GitHub issue or a `fix/` branch, linked in Notes.
+
+## Run log
+
+| Date | Build (`main` commit) | Tester | Browser | Outcome |
+| --- | --- | --- | --- | --- |
+| 2026-12-05 | `e316494` | Claude (Claude in Chrome, at Marthe's request) | Chrome, 1440 px; 1024 px window; 360 px in a same-origin iframe (Chrome's minimum window width is 500 px) | 36 pass, 1 fail (M6.3), 1 partly skipped (M1.12 d); 5 findings |
+
+## Part 1: Ida, upload and Library (staff)
+
+Log in as `ida@agency.example`.
+
+| ID | Story | Steps | Expected | Result | Notes |
+| --- | --- | --- | --- | --- | --- |
+| M1.1 | 1.2, 1.3 | Log in as Ida. | Lands on Library in the Graphite theme; header with Library, Upload, Clients, Licences and the account menu. 22 seeded images. | Pass | Lands on Library, 22 images. |
+| M1.2 | 1.4, 1.5, 3.1 | Upload: choose the three new JPEGs, the `fail-` PNG and `seal-pool-window.jpg` in one go. | Each new file shows its % uploaded, then Queued, Generating and Ready. | Pass | Each new file went Uploading → Queued/Generating → Ready. |
+| M1.3 | 3.1 | While the batch is still running, open Library, then go back to Upload. | The batch is still there and keeps going; nothing is lost. | Pass | The batch kept going. Upload opens "New batch"; the running batch is reopened from the sidebar. |
+| M1.4 | 3.2 | Look at the `seal-pool-window.jpg` row. | "seal-pool-window.jpg is already in the library." with "Open the existing image" (opens the existing image) and "Remove from this list" (removes the row). | Pass | Link opened the existing image; Remove shows when the row is selected; Library stayed at 26 (duplicate not stored). F1. |
+| M1.5 | 3.2 | Look at the `fail-` row. | Failed, with "Metadata could not be generated: …" and its reason. | Pass | Reason: "the AI service could not be reached". |
+| M1.6 | 3.6 | Look at the batch as a whole. | Files that need you (failed, rejected) come first; the ready group can be shown and hidden with Show/Hide; choosing a to-do item and going Back works. | Pass | Failed and Not added first; Show/Hide works. Choosing a to-do item and Back was not tried. |
+| M1.7 | 3.3 | Open a Ready draft. Change the title, add and remove a keyword, then try a refused value (e.g. an empty title or an over-long field). Choose Next image. | "Changes save as you type", then "Saved". The refused value shows an understandable message and is not saved. Next image moves to the next draft. | Pass | "Saved" after the title change; alt text over 250 → "Alt text can be at most 250 characters."; date 2026-13-45 → "Enter a real date that is not in the future." |
+| M1.8 | 3.3 | Open the failed `fail-` draft, fill in title, description, alt text and keywords by hand, and publish it. | It can be filled in and published like any draft. | Pass | Empty draft → "Publish without all metadata?" listing the missing fields; filled in by hand and published. The "(0 of 15)" count covers AI keywords only (by design). F2. |
+| M1.9 | 1.6, 4.2 | Open another new draft, set Visibility to Restricted with Fjordkaffe AS, Price to Paid, and publish. | Publish asks first if metadata is missing. In Library the tile shows Fjordkaffe AS and "90 USD". | Pass | Tile shows "Fjordkaffe AS · 90 USD". |
+| M1.10 | 4.1 | Library: search for a word from a seeded title (e.g. `jellyfish`), then add a Status and a Visibility filter. | Results narrow at once; each filter shows as a chip that can be removed; clearing them brings all images back. | Pass | Search + Published + Public → 2; chips remove one at a time. |
+| M1.11 | 3.4 | Select a published image, choose Edit, change the title, alt text, keywords and position, then Save changes. | Saved; the new values show in the panel and on the tile. | Pass | "Changes saved"; title, alt text, keyword and position shown. |
+| M1.12 | 3.4, 4.1 | Edit again without saving, then (a) click another tile, (b) change a filter, (c) open Upload, (d) reload the page. | (a)–(c) show "You have unsaved changes" with a choice to stay or leave; (d) shows the browser's leave warning. | Pass (a–c), Skip (d) | (a) tile, (b) filter, (c) Upload link all show the dialog; Discard continues. (d) not run: the browser's own leave dialog blocks the automation. Check by hand. |
+| M1.13 | 4.2 | Archive an image from its menu, filter Status = Archived, find it and Restore it. | "Image archived", it shows under Archived, then "Image restored". | Pass | "Image archived", found under Archived, "Image restored". |
+| M1.14 | 4.2 | Edit A3 (licensed to Fjordkaffe) and change its price, then its visibility. | Consequence lines: "Changing the price does not affect the 1 licence already sold." and the matching visibility line. Cancel without saving. | Pass | Both lines with "1 licence"; Cancel kept Public, 90 USD. |
+| M1.15 | 4.3 | With a filter set, open an image's full page, then use Back. | Full page shows the image and all its details; Back returns to the Library with the same filter. Editing and leaving asks first. | Pass | Back to Library keeps `q=coastline`; leaving with edits shows the dialog. |
+| M1.16 | 5.1 | Download a Staff copy of `tromso-harbour-gps.jpg` from the panel and from the full page. Inspect the file's metadata. | The file has the current title, keywords and description, and keeps its GPS and place. | Pass | exiftool: title, description, alt text, keywords, GPS, City, Country all present. The app's Place field is empty although the file has City (city extraction is Story 3.10, cut). |
+
+## Part 2: Jonas, Fjordkaffe AS (contact)
+
+Log out, and log in as `jonas@fjordkaffe.example`.
+
+| ID | Story | Steps | Expected | Result | Notes |
+| --- | --- | --- | --- | --- | --- |
+| M2.1 | 4.4 | Log in. | Lands on My images with Fjordkaffe's own images (ticks, "Yours to download"), such as A3, A4 and A6. Ida's paid image from M1.9 is not here yet (it is not licensed), but shows in Find images at 90 USD. No staff navigation. | Pass | 9 own images: A3, A4, A6, A8, A10, A12 and the three location files. |
+| M2.2 | 4.4 | Find images: filters and chips; search from the header search while on My images. | 16 seeded images plus Ida's new ones; filters and chips work; the header search opens Find images with the results. | Pass | 17 images (16 seeded + Ida's M1.9 image at 90 USD); Paid chip; header search from My images opens Find images. |
+| M2.3 | 4.5 | Open the panels of A3 (own), A4 (own, free), A1 (free) and A5 (paid). | Own: Download. Free: Download with "Downloading accepts the licence terms." and "Read the terms". Paid: price and "License this image". | Pass | Own paid: "Licensed to you…"; own free: "Made for you."; A1: Download + terms note, "Read the terms" opens the text; A5: "License this image". |
+| M2.4 | 5.3 | Download A1. | The file downloads; A1 now has the tick; it is a free licence. | Pass | Tick appears, "Licensed to you on 5 December 2026", count 9 → 10. |
+| M2.5 | 5.2 | Download A3, A4 and `tromso-harbour-gps.jpg`. Inspect the files' metadata. | Client copies with title and description but no GPS, no City or Country. | Pass | exiftool: no GPS, City, Country or Location in any client copy; title, alt text, keywords kept. Title and keywords can still name the place ("Tromsø"). |
+| M2.6 | 1.9 | License A5: tick the terms and Check out. | "Licence recorded"; A5 becomes "Yours to download". | Pass | "Licence recorded", 90 USD. |
+| M2.7 | 5.4 | Open Licences. | The seeded licences plus A1 (Free) and A5, newest first; the terms open. | Pass | 11 rows, newest first; A4's download also recorded a free licence (A4 is free). |
+| M2.8 | 1.8, 2.4 | Open the URL of A7 (Nordlys only) and `/library`. | A7 answers Not found; `/library` shows "No access" (no staff data). | Pass | A7 → "Not found"; `/library` → "No access" page. A7's thumbnail, preview and client copy answer 404, staff copy 403. |
+
+## Part 3: Emil, Nordlys Sykkel AS (contact)
+
+| ID | Story | Steps | Expected | Result | Notes |
+| --- | --- | --- | --- | --- | --- |
+| M3.1 | 1.8 | Log in as `emil@nordlys.example`, open Find images. | Sees A7 as his own and 12 seeded images; does not see A4, A5, A6 or Ida's Fjordkaffe-only image. | Pass | 12 images, A7 his own; none of A4, A5, A6 or Ida's M1.9 image. Fjordkaffe's licences do not show for Nordlys. |
+| M3.2 | 1.2 | Log in as `liv@gammelkunde.example`. | "Your account is not active. Contact the agency." | Pass | "Your account is not active. Contact the agency." |
+
+## Part 4: Ida, clients, contacts and licences (staff)
+
+| ID | Story | Steps | Expected | Result | Notes |
+| --- | --- | --- | --- | --- | --- |
+| M4.1 | 2.1 | Clients: Add client with an invalid org number (e.g. `123`), then a valid one (e.g. `921 456 786` is taken by Fjordkaffe; try another nine digits). | Invalid: "Enter a valid org number: nine digits, …". Valid: the client is added. | Pass, with F3 | Invalid org number refused with the message; a valid one (987 654 325) saved. F3. |
+| M4.2 | 2.1 | Set Nordlys Sykkel AS inactive; try to log in as Emil in a private window; set it active again. | Emil is refused while Nordlys is inactive, and can log in again after. | Pass | Emil refused while Nordlys was inactive; Nordlys set active again. |
+| M4.3 | 2.2 | Add a contact to the new client; try again with `jonas@fjordkaffe.example`. | The first is added; the duplicate shows "This email is already used by another user." | Pass | Duplicate refused; new contact added with a setup link. |
+| M4.4 | 2.3 | Copy the new contact's setup link, open it in a private window, set a password, log in. Then open the same link again. | The contact can log in. The reopened link shows "Link expired. Contact the agency for a new one." | Pass | Password under 12 characters refused; setting it logs the contact in; the reused link → "Link expired. Contact the agency for a new one."; login with the new password works. |
+| M4.5 | 2.2 | Deactivate Emil as a contact, try to log in as Emil, activate him again. | Refused while inactive. | Pass | Emil refused while inactive; reactivated. |
+| M4.6 | 1.9, 5.3, 5.5 | Licences. | The 8 seeded licences, plus Jonas's free downloads (A1, A4) and A5 at 90 USD at the top. | Pass | 11 rows: 8 seeded + A1 and A4 (Free download) + A5 (Purchase, 90 USD). |
+| M4.7 | 5.5 | Filter by client, a date range and Paid only. | Rows narrow at once; A1 (Free) disappears with Paid only. | Pass | Paid only → 6; Nordlys + Paid only → "No licences match these filters."; From 2026-12-06 → none; 2026-12-05 to 2026-12-05 → 11. |
+
+## Part 5: Per, another staff user
+
+| ID | Story | Steps | Expected | Result | Notes |
+| --- | --- | --- | --- | --- | --- |
+| M5.1 | 3.1 | Log in as `per@agency.example`, open Upload, open Ida's batch, publish one of its drafts. | Per can see and work on Ida's batch; the draft is published. | Pass | Per sees Ida's batch under Other staff ("Only Ida Berg can add files to this batch.") and published a draft. |
+
+## Part 6: small screens
+
+Use the browser's device mode. 360 px is a phone, 1024 px a tablet.
+
+| ID | Story | Steps | Expected | Result | Notes |
+| --- | --- | --- | --- | --- | --- |
+| M6.1 | 1.3 | Ida and Jonas at 360 px: open the navigation. | The navigation opens as a drawer; nothing overflows sideways. | Pass | Staff and contact: navigation fits, filter drawer opens, no sideways scroll. |
+| M6.2 | 4.7 | Ida in Library and Jonas in Find images at 1024 px: select a tile. | Details open inline next to the tile; captions can be switched on. | Pass (staff) | Inline details under a full-row tile. Contact side not run by hand (covered by `walls.spec.ts`). F4. |
+| M6.3 | 3.3, 3.6 | Ida on Upload at ≤ 1240 px: open a draft. | The draft editor shows as an accordion; the batch list is in the drawer. | Fail | Upload with a draft open scrolls sideways at 360 px (page 433 px wide). F5. |
+| M6.4 | 4.3 | Ida: an image's full page at 360 px. | Image and details stack; readable without sideways scrolling. | Pass | No sideways scroll. |
+| M6.5 | 5.4, 5.5 | Licences at 360 px, as Jonas and as Ida. | The table is readable (scrolls inside its box or stacks). | Pass | The table scrolls inside its own box; the page does not. |
+
+## Findings
+
+| ID | What happened | Severity | Issue / fix |
+| --- | --- | --- | --- |
+| F1 | Upload, duplicate alert card at 1440 px: "90 USD per licence, ex VAT" runs past the card and the alert box. | Low | |
+| F2 | A published image whose AI generation failed keeps a red "Failed" tag in the Library, next to "Published"; Upload shows only "Published". The UX spec does not say which is right. | Low (decide) | |
+| F3 | Add client: after a refused save, the Account manager select shows "Choose a staff user" (DOM value empty) although nothing was changed; saving again is refused with "Choose an account manager from the active staff users." Text fields keep their values. Likely cause: React 19 resets a form with `action={formAction}` after each submit, and the controlled `<select>` is not re-synced. Other forms with a select may do the same. | Medium | |
+| F4 | Library at 1024 px: selecting a tile that is not first in its row moves it to a full row further down; the page does not scroll, so the selected tile and its details are off-screen. | Low | |
+| F5 | Upload at 360 px with a draft open: a long keyword chip ("mock perspective_composition") is wider than the panel, and the page scrolls sideways. | Medium | |
+
+Notes that are not findings: the keyword count "(n of 15)" counts AI keywords only (EXPERIENCE.md); the Place field is not filled from an embedded City (Story 3.10, cut); a client copy's title and keywords can name a place, as its file name can (open item from 5.2); the "No access" page has no header, only "Go to your start page".

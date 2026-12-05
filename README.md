@@ -209,6 +209,7 @@ scripts/            developer scripts: the search scale check (npm run scale) an
 docker/             database init script
 _bmad-output/       planning (PRD, architecture, UX, epics) and implementation specs
 docs/accessibility.md  the axe scan list and the manual keyboard pass
+docs/manual-test-plan.md  the manual test plan and the results of each hand-test pass
 docs/process/       process documentation
 ```
 
