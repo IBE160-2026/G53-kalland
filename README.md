@@ -221,13 +221,10 @@ Staff and client pages target WCAG 2.1 A and AA (NFR-5a). The e2e tests run an a
 
 ### What v1 does not include
 
-The PRD ranks the features after the spine (the minimum usable v1) and gives each a fallback ([PRD, Release Stages](_bmad-output/planning-artifacts/prds/prd-g53-kalland-2026-11-18/prd.md#minimum-usable-v1-and-priority-order)). The cut line was drawn on 2026-12-01: the whole spine is built, and none of the 22 ranked features was. Rank 4, FR-38a Dashboard, rank 5, FR-31 Cart, and rank 6, FR-25 Revoke, have been built since (Stories 4.8, 5.6 and 5.7). The others take their fallback:
+The PRD ranks the features after the spine (the minimum usable v1) and gives each a fallback ([PRD, Release Stages](_bmad-output/planning-artifacts/prds/prd-g53-kalland-2026-11-18/prd.md#minimum-usable-v1-and-priority-order)). The cut line was drawn on 2026-12-01: the whole spine is built, and none of the 22 ranked features was. Ranks 1 to 6 have been built since: FR-9 Batch settings, FR-14 Output checks, FR-16b Retry, FR-38a Dashboard, FR-31 Cart and FR-25 Revoke (Stories 3.7, 3.8, 3.9, 4.8, 5.6 and 5.7). The others take their fallback:
 
 | Rank | FR | What v1 does instead |
 | --- | --- | --- |
-| 1 | FR-9 Batch settings | Every upload starts as Internal only and free; staff change each image afterwards |
-| 2 | FR-14 Output checks | Only the provider's JSON schema is checked; staff review the metadata |
-| 3 | FR-16b Retry | Staff fill in a failed image's fields by hand |
 | 7 | FR-13 Place names | No place name is looked up; GPS is still stored, and staff can type a place name |
 | 8 | FR-42a Action log | Actions are not recorded (licences and AI runs are still stored) |
 | 9 | FR-7 Client card | The client page with its details and contacts; licences in the Licences tab |

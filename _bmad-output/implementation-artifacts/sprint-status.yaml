@@ -86,9 +86,9 @@ development_status:
   3-4-staff-edit-any-image-in-the-library: done
   3-5-claude-writes-the-metadata-with-prompt-v3: done
   3-6-files-that-need-you-come-first: done
-  3-7-staff-set-batch-settings-once-for-a-whole-shoot-planned-rank: review
-  3-8-generated-metadata-is-checked-before-it-is-saved-planned-ran: review
-  3-9-staff-retry-failed-images-planned-rank-3: review
+  3-7-staff-set-batch-settings-once-for-a-whole-shoot-planned-rank: done
+  3-8-generated-metadata-is-checked-before-it-is-saved-planned-ran: done
+  3-9-staff-retry-failed-images-planned-rank-3: done
   3-10-images-with-gps-get-a-place-name-bonus-rank-7: backlog
   3-11-upload-and-generation-run-in-the-background-bonus-rank-10: backlog
   3-12-staff-discard-a-draft-that-was-never-published-bonus-rank-12: backlog
@@ -105,7 +105,7 @@ development_status:
   4-5-contacts-see-the-right-details-and-actions-for-each-image: done
   4-6-every-read-rule-of-the-access-table-is-proven-through-real-r: done
   4-7-image-walls-adapt-to-the-screen-and-the-viewer: done
-  4-8-contacts-land-on-their-client-s-overview-planned-rank-4: review
+  4-8-contacts-land-on-their-client-s-overview-planned-rank-4: done
   epic-4-retrospective: optional
 
   epic-5: in-progress
@@ -114,8 +114,8 @@ development_status:
   5-3-a-first-download-of-a-free-image-records-a-free-licence: done
   5-4-contacts-see-their-client-s-licence-history: done
   5-5-staff-filter-the-transaction-log: done
-  5-6-contacts-collect-images-in-a-cart-and-check-out-together-pla: review
-  5-7-staff-revoke-a-licence-bonus-rank-6: review
+  5-6-contacts-collect-images-in-a-cart-and-check-out-together-pla: done
+  5-7-staff-revoke-a-licence-bonus-rank-6: done
   5-8-contacts-download-several-images-as-one-zip-bonus-rank-17: backlog
   epic-5-retrospective: optional
 
