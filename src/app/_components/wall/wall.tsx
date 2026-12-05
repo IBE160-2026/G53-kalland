@@ -29,6 +29,13 @@ function InlineDetails({ as: Tag, closeHref, children }: { as: "li" | "div"; clo
   );
 }
 
+// Brings a selected tile back on screen when the new layout (a full row at ≤ 1240 px, the panel beside the
+// wall above) moved it off; focus stays on it. The scroll has no behaviour of its own, so it follows the CSS
+// scroll-behavior, which is never smooth with reduced motion (globals.css).
+function reveal(item: HTMLElement | null) {
+  item?.scrollIntoView({ block: "nearest" });
+}
+
 // What a tile needs from its wall: whether details are inline (≤ 1240 px), and then the details and the
 // address that closes them.
 const WallContext = createContext<{ inline: boolean; details?: ReactNode; closeHref: string }>({ inline: false, closeHref: "" });
@@ -68,6 +75,11 @@ export function WallTile({
   const w = width ?? 1;
   const h = height ?? 1;
   const ratio = w / h;
+  const itemRef = useRef<HTMLLIElement>(null);
+
+  useEffect(() => {
+    if (selected) reveal(itemRef.current);
+  }, [selected, expanded]);
 
   function onKeyDown(event: KeyboardEvent<HTMLAnchorElement>) {
     // Once per press, like a button: a held Space repeats keydown.
@@ -79,6 +91,7 @@ export function WallTile({
   return (
     <>
       <li
+        ref={itemRef}
         className="wall-tile"
         data-expanded={expanded || undefined}
         // Expanded, the tile takes the whole row (CSS); an inline basis would override it.
@@ -103,6 +116,8 @@ export function WallTile({
                 width={w}
                 height={h}
                 unoptimized
+                // The preview sizes the full row only once it has loaded.
+                onLoad={expanded ? () => reveal(itemRef.current) : undefined}
               />
             )}
             {overlay}
