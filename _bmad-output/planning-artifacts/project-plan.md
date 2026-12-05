@@ -126,6 +126,6 @@ Write the access matrix (visibility × price × client on list or not × bought 
 | Thu 12-03 | One recorded hand-test pass; `chore/` cleanup of placeholders for features cut for v1; README screenshot; rebuild `crm-dam-app:local` from `main`; fix issue #78 |
 | Fri 12-04 | Build: 3.7 → 3.8 → 3.9 → 5.6 |
 | Sat 12-05 | Build: 5.7 → 4.8, then the if-time list |
-| Sun 12-06 | Build: the if-time list (3.12 → 2.7 → 6.1 → 2.5 → 5.8 → 2.6 → 6.2) |
+| Sun 12-06 | Build: the if-time list (6.3 → 3.12 → 2.7 → 6.1 → 2.5 → 5.8 → 2.6 → 6.2) |
 | Mon 12-07 – Thu 12-10 | No build days planned; buffer. **Code freeze at the end of Thursday 2026-12-10** |
 | Fri 12-11 – Tue 12-15 | Fixes only, a second fresh-clone README run, the final `/grading-check`, a retrospective, the reflection report. Deadline 2026-12-15 |

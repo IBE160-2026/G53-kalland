@@ -409,7 +409,9 @@ Epics depend only on earlier epics (1 → 2 → 3 → 4 → 5 → 6 → 7). The 
 
 Rows below the cut line take their PRD fallback at once; each cut is a D-entry and PRD changes go through `bmad-correct-course`.
 
-**After the spine (2026-12-01, D-096).** The spine is done. Committed, in this order: 3.7 → 3.8 → 3.9 → 5.6 → 5.7 → 4.8. 5.7 moves ahead of 4.8 for its access-rule tests (S11–S14), and 4.8 re-adds the Overview page removed by D-095. If time, in this order: 3.12 → 2.7 → 6.1 → 2.5 → 5.8 (after 5.6) → 2.6 → 6.2. Cut for v1: 3.10, 3.11, 3.13, 3.14, 3.15, 6.3, 6.4, 6.5, 7.4 and FR-43. Code freeze at the end of 2026-12-10; a story not merged by then keeps its fallback.
+**After the spine (2026-12-01, D-096).** The spine is done. Committed, in this order: 3.7 → 3.8 → 3.9 → 5.6 → 5.7 → 4.8. 5.7 moves ahead of 4.8 for its access-rule tests (S11–S14), and 4.8 re-adds the Overview page removed by D-095. If time, in this order: 6.3 → 3.12 → 2.7 → 6.1 → 2.5 → 5.8 (after 5.6) → 2.6 → 6.2. Cut for v1: 3.10, 3.11, 3.13, 3.14, 3.15, 6.4, 6.5, 7.4 and FR-43. Code freeze at the end of 2026-12-10; a story not merged by then keeps its fallback.
+
+**6.3 moves up (2026-12-05, D-100).** Story 6.3 (FR-39, AI settings) moves from cut to the top of the if-time list, so the AI provider can be seen and switched in the app. It does not go ahead of the committed stories.
 
 ### Hours and cut candidates (for the 2026-11-30 checkpoint)
 
