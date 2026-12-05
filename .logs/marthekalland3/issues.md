@@ -176,6 +176,7 @@
 - [ ] 2026-12-05 [manual-test-fixes](941-2026-12-05-10-13-37-manual-test-fixes.md) — `loginAs` (`tests/e2e/helpers.ts:15`) waits only 5 s; under load it fails the first e2e project and skips most of the suite
 - [ ] 2026-12-05 [manual-test-fixes](941-2026-12-05-10-13-37-manual-test-fixes.md) — Upload still shows Failed on a failed draft filled in by hand (UX decision i not applied there)
 - [ ] 2026-12-05 [manual-test-fixes](941-2026-12-05-10-13-37-manual-test-fixes.md) — `epics.md` (lines 462, 165) and AD-24 still name the worker, places and the two removed env vars; update through correct-course
+- [ ] 2026-12-05 [6-3-if-time](940-2026-12-05-12-11-11-6-3-if-time.md) — local `.env` uses `ANTHROPIC_MODEL` (not read; the app reads `AI_MODEL`) and lacks `AI_PROVIDER=claude`, so the app runs the mock
 - [ ] 2026-12-05 [batch-settings](940-2026-12-05-14-00-40-batch-settings.md) — test fixing the new-batch form after a refused first start (client deactivated mid-form) and the queue message
 - [ ] 2026-12-05 [batch-settings](940-2026-12-05-14-00-40-batch-settings.md) — the S4 warning in the batch settings form says "this image"; it should speak of the batch
 - [ ] 2026-12-05 [batch-settings](940-2026-12-05-14-00-40-batch-settings.md) — Story 3.9 retry must check the image's `aiEnabled`; `generateMetadata` does not
