@@ -180,3 +180,4 @@
 - [ ] 2026-12-05 [batch-settings](940-2026-12-05-14-00-40-batch-settings.md) — test fixing the new-batch form after a refused first start (client deactivated mid-form) and the queue message
 - [ ] 2026-12-05 [batch-settings](940-2026-12-05-14-00-40-batch-settings.md) — the S4 warning in the batch settings form says "this image"; it should speak of the batch
 - [ ] 2026-12-05 [batch-settings](940-2026-12-05-14-00-40-batch-settings.md) — Story 3.9 retry must check the image's `aiEnabled`; `generateMetadata` does not
+- [ ] 2026-12-05 [metadata-checks](939-2026-12-05-14-47-13-metadata-checks.md) — proper-noun rule: a Title Case title from the model keeps capitals on common keywords

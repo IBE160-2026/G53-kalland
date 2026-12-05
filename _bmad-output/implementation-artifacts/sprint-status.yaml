@@ -87,7 +87,7 @@ development_status:
   3-5-claude-writes-the-metadata-with-prompt-v3: done
   3-6-files-that-need-you-come-first: done
   3-7-staff-set-batch-settings-once-for-a-whole-shoot-planned-rank: review
-  3-8-generated-metadata-is-checked-before-it-is-saved-planned-ran: backlog
+  3-8-generated-metadata-is-checked-before-it-is-saved-planned-ran: review
   3-9-staff-retry-failed-images-planned-rank-3: backlog
   3-10-images-with-gps-get-a-place-name-bonus-rank-7: backlog
   3-11-upload-and-generation-run-in-the-background-bonus-rank-10: backlog

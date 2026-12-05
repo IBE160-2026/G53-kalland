@@ -4,6 +4,7 @@ import { metadataGenerations } from "@/db/schema";
 import { DEFAULT_TENANT_ID } from "@/db/tenant";
 import { assertStaff, type Actor } from "@/modules/auth";
 import { log } from "@/modules/shared/log";
+import { checkOutput } from "./checks";
 import { AiError, type AiErrorCategory, type AiInput, type AiProvider, type AiResult, type ProviderReply } from "./port";
 import { parseOutput, PROMPT_VERSION } from "./prompt";
 import { DEFAULT_PROVIDER, PROVIDERS } from "./providers";
@@ -43,8 +44,9 @@ async function record(imageId: string, run: Run): Promise<void> {
 }
 
 // Runs the provider chosen by AI_PROVIDER (default mock) on one image's input, parses its answer with
-// the app's schema and records the run in metadata_generations, success or error (AD-21). An unknown
-// provider is `unavailable`; an unexpected error from an adapter is logged and `unavailable` too.
+// the app's schema, applies the shared output checks (FR-14: keyword cap and case, alt text length) and
+// records the run in metadata_generations, success or error (AD-21). An unknown provider is
+// `unavailable`; an unexpected error from an adapter is logged and `unavailable` too.
 export async function generate(imageId: string, input: AiInput): Promise<GenerateResult> {
   const { name, provider } = resolveProvider();
   const started = performance.now();
@@ -53,7 +55,7 @@ export async function generate(imageId: string, input: AiInput): Promise<Generat
   try {
     if (!provider) throw new AiError("unavailable", `Unknown AI provider "${name}".`);
     run.reply = await provider.generate(input);
-    run.result = { ...parseOutput(run.reply.rawOutput), usage: run.reply.usage };
+    run.result = { ...checkOutput(parseOutput(run.reply.rawOutput), run.reply.rawOutput), usage: run.reply.usage };
     outcome = { ok: true, output: run.result };
   } catch (error) {
     run.error = error instanceof AiError ? error : new AiError("unavailable", "The provider failed unexpectedly.", null, { cause: error });

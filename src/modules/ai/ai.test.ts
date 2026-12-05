@@ -10,6 +10,7 @@ import { DEFAULT_TENANT_ID } from "@/db/tenant";
 import { generate, latestSuccessfulRun } from "./generate";
 import { AiError, KEYWORD_CATEGORIES, type AiInput, type AiOutput } from "./port";
 import { OUTPUT_SCHEMA, parseOutput, PROMPT_VERSION, SYSTEM_PROMPT } from "./prompt";
+import { mockProvider } from "./providers";
 import { createMockProvider, PLACEHOLDER_OUTPUT, SLOW_EXTRA_MS } from "./providers/mock";
 
 const FIXTURE: AiOutput = {
@@ -222,6 +223,42 @@ describe("generate", () => {
     const run = await latestRun();
     expect(run).toMatchObject({ outcome: "error", errorCategory: "invalid_output", inputTokens: 0 });
     expect(run.rawOutput).toContain('"category":"mood"');
+  });
+
+  // Story 3.8: 20 distinct keywords, one a proper noun and one a capitalised common word.
+  const OVERFLOW: AiOutput = {
+    title: "Boats at dusk",
+    description: "Fishing boats in the harbour of Oslo at dusk.",
+    altText: "Fishing boats moored in a calm harbour.",
+    keywords: [
+      { term: "Oslo", category: "place" },
+      { term: "Harbour", category: "place" },
+      ...Array.from({ length: 18 }, (_, i) => ({ term: `keyword ${i + 1}`, category: "object" as const })),
+    ],
+  };
+
+  it("checks the mock's output: 20 keywords become the first 15, lower case except proper nouns (Story 3.8)", async () => {
+    delete process.env.AI_PROVIDER;
+    const rawOutput = JSON.stringify(OVERFLOW);
+    vi.spyOn(mockProvider, "generate").mockResolvedValueOnce({ rawOutput, usage: { inputTokens: 0, outputTokens: 0 } });
+    const result = await generate(imageId, input());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.output.keywords.map((k) => k.term)).toEqual([
+      "Oslo",
+      "harbour",
+      ...Array.from({ length: 13 }, (_, i) => `keyword ${i + 1}`),
+    ]);
+    expect(result.output).toMatchObject({ title: OVERFLOW.title, description: OVERFLOW.description, altText: OVERFLOW.altText });
+    expect(await latestRun()).toMatchObject({ provider: "mock", model: "mock", promptVersion: "v3", outcome: "success", rawOutput });
+  });
+
+  it("records unbreakable alt text over 250 characters as invalid_output, with the unchanged raw output", async () => {
+    delete process.env.AI_PROVIDER;
+    const rawOutput = JSON.stringify({ ...OVERFLOW, altText: "a".repeat(260) });
+    vi.spyOn(mockProvider, "generate").mockResolvedValueOnce({ rawOutput, usage: { inputTokens: 0, outputTokens: 0 } });
+    expect(await generate(imageId, input())).toEqual({ ok: false, category: "invalid_output" });
+    expect(await latestRun()).toMatchObject({ provider: "mock", promptVersion: "v3", outcome: "error", errorCategory: "invalid_output", rawOutput });
   });
 
   it("treats an unknown provider as unavailable and records it", async () => {

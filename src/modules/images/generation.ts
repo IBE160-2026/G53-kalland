@@ -77,8 +77,10 @@ function keepStaffSource(source: AnyColumn) {
 }
 
 // Step 3, save (AD-10, AD-12): replaces the fields whose source is not `staff` and the `embedded` and
-// `ai` keyword rows. AI keywords are deduplicated case-insensitively; one that clashes with a kept
-// `shared` or `staff` keyword is skipped. Returns false when the claim was lost: nothing is written.
+// `ai` keyword rows. The ai module has already capped the AI keywords at MAX_AI_KEYWORDS (Story
+// 3.8); here they are deduplicated case-insensitively, and one that clashes with a kept `shared` or
+// `staff` keyword is skipped, so fewer than the cap may be stored. Returns false when the claim was
+// lost: nothing is written.
 export async function saveAiResult(imageId: string, token: string, output: AiResult): Promise<boolean> {
   const title = stripControlCharacters(output.title);
   const description = stripControlCharacters(output.description, { multiline: true });

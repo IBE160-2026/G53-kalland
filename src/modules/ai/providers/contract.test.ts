@@ -10,9 +10,10 @@ import { createUploadRows } from "@/modules/images";
 import { createLogger, log } from "@/modules/shared/log";
 import { loginAs } from "@/test/login-as";
 import { generate } from "../generate";
-import { AI_ERROR_CATEGORIES, AiError, type AiInput, type AiProvider } from "../port";
+import { AI_ERROR_CATEGORIES, AiError, type AiInput, type AiOutput, type AiProvider } from "../port";
 import { OUTPUT_SCHEMA, parseOutput, PROMPT_VERSION, SYSTEM_PROMPT } from "../prompt";
 import { createClaudeProvider, type ClaudeClient, type ClaudeClientOptions } from "./claude";
+import { mockProvider } from ".";
 import { createMockProvider } from "./mock";
 import maxTokensRecording from "./recorded/max-tokens.json";
 import refusalRecording from "./recorded/refusal.json";
@@ -312,6 +313,45 @@ describe("generate with AI_PROVIDER=claude", () => {
       outcome: "success",
       inputTokens: 2401,
       outputTokens: 1085,
+    });
+  });
+
+  it("applies the same output checks as the mock: 20 keywords become the same 15 (Story 3.8)", async () => {
+    const overflow: AiOutput = {
+      title: "Boats at dusk",
+      description: "Fishing boats in the harbour of Oslo at dusk.",
+      altText: "Fishing boats moored in a calm harbour.",
+      keywords: [
+        { term: "Oslo", category: "place" },
+        { term: "Harbour", category: "place" },
+        ...Array.from({ length: 18 }, (_, i) => ({ term: `keyword ${i + 1}`, category: "object" as const })),
+      ],
+    };
+    const rawOutput = JSON.stringify(overflow);
+
+    delete process.env.AI_PROVIDER;
+    vi.spyOn(mockProvider, "generate").mockResolvedValueOnce({ rawOutput, usage: { inputTokens: 0, outputTokens: 0 } });
+    const fromMock = await generate(imageId, input());
+
+    process.env.AI_PROVIDER = "claude";
+    process.env.ANTHROPIC_API_KEY = KEY;
+    process.env.AI_MODEL = "claude-haiku-5-5";
+    sdk.create.mockResolvedValue(withText(rawOutput));
+    const fromClaude = await generate(imageId, input());
+
+    expect(fromMock).toMatchObject({ ok: true });
+    expect(fromClaude).toMatchObject({ ok: true });
+    if (!fromClaude.ok || !fromMock.ok) return;
+    // The same checked output; only the usage differs (the recorded answer's tokens).
+    expect(fromClaude.output).toEqual({ ...fromMock.output, usage: fromClaude.output.usage });
+    expect(fromClaude.output.keywords).toHaveLength(15);
+    expect(fromClaude.output.keywords.slice(0, 2).map((k) => k.term)).toEqual(["Oslo", "harbour"]);
+    expect(await latestRun()).toMatchObject({
+      provider: "claude",
+      model: "claude-haiku-5-5",
+      promptVersion: "v3",
+      outcome: "success",
+      rawOutput,
     });
   });
 
