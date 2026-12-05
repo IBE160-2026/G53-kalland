@@ -1061,3 +1061,29 @@ Template:
 - **Rationale:** One place to review and approve six branches, and the fixes do not depend on each other. The parallel runs showed why the sequential check is needed: `docker-compose.yml` hard-codes the image tags `crm-dam-app:local` and `crm-dam-e2e:local`, so a separate Compose project name does not isolate the stacks; the agents overwrote each other's images, one overwrote another's file in the shared scratchpad, and the load (average 11–35) caused timeouts that had nothing to do with the fixes.
 - **Consequences:** Agents' own full-suite results are not evidence; the sequential rerun is. Until the image tags can be overridden, parallel agents should use their own tags through an override file outside the repo and their own scratchpad folder. PRs that change the same README test count conflict when they merge.
 - **Trace:** PRs #104–#109, [session log](sessions/2026-12-05-manual-test-fixes.md)
+
+## D-100: Story 6.3 (AI settings in the app) moves from cut to the top of the if-time list
+- **Date:** 2026-12-05
+- **Status:** Accepted
+- **Context:** D-096 cut 6.3 (FR-39, AI provider and API key in Settings) as too risky this late because of encrypted key storage. While opening the app on 2026-12-05, Marthe asked whether the AI was implemented and where the key is set: the app ran the mock provider, and nothing in the UI shows that a real Claude provider exists or how to turn it on. In v1 it is only possible through `.env` (`AI_PROVIDER`, `ANTHROPIC_API_KEY`). An examiner clicking through will likely meet the same question.
+- **Alternatives:** (a) Keep 6.3 cut; the README documents `.env`. (b) Add 6.3 ahead of the committed stories, as the first story after the spine. (c) Add 6.3 at the top of the if-time list, after the six committed stories. (d) A read-only AI panel for staff (provider, model, "API key set: yes/no" from the environment), with no stored key.
+- **Decision:** (c), Marthe's choice after Claude recommended it over (b). Committed, unchanged: 3.7 → 3.8 → 3.9 → 5.6 → 5.7 → 4.8. If time: 6.3 → 3.12 → 2.7 → 6.1 → 2.5 → 5.8 → 2.6 → 6.2. Cut for v1: 3.10, 3.11, 3.13, 3.14, 3.15, 6.4, 6.5, 7.4 and FR-43. The freeze stays at the end of 2026-12-10.
+- **Rationale:** 6.3 makes the AI feature, central to the assignment, visible and switchable in the app, and its design is already fixed (AD-21: AES-256-GCM with `APP_ENCRYPTION_KEY`, the key masked to its last 4 characters, settings read per job with the environment as fallback). The estimate is ~2 h, and the spine ran at about a third of its estimates. It does not go ahead of the committed stories: 5.7 carries access-rule tests (S11–S14), which weigh more than a settings page that an examiner without a key will mostly run with the mock. Claude flagged that secret handling is where a small mistake costs most (a key in a log line, a Server Action response or the page HTML), so the story's SC-12 tests are not optional. Option (d) stays a possible fallback if 6.3 cannot be finished safely before the freeze.
+- **Consequences:** Partly reverses D-096 for 6.3. Building it re-adds `APP_ENCRYPTION_KEY` (removed with the placeholders in PR #109) to `.env.example` and the README, and adds an `ai_settings` migration. The build-order comment in `sprint-status.yaml` and the README's cut list are updated to match on a `docs/` branch; the README row for FR-39 goes when 6.3 ships. If 6.3 is not merged by the freeze, it keeps its fallback (environment variables only).
+- **Trace:** Story 6.3 in [epics.md](../../_bmad-output/planning-artifacts/epics.md), D-096, branch `docs/6.3-if-time`, the 2026-12-05 session log for this session
+
+## D-101: Batch settings: owner-only editing, AI and place-name edits for later files, no stored batch name
+- **Date:** 2026-12-05
+- **Status:** Accepted
+- **Context:** Story 3.7 (FR-9) lets staff set batch settings once and apply changed visibility, price or keywords to the batch's drafts. The story did not say who may edit the settings, or whether AI on/off and place names can change after the batch starts. Earlier code comments expected a stored batch name to arrive "with batch settings (Story 3.7)", but the story does not ask for one.
+- **Alternatives:**
+  - Any staff user may edit the settings, the same as editing drafts (FR-8).
+  - The edit form offers only visibility, price and keywords, so AI and place names are fixed once the batch starts.
+  - Add a stored batch name.
+- **Decision:**
+  - Only the batch owner sees "Edit batch settings" and may save; other staff see the summary, and a direct save is Forbidden.
+  - The edit form also offers AI on/off and place names on/off, but they change the batch defaults for files added later only. `applyBatchSettings` never changes them on existing images, and the confirm dialog says so.
+  - Batches keep no stored name; the page names them from owner and time (decided 2026-11-29).
+- **Rationale:** Owner-only editing matches "only the owner adds files", and prevents one staff user from overwriting another's drafts by accident. Changing AI or place names on images already generated would mean regenerating them, which retry (Story 3.9) handles. A name is not in FR-9's scope.
+- **Consequences:** Story 3.9's retry must read the image's own `aiEnabled` and `placeNamesToAi`, never the batch's. A batch name, if wanted later, needs its own story.
+- **Trace:** story S-3.7, PR #113, [session log](sessions/2026-12-05-batch-settings.md), spec `_bmad-output/implementation-artifacts/spec-3-7-staff-set-batch-settings-once-for-a-whole-shoot.md`
