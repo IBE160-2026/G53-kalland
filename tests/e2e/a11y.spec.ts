@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureClients, fixtureUsers, type FixtureUser } from "../../src/db/seed/fixture.ts";
 import { addClient, addContact, loginAs, publishPaidImage } from "./helpers.ts";
+import { message } from "./messages.ts";
 import { makePng } from "./png.ts";
 
 // Starts a batch and uploads one PNG, so the scan covers the bar and a file row.
@@ -157,8 +158,6 @@ async function openConfirmation(page: Page) {
   await page.getByLabel("I accept the licence terms for this image on behalf of my organisation").check();
   await page.getByRole("button", { name: "Check out" }).click();
   await expect(page).toHaveURL(/\/checkout\/confirmation/);
-  // After the action's redirect the title streams in with the page's metadata; scan once it is there.
-  await expect(page).toHaveTitle("CRM-DAM");
 }
 
 // The seeded Fjordkaffe client page, from the Clients sidebar (Story 2.1).
@@ -205,9 +204,24 @@ async function setPasswordWithError(page: Page) {
   await expect(page.getByLabel("New password")).toHaveAttribute("aria-invalid", "true");
 }
 
+type ScanEntry = { name: string; path: string; h1: string; title?: string; as?: FixtureUser; setup?: (page: Page) => Promise<void> };
+
+// Scans the page once it shows the entry's h1 and its tab title. Next.js streams the metadata, so after a
+// navigation or a server action's redirect the <title> can arrive after the content; axe's document-title
+// rule would then see no title. Every scan waits here, so no page is scanned in that moment.
+async function scan(page: Page, entry: ScanEntry) {
+  await expect(page.getByRole("heading", { level: 1, name: entry.h1 })).toBeAttached();
+  await expect(page).toHaveTitle(entry.title ?? message("app.name"));
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  return results.violations
+    .filter((violation) => violation.impact === "serious" || violation.impact === "critical")
+    .map((violation) => ({ id: violation.id, targets: violation.nodes.map((node) => node.target.join(" ")) }));
+}
+
 // Every page goes on this list as it is built (NFR-5a). `as` logs in first; the 403 page is a
-// contact on a staff route. `h1` confirms which page was scanned; `setup` brings the page to the state scanned.
-const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; setup?: (page: Page) => Promise<void> }[] = [
+// contact on a staff route. `h1` confirms which page was scanned; `title` is the tab title, the app's
+// name unless the page sets its own; `setup` brings the page to the state scanned.
+const SCAN_LIST: ScanEntry[] = [
   { name: "Login", path: "/login", h1: "Log in" },
   // A used or replaced setup link lands here with the expired message (S8).
   { name: "Login with the expired message", path: "/login?reason=expired", h1: "Log in" },
@@ -225,7 +239,7 @@ const SCAN_LIST: { name: string; path: string; h1: string; as?: FixtureUser; set
   { name: "Library unsaved-changes dialog", path: "/upload", h1: "Library", as: fixtureUsers.ida, setup: openUnsavedDialog },
   // Searched, so the sample image is on the first page among the other tests' uploads.
   { name: "Library inline details at 1000 px", path: "/library?q=jellyfish", h1: "Library", as: fixtureUsers.ida, setup: inlineLibraryDetails },
-  { name: "Image page", path: "/library?q=mountain%20farm", h1: "Painting of a mountain farm", as: fixtureUsers.ida, setup: openImagePage },
+  { name: "Image page", path: "/library?q=mountain%20farm", h1: "Painting of a mountain farm", title: "Painting of a mountain farm", as: fixtureUsers.ida, setup: openImagePage },
   { name: "Upload", path: "/upload", h1: "New batch", as: fixtureUsers.ida },
   { name: "Upload with a file row", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: uploadOneFile },
   { name: "Upload with the Details panel", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: selectUploadedFile },
@@ -266,12 +280,7 @@ for (const entry of SCAN_LIST) {
     if (entry.as) await loginAs(page, entry.as);
     await page.goto(entry.path);
     await entry.setup?.(page);
-    await expect(page.getByRole("heading", { level: 1, name: entry.h1 })).toBeAttached();
-    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-    const blocking = results.violations
-      .filter((violation) => violation.impact === "serious" || violation.impact === "critical")
-      .map((violation) => ({ id: violation.id, targets: violation.nodes.map((node) => node.target.join(" ")) }));
-    expect(blocking).toEqual([]);
+    expect(await scan(page, entry)).toEqual([]);
   });
 }
 

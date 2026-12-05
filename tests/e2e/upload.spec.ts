@@ -31,6 +31,11 @@ async function showGroup(page: Page) {
   await expect(group).toHaveAttribute("aria-expanded", "true");
 }
 
+async function noHorizontalScroll(page: Page) {
+  const { scroll, client } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+  expect(scroll).toBeLessThanOrEqual(client);
+}
+
 // Files as payloads, or as paths (Playwright refuses payloads over 50 MB; one call cannot mix the two).
 async function startBatch(page: Page, files: UploadFile[] | string[], user: FixtureUser = fixtureUsers.ida) {
   await loginAs(page, user);
@@ -178,6 +183,18 @@ test("the card of a duplicate shows a published paid twin with its status, visib
   await expect(card.getByText("Published", { exact: true })).toBeVisible();
   await expect(card.getByText("Public", { exact: true })).toBeVisible();
   await expect(card.getByText("90 USD per licence, ex VAT", { exact: true })).toBeVisible();
+});
+
+test("at 360 px the card of a paid duplicate fits, so the page does not scroll sideways", async ({ browser, page }) => {
+  const title = `Narrow twin ${crypto.randomUUID()}`;
+  const bytes = makePng({ title });
+  await publishPaidImage(browser, "fail-narrow-twin.png", title, bytes);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await startBatch(page, [png("narrow-again.png", bytes)]);
+  await fileRow(page, "narrow-again.png").locator("a.file-row-body").click();
+  const card = page.getByRole("region", { name: "narrow-again.png" }).locator(".existing-card");
+  await expect(card.getByText("90 USD per licence, ex VAT", { exact: true })).toBeVisible();
+  await noHorizontalScroll(page);
 });
 
 test("of two identical files in one batch, exactly one is stored and the other points to it", async ({ page }) => {
@@ -618,6 +635,21 @@ test("AI keywords are grouped by category, a duplicate in another letter case is
   await page.reload();
   await expect(details(page).getByRole("button", { name: "Remove keyword mock place" })).toHaveCount(0);
   await expect(details(page).getByRole("button", { name: "Remove keyword Harbour" })).toBeVisible();
+});
+
+test("at 360 px a long keyword chip fits in Upload and in Library edit mode, with its full text in the button name", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await startBatch(page, [png("narrow-keywords.png")]);
+  const row = await selectRow(page, "narrow-keywords.png");
+  const chip = "Remove keyword mock perspective_composition";
+  await expect(details(page).getByRole("button", { name: chip })).toBeVisible();
+  await noHorizontalScroll(page);
+
+  const imageId = /\/api\/images\/([0-9a-f-]{36})\/thumbnail/.exec((await row.locator("img").getAttribute("src")) ?? "")?.[1];
+  await page.goto(`/library?image=${imageId}`);
+  await details(page).getByRole("button", { name: "Edit" }).click();
+  await expect(details(page).getByRole("button", { name: chip })).toBeVisible();
+  await noHorizontalScroll(page);
 });
 
 test("Next image sends the pending save first, selects the next row, and is disabled on the last", async ({ page }) => {
