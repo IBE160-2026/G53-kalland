@@ -138,3 +138,10 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-7-staff-set-batch-settings-once-for-a-whole-shoot.md`
   summary: Test the new-batch form's recovery after a refused first start (for example a client deactivated mid-form) and the message shown in the queue.
   evidence: Review of Story 3.7 found no test for `runSettings` replacement or `showSettings` staying visible after a refused `startUpload`; only module-level refusals are tested.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-7-staff-revoke-a-licence.md`
+  summary: Test the Details panel's revoke Conflict recovery (dialog closes, conflict message shows, panel refreshes without the already-revoked licence).
+  evidence: details-panel.tsx `revoke()` conflict branch is only reachable with two staff sessions or a mid-dialog DB write; the server-side guard is tested in licences.test.ts and actions.test.ts.
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-7-staff-revoke-a-licence.md`
+  summary: Story 5.6 is still `review` in sprint-status.yaml although its PR #117 is merged.
+  evidence: sprint-status.yaml line `5-6-contacts-collect-images-in-a-cart-and-check-out-together-pla: review`; commit 8608b1a merged PR #117.
