@@ -3,25 +3,33 @@
 import { useActionState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button } from "@digdir/designsystemet-react";
-import { newSetupLinkAction, type SetupLinkState } from "./contact-actions";
+import type { SetupLinkState } from "../person-input";
+import type { PersonNamespace } from "./contact-form";
 import { SetupLinkPanel } from "./setup-link-panel";
 
-// One contact row with its "New setup link" action (FR-4): the new link's panel opens under the row.
+// One person row with its "New setup link" action (FR-4): the new link's panel opens under the row. Used
+// for contacts and staff users: `setupLinkAction` gets the person's id in the hidden field `idName`.
 // `who` and `actions` are the row's server-rendered name and other actions.
 export function ContactRow({
-  contactId,
+  personId,
+  idName,
   name,
   who,
   actions,
+  setupLinkAction,
+  namespace,
 }: {
-  contactId: string;
+  personId: string;
+  idName: string;
   name: string;
   who: ReactNode;
   actions: ReactNode;
+  setupLinkAction: (previous: SetupLinkState, formData: FormData) => Promise<SetupLinkState>;
+  namespace: PersonNamespace;
 }) {
-  const t = useTranslations("contacts");
+  const t = useTranslations(namespace);
   const tRoot = useTranslations();
-  const [state, formAction, pending] = useActionState<SetupLinkState, FormData>(newSetupLinkAction, {});
+  const [state, formAction, pending] = useActionState<SetupLinkState, FormData>(setupLinkAction, {});
 
   return (
     <li className="contact-row">
@@ -29,7 +37,7 @@ export function ContactRow({
       <span className="contact-end">
         {actions}
         <form action={formAction} className="contact-status-form">
-          <input type="hidden" name="contactId" value={contactId} />
+          <input type="hidden" name={idName} value={personId} />
           <Button
             type="submit"
             variant="tertiary"
@@ -49,7 +57,7 @@ export function ContactRow({
       )}
       {state.link && (
         <div className="contact-row-full">
-          <SetupLinkPanel key={state.link.url} name={name} link={state.link} />
+          <SetupLinkPanel key={state.link.url} name={name} link={state.link} namespace={namespace} />
         </div>
       )}
     </li>

@@ -6,7 +6,7 @@ export { currentActor, endCurrentSession, requireContact, requireStaff, requireU
 export { assertSameOrigin } from "./origin";
 export { REQUEST_PATH_HEADER } from "./request-path";
 export { safeReturnTo } from "./return-to";
-export { getPreviousLoginAt, login, logout, resolveSession, setPassword, type SessionResult } from "./sessions";
+export { endUserSessions, getPreviousLoginAt, login, logout, resolveSession, setPassword, type SessionResult } from "./sessions";
 export {
   isSetupLinkValid,
   issueSetupLink,

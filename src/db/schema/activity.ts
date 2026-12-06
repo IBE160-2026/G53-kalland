@@ -19,6 +19,8 @@ export const ACTION_TYPES = [
   "contact.create",
   "contact.update",
   "contact.status_change",
+  "staff.create",
+  "staff.update",
   "user.status_change",
   "setup_link.create",
   "settings.ai_update",

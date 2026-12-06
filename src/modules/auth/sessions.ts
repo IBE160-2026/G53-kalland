@@ -31,6 +31,12 @@ export async function setPassword(tx: Tx, userId: string, password: string): Pro
   });
 }
 
+// Ends all of a user's sessions in the caller's transaction, e.g. when staff deactivate the user (FR-5).
+// Auth alone writes sessions, so accounts calls this rather than deleting the rows itself.
+export async function endUserSessions(tx: Tx, userId: string): Promise<void> {
+  await tx.delete(sessions).where(eq(sessions.userId, userId));
+}
+
 export function toActor(row: { userId: string; role: "staff" | "contact"; clientId: string | null }): Actor {
   if (row.role === "staff") return { userId: row.userId, role: "staff" };
   if (!row.clientId) throw new Error("A contact without a client.");

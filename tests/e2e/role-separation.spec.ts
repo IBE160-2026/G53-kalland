@@ -25,8 +25,8 @@ const DATA_NAMES = ["staffNotes", "accountManager", "clientNames", "visibility"]
 const origin = () => process.env.APP_ORIGIN ?? "http://localhost:3000";
 
 // Test values for dynamic segments: real ids of another client (Nordlys Sykkel AS), its contact (Emil
-// Strand) and the image Emil licenses, so a leak would show real data. A new segment fails the tests by
-// name until it is added here.
+// Strand), a staff user (Per Lund) and the image Emil licenses, so a leak would show real data. A new
+// segment fails the tests by name until it is added here.
 const segments: Record<string, string> = {};
 
 // One URL for each client page, by pattern; a new client page fails the HTML test by name until added.
@@ -63,6 +63,12 @@ test.beforeAll(async ({ browser }) => {
   const contactId = /\/contacts\/([0-9a-f-]{36})\/edit$/.exec(edit ?? "")?.[1];
   if (!contactId) throw new Error(`No contact id in Emil's edit link ${edit}.`);
   segments.contactId = contactId;
+  // Per Lund's id, from his Edit link under Settings → Staff users.
+  await ida.goto("/settings");
+  const editPer = await ida.getByRole("link", { name: `Edit ${fixtureUsers.per.name}` }).getAttribute("href");
+  const perId = /\/settings\/staff\/([0-9a-f-]{36})\/edit$/.exec(editPer ?? "")?.[1];
+  if (!perId) throw new Error(`No staff user id in Per's edit link ${editPer}.`);
+  segments.userId = perId;
   await ida.close();
 
   const buyableTitle = `Role buyable ${crypto.randomUUID()}`;

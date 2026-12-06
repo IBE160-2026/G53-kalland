@@ -3,12 +3,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button, Input, Label } from "@digdir/designsystemet-react";
-import type { SetupLinkView } from "./contact-actions";
+import type { PersonNamespace } from "./contact-form";
+import type { SetupLinkView } from "../person-input";
 
 // A new setup link for staff to copy (FR-4): the app sends no email, so staff paste it into their own.
-// The URL is selected and focused when it appears; Copy announces "Copied" in a status region.
-export function SetupLinkPanel({ name, link }: { name: string; link: SetupLinkView }) {
-  const t = useTranslations("contacts.setupLink");
+// The URL is selected and focused when it appears; Copy announces "Copied" in a status region. Used for
+// contacts and staff users alike; `namespace` picks the messages.
+export function SetupLinkPanel({ name, link, namespace }: { name: string; link: SetupLinkView; namespace: PersonNamespace }) {
+  const t = useTranslations(`${namespace}.setupLink`);
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [copied, setCopied] = useState(false);

@@ -127,6 +127,13 @@
       "when": 1796552564896,
       "tag": "0017_action-log",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796559807014,
+      "tag": "0018_staff-actions",
+      "breakpoints": true
     }
   ]
 }

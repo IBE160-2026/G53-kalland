@@ -37,6 +37,7 @@ const ROLE_TEST_SETTINGS = { visibility: "internal", priceTier: "free", clientId
 
 let nordlysId: string;
 let emilId: string;
+let idaId: string;
 
 // Called with a contact Actor: each must throw Forbidden.
 const STAFF_ONLY: Lists = {
@@ -56,6 +57,12 @@ const STAFF_ONLY: Lists = {
     listContactsForStaff: (_tx, actor) => accounts.listContactsForStaff(actor, nordlysId),
     getContactForStaff: (_tx, actor) => accounts.getContactForStaff(actor, emilId),
     setUserStatus: (tx, actor) => accounts.setUserStatus(tx, actor, emilId, "inactive"),
+    createStaffUser: (tx, actor) => accounts.createStaffUser(tx, actor, { ...contactInput, email: "role-staff@role.example" }),
+    updateStaffUser: (tx, actor) => accounts.updateStaffUser(tx, actor, idaId, contactInput),
+    setStaffStatus: (tx, actor) => accounts.setStaffStatus(tx, actor, idaId, "inactive"),
+    newStaffSetupLink: (tx, actor) => accounts.newStaffSetupLink(tx, actor, idaId),
+    listStaffUsers: (_tx, actor) => accounts.listStaffUsers(actor),
+    getStaffUserForStaff: (_tx, actor) => accounts.getStaffUserForStaff(actor, idaId),
   },
   auth: {
     assertStaff: async (_tx, actor) => auth.assertStaff(actor),
@@ -188,6 +195,7 @@ const EXEMPT: Record<string, Record<string, string>> = {
     setPassword: "seed and test factories only; never imported under src/app (checked below)",
     isSetupLinkValid: "auth flow: the setup link is the credential",
     issueSetupLink: "called by accounts inside a staff function that asserted the role",
+    endUserSessions: "called by accounts inside a staff function that asserted the role",
     redeemSetupLink: "auth flow: the setup link is the credential",
   },
   downloads: {
@@ -269,6 +277,7 @@ beforeAll(async () => {
   }
   jonas = (await loginAs(fixtureUsers.jonas)).actor;
   ida = (await loginAs(fixtureUsers.ida)).actor;
+  idaId = ida.userId;
   const emil = (await loginAs(fixtureUsers.emil)).actor;
   emilId = emil.userId;
   nordlysId = emil.clientId!;
