@@ -3,16 +3,19 @@ import NextLink from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { PageMain } from "@/app/_components/shell/shell";
+import { visibleImageIds } from "@/modules/access";
 import { requireContact } from "@/modules/auth";
 import { formatPrice, getClientLicence } from "@/modules/licences";
 import { formatOsloDateTime } from "@/modules/shared/time";
 import { ClientDownloadButton } from "../../find-images/client-download-button";
 import { ZipDownloadButton } from "../../find-images/zip-download-button";
+import { zipSelection } from "./zip-selection";
 
 // The checkout confirmation (`/checkout/confirmation?licence=<id>&licence=<id>`, UX-DR-37): every licensed
 // image with its Download, and a link back to Find images. With more than one image whose licence is still
-// active, "Download both as ZIP" or "Download all n as ZIP" sits at the top of the list (Story 5.8); a
-// revoked licence's image is left out of the ZIP, which would otherwise answer Not found. A licence of
+// active and that the client can see, "Download both as ZIP" or "Download all n as ZIP" sits at the top of
+// the list (Story 5.8), by the same rule as the Licences tab's checkboxes; a revoked licence's image or one
+// the client cannot see is left out of the ZIP, which would otherwise answer Not found. A licence of
 // another client is left out; none of the client's own is Not found.
 export default async function CheckoutConfirmationPage({ searchParams }: PageProps<"/checkout/confirmation">) {
   const actor = await requireContact();
@@ -23,7 +26,8 @@ export default async function CheckoutConfirmationPage({ searchParams }: PagePro
   const found = await Promise.all([...new Set(ids)].slice(0, 200).map((id) => getClientLicence(actor, id)));
   const licences = found.filter((licence) => licence !== null);
   if (licences.length === 0) notFound();
-  const zipImageIds = [...new Set(licences.filter((licence) => !licence.revoked).map((licence) => licence.imageId))];
+  const visible = await visibleImageIds(actor, licences.map((licence) => licence.imageId));
+  const zipImageIds = zipSelection(licences, visible);
 
   return (
     <PageMain>

@@ -189,7 +189,8 @@ location: README.md
 source_spec: `spec-6-1-every-important-action-is-recorded.md`
 severity: low
 reason: Story 3.12 built discarding before this story; the bullet was not updated then.
-status: resolved (fixed when landing 6.1 on main, D-111)
+status: done 2026-12-06
+resolution: fixed when landing 6.1 on main (#128, D-114)
 
 ### DW-5: ZIP entry names are not NFC-normalised before the case-insensitive dedupe, and keep Windows-reserved characters.
 origin: spec-deferred 86d8e3e9eb52
@@ -220,4 +221,43 @@ origin: spec-deferred a63e3d657c5d
 location: src/app/(staff)/settings/licence-settings-form.tsx
 source_spec: `spec-6-2-staff-set-the-licence-price-and-text.md`
 reason: errorProps sets aria-describedby to the error id only (pattern copied from ai-settings-form.tsx). Unverified: settle by rendering a refused field and reading the input's aria-describedby in the browser; if the hint id is missing, screen-reader users lose the price format hint when it matters most. Pre-existing pattern, shared with the AI form.
+status: open
+
+### DW-8: The checkout confirmation's ZIP button includes images the client can no longer see, so the download always fails.
+origin: code review of spec-5-8-contacts-download-several-images-as-one-zip.md, 2026-12-06
+location: src/app/(client)/checkout/confirmation/page.tsx:26
+severity: high
+reason: zipImageIds keeps every non-revoked licence, but the ZIP route refuses images the client may no longer see (archived, or visibility changed), so one such image fails the whole ZIP. Filter the ids the same way the Licences tab does before showing the button. Found by the review session after the loop run; the story landed without the fix (D-114).
+status: done 2026-12-06
+resolution: resolved by sweep bundle dw-checkout-zip-visible-images
+resolution-undo: 90edb118a7d573def3004c7b79605ea92be61d9f76c43f7bf6842f92155d441c 2026-12-06 7374617475733a206f70656e
+
+### DW-9: Staff can deactivate the last active staff user and themselves, and an unchanged status still writes an action-log entry.
+origin: code review of spec-2-6-staff-manage-staff-accounts.md, 2026-12-06
+location: src/app/(staff)/settings/staff-actions.ts
+severity: medium
+reason: Hide Deactivate for the last active staff user and refuse it on the server too; refuse self-deactivation with an understandable message; record no log entry when the status does not change. Found by the review session after the loop run; the story landed without the fix (D-114).
+status: done 2026-12-06
+resolution: kept the 2.6 decision. The last-active-staff refusal is already enforced (src/modules/accounts/staff.ts:106); self-deactivation and no-change log entries were rejected on purpose in the Story 2.6 review (spec-2-6, lines 108 and 169).
+
+### DW-10: "Licence settings saved." stays visible after later edits to the form.
+origin: code review of spec-6-2-staff-set-the-licence-price-and-text.md, 2026-12-06
+location: src/app/(staff)/settings/licence-settings-form.tsx
+severity: low
+reason: The success message is not cleared when a field changes, so it claims unsaved edits are saved. Clear it on change. Found by the review session after the loop run; the story landed without the fix (D-114).
+status: open
+
+### DW-11: The README's cut table still lists rank 12 FR-20 Discarding drafts as not built.
+origin: landing of the loop stories on main, 2026-12-06
+location: README.md:235
+severity: low
+reason: Story 3.12 is merged, so the row must leave the "What v1 does not include" table, and the feature belongs in "What v1 does".
+status: open
+
+### DW-12: The checkout confirmation shows a Download button on every licence row, including a revoked licence's image, which the single-copy download may refuse.
+origin: spec-deferred 41db672b73c0
+location: src/app/(client)/checkout/confirmation/page.tsx:51
+source_spec: `spec-dw-8-checkout-zip-visible-images.md`
+severity: low
+reason: Pre-existing, not caused by this change: page.tsx renders ClientDownloadButton for every licence, while the ZIP selection now and before skipped revoked licences. A revoked licence on a fresh confirmation is rare (staff must revoke between checkout and reload). Found by the blind-hunter layer.
 status: open
