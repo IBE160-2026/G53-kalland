@@ -61,8 +61,9 @@ export function AiSettingsForm({
   }
 
   const errorId = (field: AiSettingsField) => `${id}-${field}-error`;
+  // <Field> links its Field.Description and ValidationMessage to the control's aria-describedby itself.
   function errorProps(field: AiSettingsField) {
-    return errors[field] ? { "aria-invalid": true as const, "aria-describedby": errorId(field) } : {};
+    return errors[field] ? { "aria-invalid": true as const } : {};
   }
   function error(field: AiSettingsField) {
     const message = errors[field];
