@@ -626,7 +626,8 @@
     "select": "Select",
     "selectImage": "Select {title} for the ZIP",
     "zipSelected": "Download {count} selected as ZIP",
-    "zipReason": "Tick at least two images to download them as one ZIP."
+    "zipReason": "Tick at least two images to download them as one ZIP.",
+    "zipTooMany": "Tick at most {max} images to download them as one ZIP."
   },
   "clients": {
     "title": "Clients",

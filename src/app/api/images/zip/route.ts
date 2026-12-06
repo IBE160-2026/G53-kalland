@@ -3,13 +3,13 @@ import { z } from "zod";
 import { assertSameOrigin, requireContact } from "@/modules/auth";
 import { clientZip } from "@/modules/downloads";
 import { toErrorResponse, Validation } from "@/modules/shared/errors";
+import { MAX_ZIP_IMAGES } from "@/app/(client)/find-images/client-download";
 import { attachmentDisposition } from "../attachment";
 
 export const dynamic = "force-dynamic";
 
-// At most 200 images in one ZIP, so one request cannot hold the client's lock for long.
-const MAX_IMAGES = 200;
-const Body = z.object({ imageIds: z.array(z.uuid()).min(1).max(MAX_IMAGES) });
+// At most MAX_ZIP_IMAGES (200) images in one ZIP, so one request cannot hold the client's lock for long.
+const Body = z.object({ imageIds: z.array(z.uuid()).min(1).max(MAX_ZIP_IMAGES) });
 
 // One ZIP of client copies of the contact's own images (FR-37, AD-17, AD-19, SC-12): a POST that checks
 // Origin, since a free image in the selection is granted its licence. The body is `{ imageIds }`, 1 to 200
