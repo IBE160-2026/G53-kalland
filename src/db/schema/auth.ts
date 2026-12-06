@@ -46,3 +46,15 @@ export const setupLinks = pgTable(
   },
   (t) => [index("setup_links_user_id_idx").on(t.userId)],
 );
+
+// Failed logins per normalised email, for the login delay (NFR-2b). Stands alone: no foreign keys,
+// because unknown emails are counted too (AD-3).
+export const loginAttempts = pgTable(
+  "login_attempts",
+  {
+    id: uuid("id").primaryKey().default(sql`uuidv7()`),
+    email: text("email").notNull(),
+    attemptedAt: timestamp("attempted_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("login_attempts_email_attempted_at_idx").on(t.email, t.attemptedAt)],
+);
