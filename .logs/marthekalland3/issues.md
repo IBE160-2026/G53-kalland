@@ -194,6 +194,10 @@
 - [x] 2026-12-05 [revoke-licence](937-2026-12-05-20-05-01-revoke-licence.md) — story 5.6 står som `review` i sprint-status.yaml selv om PR #117 er merget (løst 2026-12-06)
 - [ ] 2026-12-06 [merge-coordination](936-2026-12-06-06-57-42-merge-coordination.md) — README test counts are stale ("at story 5.6"); update with the next story's PR
 - [ ] 2026-12-06 [merge-coordination](936-2026-12-06-06-57-42-merge-coordination.md) — `tests/e2e/library.spec.ts:412` timed out in CI on PR #118 waiting for the second tab's file-row image; flaky, not fixed
+- [ ] 2026-12-05 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — settings tests leave their own tenants behind, so `migrate.test.ts` only checks that the default tenant exists (deferred-work.md)
+- [ ] 2026-12-05 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — try the Settings page by hand with a real Anthropic key and Claude chosen
+- [ ] 2026-12-06 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — set Story 6.3 to `done` in `sprint-status.yaml` after PR #122 is merged
+- [ ] 2026-12-06 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — flaky e2e `walls.spec.ts:99` (Enter opens, Space closes at 1024 px) failed again in CI on PR #122; same test as the 2026-11-30 item
 - [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — check in a browser whether a discard from the full image page flashes Not found before the Library (deferred-work.md, unverified)
 - [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — no test that `discardDraft` survives a failed file deletion (deferred-work.md)
 - [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — no test that a discard from Library page 2 returns to page 2 (deferred-work.md)

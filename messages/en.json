@@ -709,6 +709,62 @@
       "hint": "Paste it into your own email to {name}: the app sends no email. The link works once and expires on {expires}. Making another link cancels this one."
     }
   },
+  "settings": {
+    "title": "Settings",
+    "ai": {
+      "title": "AI",
+      "environmentDefault": "Use environment default ({value})",
+      "provider": {
+        "label": "Provider",
+        "hint": "The service that writes metadata for new images. The mock needs no key and writes placeholder metadata.",
+        "options": {
+          "mock": "Mock",
+          "claude": "Claude (Anthropic API)"
+        }
+      },
+      "model": {
+        "label": "Model",
+        "hint": "Used by Claude only.",
+        "options": {
+          "claude-haiku-5-5": "Haiku 5.5",
+          "claude-sonnet-5-5": "Sonnet 5.5",
+          "claude-opus-5-5": "Opus 5.5"
+        }
+      },
+      "effort": {
+        "label": "Effort",
+        "hint": "Used by Claude only. Higher effort can be slower and cost more per image.",
+        "options": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High",
+          "xhigh": "Extra high",
+          "max": "Max"
+        }
+      },
+      "key": {
+        "label": "Anthropic API key",
+        "hint": "Leave empty to keep the current key. The key is stored encrypted and is never shown again.",
+        "hintNoEncryption": "Saving a key needs APP_ENCRYPTION_KEY to be set on the server.",
+        "saved": "A saved key is used. It ends in {last4}.",
+        "unreadable": "Saved key can't be read – enter it again.",
+        "fromEnvironment": "No saved key. The key from the environment is used.",
+        "none": "No key is set. Claude needs one.",
+        "remove": "Remove saved key"
+      },
+      "save": "Save AI settings",
+      "saved": "Saved",
+      "savedKey": "Key saved, ends in {last4}",
+      "keyRemoved": "Saved key removed. The key from the environment applies again.",
+      "errors": {
+        "provider": "Choose one of the providers in the list.",
+        "model": "Choose one of the models in the list.",
+        "effort": "Choose one of the efforts in the list.",
+        "apiKey": "Enter the whole key with no spaces: 8 to {max} characters.",
+        "noEncryptionKey": "The key was not saved: APP_ENCRYPTION_KEY must be set on the server (32 bytes, base64)."
+      }
+    }
+  },
   "forbidden": {
     "title": "No access",
     "body": "You do not have access to this page. Go to your start page, or contact the agency if you think you should have access.",

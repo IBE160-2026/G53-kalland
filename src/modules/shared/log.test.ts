@@ -13,7 +13,7 @@ function capture() {
   return { logger: createLogger(stream), output: () => lines.join("") };
 }
 
-it("never logs passwords, tokens or cookies", () => {
+it("never logs passwords, tokens, cookies or API keys", () => {
   const { logger, output } = capture();
   logger.info({
     password: "secret-pw-top",
@@ -21,6 +21,8 @@ it("never logs passwords, tokens or cookies", () => {
     cookie: "secret-cookie-top",
     authorization: "secret-auth-top",
     "set-cookie": "secret-set-top",
+    apiKey: "secret-apikey-top",
+    config: { model: "claude-haiku-5-5", apiKey: "secret-apikey-nested" },
     user: { email: "ida@agency.example", password: "secret-pw-nested", passwordHash: "secret-hash-nested" },
     session: { token: "secret-tok-nested", tokenHash: "secret-tokhash-nested" },
     req: { headers: { cookie: "secret-cookie-deep", authorization: "Bearer secret-auth-deep", "set-cookie": "secret-set-deep" } },
@@ -29,4 +31,5 @@ it("never logs passwords, tokens or cookies", () => {
   expect(text).not.toContain("secret-");
   expect(text).toContain("[redacted]");
   expect(text).toContain("ida@agency.example");
+  expect(text).toContain("claude-haiku-5-5");
 });

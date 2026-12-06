@@ -14,3 +14,14 @@ export async function setCartLinePrice(imageId: string, priceMinor: number) {
     await client.end();
   }
 }
+
+// Replaces the saved AI key's GCM tag, so the key no longer decrypts, as after APP_ENCRYPTION_KEY changed.
+export async function breakSavedAiKey() {
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query("update ai_settings set key_tag = $1 where key_tag is not null", [Buffer.alloc(16).toString("base64")]);
+  } finally {
+    await client.end();
+  }
+}

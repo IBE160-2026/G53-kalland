@@ -53,7 +53,11 @@ export async function TopBar({ actor }: { actor: Actor }) {
             </Link>
           </Button>
         )}
-        <AccountMenu firstName={firstName} logoutLabel={t("session.logout")} />
+        <AccountMenu
+          firstName={firstName}
+          logoutLabel={t("session.logout")}
+          settingsLabel={surface === "staff" ? t("settings.title") : undefined}
+        />
       </div>
     </header>
   );

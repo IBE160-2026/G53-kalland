@@ -19,6 +19,7 @@ How CRM-DAM is checked against WCAG 2.1 level A and AA (NFR-5a, Story 7.1): an a
 | Upload | New batch, file row, Details panel, editor with an inline error, accordion at 1000 px, duplicate selected |
 | Clients | Clients, client page, new client, edit client, new contact, contact added with its setup link, edit contact |
 | Licences | Licences, filtered, no match |
+| Settings | Settings (AI) |
 | Client | Overview (Details panel), My images, Find images (filtered, no match, Details panel, own image, free image, inline details at 1000 px, licence terms dialog), Checkout, Checkout confirmation, client Licences |
 | Errors | 403, client 404, staff 404 |
 

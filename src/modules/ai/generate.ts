@@ -5,9 +5,10 @@ import { DEFAULT_TENANT_ID } from "@/db/tenant";
 import { assertStaff, type Actor } from "@/modules/auth";
 import { log } from "@/modules/shared/log";
 import { checkOutput } from "./checks";
-import { AiError, type AiErrorCategory, type AiInput, type AiProvider, type AiResult, type ProviderReply } from "./port";
+import { AiError, type AiErrorCategory, type AiInput, type AiResult, type ProviderReply } from "./port";
 import { parseOutput, PROMPT_VERSION } from "./prompt";
-import { DEFAULT_PROVIDER, PROVIDERS } from "./providers";
+import { PROVIDERS } from "./providers";
+import { resolveSettings } from "./settings";
 
 export type GenerateResult = { ok: true; output: AiResult } | { ok: false; category: AiErrorCategory };
 
@@ -19,11 +20,6 @@ type Run = {
   result?: AiResult;
   error?: AiError;
 };
-
-function resolveProvider(): { name: string; provider?: AiProvider } {
-  const name = process.env.AI_PROVIDER || DEFAULT_PROVIDER;
-  return { name, provider: Object.hasOwn(PROVIDERS, name) ? PROVIDERS[name] : undefined };
-}
 
 async function record(imageId: string, run: Run): Promise<void> {
   await getDb()
@@ -43,18 +39,21 @@ async function record(imageId: string, run: Run): Promise<void> {
     });
 }
 
-// Runs the provider chosen by AI_PROVIDER (default mock) on one image's input, parses its answer with
-// the app's schema, applies the shared output checks (FR-14: keyword cap and case, alt text length) and
-// records the run in metadata_generations, success or error (AD-21). An unknown provider is
-// `unavailable`; an unexpected error from an adapter is logged and `unavailable` too.
+// Runs the provider from the resolved settings (the Settings page, then AI_PROVIDER; default mock) on one
+// image's input with the resolved model, effort and key, parses its answer with the app's schema, applies
+// the shared output checks (FR-14: keyword cap and case, alt text length) and records the run in
+// metadata_generations, success or error (AD-21). An unknown provider is `unavailable`; an unexpected
+// error from an adapter is logged and `unavailable` too.
 export async function generate(imageId: string, input: AiInput): Promise<GenerateResult> {
-  const { name, provider } = resolveProvider();
+  const { provider: name, config } = await resolveSettings();
+  const provider = Object.hasOwn(PROVIDERS, name) ? PROVIDERS[name] : undefined;
   const started = performance.now();
-  const run: Run = { provider: name, model: provider?.model ?? "unknown", latencyMs: 0 };
+  // The effective model is recorded: the mock's own, else the resolved one.
+  const run: Run = { provider: name, model: provider ? (provider.model ?? config.model) : "unknown", latencyMs: 0 };
   let outcome: GenerateResult;
   try {
     if (!provider) throw new AiError("unavailable", `Unknown AI provider "${name}".`);
-    run.reply = await provider.generate(input);
+    run.reply = await provider.generate(input, config);
     run.result = { ...checkOutput(parseOutput(run.reply.rawOutput), run.reply.rawOutput), usage: run.reply.usage };
     outcome = { ok: true, output: run.result };
   } catch (error) {

@@ -13,6 +13,17 @@ export {
   type KeywordCategory,
 } from "./port";
 export { PROMPT_VERSION } from "./prompt";
+export {
+  AI_KEY_MAX,
+  AI_SETTINGS_ERROR_FIELDS,
+  getAiSettingsView,
+  removeAiKey,
+  saveAiSettings,
+  type AiSetting,
+  type AiSettingsField,
+  type AiSettingsInput,
+  type AiSettingsView,
+} from "./settings";
 
 // Test hook (SC-13): the latest inputs the default mock provider received, most recent last.
 export function mockReceivedInputs(): readonly AiInput[] {
