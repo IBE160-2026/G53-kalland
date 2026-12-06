@@ -151,3 +151,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-8-contacts-land-on-their-client-s-overview.md`
   summary: The Overview's licence row for an image the client can no longer see (plain-text title) has no page-level test.
   evidence: The state needs a revoke (Story 5.7, backlog); add it with 5.7 together with the Licence history equivalent (`licence-history.spec.ts:71-73`).
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-3-staff-choose-the-ai-provider-and-key-in-the-app.md`
+  summary: Story 6.3's settings tests insert their own tenants and never delete them, so `src/db/migrate.test.ts` now checks only that the default tenant exists, not that it is the only one.
+  evidence: `settings.test.ts` and `settings/actions.test.ts` insert tenants …e603 and …e604 with no afterAll cleanup; `migrate.test.ts` was loosened to a lookup by id.

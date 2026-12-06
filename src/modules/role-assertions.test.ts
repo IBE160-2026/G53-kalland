@@ -98,6 +98,9 @@ const STAFF_ONLY: Lists = {
   },
   ai: {
     latestSuccessfulRun: (_tx, actor) => ai.latestSuccessfulRun(actor, none()),
+    getAiSettingsView: (_tx, actor) => ai.getAiSettingsView(actor),
+    saveAiSettings: (_tx, actor) => ai.saveAiSettings(actor, { provider: "", model: "", effort: "", apiKey: "" }),
+    removeAiKey: (_tx, actor) => ai.removeAiKey(actor),
   },
 };
 

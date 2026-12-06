@@ -1,11 +1,21 @@
 "use client";
 
 import { useId } from "react";
+import NextLink from "next/link";
 import { Avatar, Button, Dropdown } from "@digdir/designsystemet-react";
 import { logOut } from "@/app/_components/actions";
 
-// Avatar and first name; the menu holds Log out only for now (Settings and Action log come later).
-export function AccountMenu({ firstName, logoutLabel }: { firstName: string; logoutLabel: string }) {
+// Avatar and first name; the menu holds Settings for staff (Story 6.3) and Log out (Action log comes later).
+export function AccountMenu({
+  firstName,
+  logoutLabel,
+  settingsLabel,
+}: {
+  firstName: string;
+  logoutLabel: string;
+  // Staff only; a contact's menu has no Settings.
+  settingsLabel?: string;
+}) {
   const menuId = useId();
   return (
     <>
@@ -17,6 +27,13 @@ export function AccountMenu({ firstName, logoutLabel }: { firstName: string; log
       </Button>
       <Dropdown id={menuId} data-size="sm" placement="bottom-end">
         <Dropdown.List>
+          {settingsLabel && (
+            <Dropdown.Item>
+              <Dropdown.Button asChild>
+                <NextLink href="/settings">{settingsLabel}</NextLink>
+              </Dropdown.Button>
+            </Dropdown.Item>
+          )}
           <Dropdown.Item>
             <form action={logOut}>
               <Dropdown.Button type="submit">{logoutLabel}</Dropdown.Button>

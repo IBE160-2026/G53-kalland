@@ -43,10 +43,15 @@ export type AiResult = AiOutput & { usage: AiUsage };
 // What an adapter answers: the model's output as text (parsed by the app, never by the adapter).
 export type ProviderReply = { rawOutput: string; usage: AiUsage };
 
+// The settings a generation runs with, resolved per call from ai_settings and then the environment
+// (Story 6.3). The mock ignores them.
+export type ProviderConfig = { model: string; effort: string; apiKey: string | undefined };
+
 export interface AiProvider {
   readonly name: string;
-  readonly model: string;
-  generate(input: AiInput): Promise<ProviderReply>;
+  // Set only by a provider whose model is fixed (the mock); otherwise the run records config.model.
+  readonly model?: string;
+  generate(input: AiInput, config: ProviderConfig): Promise<ProviderReply>;
 }
 
 export class AiError extends Error {
