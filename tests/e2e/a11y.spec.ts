@@ -200,6 +200,10 @@ async function openConfirmation(page: Page) {
   await buyThroughCart(page, await freshContactWithCart(page));
 }
 
+async function tickLicenceRow(page: Page) {
+  await page.getByRole("checkbox").first().check();
+}
+
 // The seeded Fjordkaffe client page, from the Clients sidebar (Story 2.1).
 async function openSeededClient(page: Page) {
   await page.getByRole("complementary", { name: "Client list" }).getByRole("link", { name: new RegExp(fixtureClients.fjordkaffe.name) }).click();
@@ -318,6 +322,8 @@ const SCAN_LIST: ScanEntry[] = [
   { name: "Licences with no match", path: "/licences?from=2099-01-01", h1: "Licences", as: fixtureUsers.ida },
   // Jonas's client holds the seed's licences, so the table has rows and a terms button on each.
   { name: "Client Licences", path: "/licence-history", h1: "Licences", as: fixtureUsers.jonas },
+  // A ticked row enables the ZIP button and hides its reason (Story 5.8).
+  { name: "Client Licences with a ticked row", path: "/licence-history", h1: "Licences", as: fixtureUsers.jonas, setup: tickLicenceRow },
   { name: "404", path: "/find-images?image=00000000-0000-7000-8000-000000000000", h1: "Not found", as: fixtureUsers.jonas },
   { name: "Staff 404", path: "/library/00000000-0000-7000-8000-000000000000", h1: "Not found", as: fixtureUsers.ida },
 ];

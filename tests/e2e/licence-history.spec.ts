@@ -5,7 +5,7 @@ import { addContact, createClientWithContact, loginAs, publishImage } from "./he
 // The client's Licences tab (Story 5.4). A fresh client takes a free image published here, so the seeded
 // access rows and the seeded client's licences stay as the other tests expect them.
 
-// The cells of the row for `title`: Image, Licence, Price, Date, Contact, Terms.
+// The cells of the row for `title`: Select, Image, Licence, Price, Date, Contact, Terms.
 function rowFor(page: Page, title: string) {
   return page.getByRole("table").getByRole("row").filter({ hasText: title });
 }
@@ -36,14 +36,14 @@ test("contacts of one client see its licences, with the terms accepted, and a ro
   const row = rowFor(own, title);
   await expect(row).toHaveCount(1);
   const cells = row.getByRole("cell");
-  await expect(cells.nth(0).getByRole("link", { name: title })).toHaveAttribute("href", `/find-images?image=${imageId}`);
-  await expect(cells.nth(1)).toHaveText("Standard commercial use");
-  await expect(cells.nth(2)).toHaveText("Free");
-  await expect(cells.nth(3)).toHaveText(/^\d{1,2} \w+ \d{4}, \d{2}:\d{2}$/);
-  await expect(cells.nth(4)).toHaveText(contact.contactName);
+  await expect(cells.nth(1).getByRole("link", { name: title })).toHaveAttribute("href", `/find-images?image=${imageId}`);
+  await expect(cells.nth(2)).toHaveText("Standard commercial use");
+  await expect(cells.nth(3)).toHaveText("Free");
+  await expect(cells.nth(4)).toHaveText(/^\d{1,2} \w+ \d{4}, \d{2}:\d{2}$/);
+  await expect(cells.nth(5)).toHaveText(contact.contactName);
 
   // The terms open in the version accepted, from a button named for the image.
-  await cells.nth(5).getByRole("button", { name: `Read the terms for ${title}` }).click();
+  await cells.nth(6).getByRole("button", { name: `Read the terms for ${title}` }).click();
   const dialog = own.getByRole("dialog", { name: "Licence terms: Standard commercial use" });
   await expect(dialog).toContainText("The client may use the image");
   await own.keyboard.press("Escape");
@@ -65,7 +65,7 @@ test("contacts of one client see its licences, with the terms accepted, and a ro
   await second.goto("/licence-history");
   const secondRow = rowFor(second, title);
   await expect(secondRow).toHaveCount(1);
-  await expect(secondRow.getByRole("cell").nth(4)).toHaveText(contact.contactName);
+  await expect(secondRow.getByRole("cell").nth(5)).toHaveText(contact.contactName);
   await secondContext.close();
 
   // Ida archives the image. The row stays with the same facts; the licence keeps the image the client's own
@@ -80,8 +80,8 @@ test("contacts of one client see its licences, with the terms accepted, and a ro
 
   await own.reload();
   await expect(rowFor(own, title)).toHaveCount(1);
-  await expect(rowFor(own, title).getByRole("cell").nth(2)).toHaveText("Free");
-  await expect(rowFor(own, title).getByRole("cell").nth(4)).toHaveText(contact.contactName);
+  await expect(rowFor(own, title).getByRole("cell").nth(3)).toHaveText("Free");
+  await expect(rowFor(own, title).getByRole("cell").nth(5)).toHaveText(contact.contactName);
   await expect(rowFor(own, title).getByRole("link", { name: title })).toHaveAttribute("href", `/find-images?image=${imageId}`);
   await contact.context.close();
 });
@@ -92,7 +92,7 @@ test("a seeded purchase shows its paid price, not Free", async ({ page }) => {
   const title = "King crab at the glass";
   await loginAs(page, fixtureUsers.jonas);
   await page.goto("/licence-history");
-  const price = rowFor(page, title).getByRole("cell").nth(2);
+  const price = rowFor(page, title).getByRole("cell").nth(3);
   await expect(price).toHaveText("90 USD");
   await expect(price).not.toHaveText("Free");
 });

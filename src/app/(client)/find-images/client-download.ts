@@ -1,5 +1,5 @@
-// Fetching a client copy for the panel's Download (Story 5.2). Kept apart from the button so the outcome
-// of each answer can be tested without a browser.
+// Fetching a client copy for the panel's Download (Story 5.2), or a ZIP of several (Story 5.8). Kept apart
+// from the buttons so the outcome of each answer can be tested without a browser.
 
 export type ClientDownload = { ok: true; blob: Blob; filename: string } | { ok: false; error: "notFound" | "failed" };
 
@@ -36,4 +36,38 @@ export async function fetchClientCopy(imageId: string, fetchFn: typeof fetch = f
   } catch {
     return { ok: false, error: "failed" };
   }
+}
+
+// POSTs the selected image ids for one ZIP of client copies (FR-37) and reads it whole, as fetchClientCopy:
+// 404 is "one of them is no longer available", any other failure the generic one, a redirect is never
+// followed, and only a 200 with the ZIP type is a file.
+export async function fetchClientZip(imageIds: string[], fetchFn: typeof fetch = fetch): Promise<ClientDownload> {
+  try {
+    const response = await fetchFn("/api/images/zip", {
+      method: "POST",
+      credentials: "same-origin",
+      redirect: "manual",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ imageIds }),
+    });
+    if (response.status === 404) return { ok: false, error: "notFound" };
+    if (!response.ok || !response.headers.get("content-type")?.startsWith("application/zip")) return { ok: false, error: "failed" };
+    const blob = await response.blob();
+    return { ok: true, blob, filename: filenameFromDisposition(response.headers.get("content-disposition")) ?? "images.zip" };
+  } catch {
+    return { ok: false, error: "failed" };
+  }
+}
+
+// Saves a fetched file in the browser under the given name, through a temporary link.
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  // Revoked well after the click, so a slow browser has finished saving the file.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

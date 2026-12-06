@@ -823,13 +823,22 @@ describe("getClientLicence", () => {
     const title = await titleOf(imageId);
     const licenceId = await buy(contact, imageId);
 
-    const expected = { id: licenceId, imageId, imageTitle: title, licenceTypeName: "Standard commercial use", priceMinor: 9000, currency: "USD" };
+    const expected = { id: licenceId, imageId, imageTitle: title, licenceTypeName: "Standard commercial use", priceMinor: 9000, currency: "USD", revoked: false };
     expect(await getClientLicence(contact, licenceId)).toMatchObject(expected);
     expect(await getClientLicence(colleague, licenceId)).toMatchObject(expected);
     expect(await getClientLicence(stranger, licenceId)).toBeNull();
     expect(await getClientLicence(contact, crypto.randomUUID())).toBeNull();
     expect(await getClientLicence(contact, "not-a-uuid")).toBeNull();
     await expect(getClientLicence(ida, licenceId)).rejects.toThrow(Forbidden);
+  });
+
+  it("still returns a revoked licence, marked as revoked", async () => {
+    const contact = await newContact();
+    const imageId = await newImage();
+    const licenceId = await buy(contact, imageId);
+    await revoke(imageId, [licenceId]);
+
+    expect(await getClientLicence(contact, licenceId)).toMatchObject({ id: licenceId, revoked: true });
   });
 });
 

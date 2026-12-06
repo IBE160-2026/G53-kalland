@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Alert, Button } from "@digdir/designsystemet-react";
 import { DownloadIcon } from "@/app/_components/shell/icons";
-import { fetchClientCopy } from "./client-download";
+import { fetchClientCopy, saveBlob } from "./client-download";
 
 // Download on an image the client may download (Stories 5.2, 5.3): fetches the client copy, then saves it
 // under the file name the server gave. On a failure nothing is saved and a plain error shows under the
@@ -26,15 +26,7 @@ export function ClientDownloadButton({ imageId, refreshAfter = false }: { imageI
       setError(result.error);
       return;
     }
-    const url = URL.createObjectURL(result.blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = result.filename;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    // Revoked well after the click, so a slow browser has finished saving the file.
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    saveBlob(result.blob, result.filename);
     if (refreshAfter) router.refresh();
   }
 

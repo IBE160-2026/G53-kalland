@@ -105,7 +105,7 @@ export async function listClientLicencesForStaff(actor: Actor, clientId: string)
   return rows.map(toLicenceLogRow);
 }
 
-// What the checkout confirmation shows of one licence.
+// What the checkout confirmation shows of one licence. `revoked` is true once the agency revoked it (FR-25).
 export type ClientLicence = {
   id: string;
   imageId: string;
@@ -114,6 +114,7 @@ export type ClientLicence = {
   priceMinor: number;
   currency: string;
   createdAt: Date;
+  revoked: boolean;
 };
 
 // One licence of the contact's own client, or null when it does not exist or belongs to another client
@@ -130,11 +131,14 @@ export async function getClientLicence(actor: Actor, licenceId: string): Promise
       priceMinor: licences.priceMinor,
       currency: licences.currency,
       createdAt: licences.createdAt,
+      revokedAt: licences.revokedAt,
     })
     .from(licences)
     .innerJoin(licenceTypes, eq(licenceTypes.id, licences.licenceTypeId))
     .where(and(eq(licences.id, licenceId), eq(licences.clientId, actor.clientId)));
-  return row ? { ...row, imageTitle: displayTitle(row.imageTitle) } : null;
+  if (!row) return null;
+  const { revokedAt, ...licence } = row;
+  return { ...licence, imageTitle: displayTitle(licence.imageTitle), revoked: revokedAt !== null };
 }
 
 // What the client Details panel shows of an own image's licence: the licence type, price and date it was
