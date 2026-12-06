@@ -191,4 +191,6 @@
 - [ ] 2026-12-05 [client-overview](937-2026-12-05-16-34-50-client-overview.md) — page test for an Overview licence row whose image is no longer visible; add with Story 5.7
 - [ ] 2026-12-05 [client-overview](937-2026-12-05-16-34-50-client-overview.md) — one e2e run had 14 tests that did not run, cause not captured; watch for a flaky test
 - [ ] 2026-12-05 [revoke-licence](937-2026-12-05-20-05-01-revoke-licence.md) — e2e-test for Revoke-dialogen etter en Conflict mangler (deferred-work.md)
-- [ ] 2026-12-05 [revoke-licence](937-2026-12-05-20-05-01-revoke-licence.md) — story 5.6 står som `review` i sprint-status.yaml selv om PR #117 er merget
+- [x] 2026-12-05 [revoke-licence](937-2026-12-05-20-05-01-revoke-licence.md) — story 5.6 står som `review` i sprint-status.yaml selv om PR #117 er merget (løst 2026-12-06)
+- [ ] 2026-12-06 [merge-coordination](936-2026-12-06-06-57-42-merge-coordination.md) — README test counts are stale ("at story 5.6"); update with the next story's PR
+- [ ] 2026-12-06 [merge-coordination](936-2026-12-06-06-57-42-merge-coordination.md) — `tests/e2e/library.spec.ts:412` timed out in CI on PR #118 waiting for the second tab's file-row image; flaky, not fixed
