@@ -37,7 +37,7 @@ export const CONTACT_NAME_MAX = 200;
 export const EMAIL_MAX = 320;
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PHONE_SHAPE = /^[0-9 +()-]{5,30}$/;
 
 // A phone number, already trimmed, is 5–30 characters of digits, spaces, +, -, ( and ).
@@ -59,14 +59,18 @@ function isContact(contactId: string) {
   return and(eq(users.id, contactId), eq(users.role, "contact"));
 }
 
-// Checks and normalises the form's values. Throws Validation with the first wrong field's key.
-function checkContactInput(input: ContactInput): { name: string; email: string; phone: string | null } {
+// Checks and normalises a person form's values (a contact's, or a staff user's with their own error keys).
+// Throws Validation with the first wrong field's key from `errors`.
+export function checkContactInput(
+  input: ContactInput,
+  errors: Record<ContactField, string>,
+): { name: string; email: string; phone: string | null } {
   const name = input.name.trim();
-  if (name.length === 0 || name.length > CONTACT_NAME_MAX) throw new Validation(CONTACT_FIELD_ERRORS.name);
+  if (name.length === 0 || name.length > CONTACT_NAME_MAX) throw new Validation(errors.name);
   const email = normaliseEmail(input.email);
-  if (email.length > EMAIL_MAX || !EMAIL_SHAPE.test(email)) throw new Validation(CONTACT_FIELD_ERRORS.email);
+  if (email.length > EMAIL_MAX || !EMAIL_SHAPE.test(email)) throw new Validation(errors.email);
   const phone = input.phone.trim();
-  if (phone !== "" && !isValidPhone(phone)) throw new Validation(CONTACT_FIELD_ERRORS.phone);
+  if (phone !== "" && !isValidPhone(phone)) throw new Validation(errors.phone);
   return { name, email, phone: phone === "" ? null : phone };
 }
 
@@ -99,7 +103,7 @@ export async function createContact(
   input: ContactInput,
 ): Promise<{ contactId: string; link: SetupLink }> {
   assertStaff(actor);
-  const values = checkContactInput(input);
+  const values = checkContactInput(input, CONTACT_FIELD_ERRORS);
   if (!UUID_SHAPE.test(clientId)) throw new NotFound();
   try {
     // A transaction of its own, or a savepoint inside the caller's, so a duplicate leaves the caller's usable.
@@ -139,7 +143,7 @@ export async function newContactSetupLink(tx: Tx, actor: Actor, contactId: strin
 // recorded in the action log in the same transaction (or savepoint).
 export async function updateContact(tx: Tx, actor: Actor, contactId: string, input: ContactInput): Promise<void> {
   assertStaff(actor);
-  const values = checkContactInput(input);
+  const values = checkContactInput(input, CONTACT_FIELD_ERRORS);
   if (!UUID_SHAPE.test(contactId)) throw new NotFound();
   try {
     await tx.transaction(async (inner) => {

@@ -13,18 +13,19 @@ export default async function EditContactPage({ params }: PageProps<"/clients/[i
   const { id, contactId } = await params;
   const client = await loadClient(actor, id);
   const contact = await loadContact(actor, client, contactId);
-  const t = await getTranslations("contacts.form");
+  const t = await getTranslations("contacts");
 
   return (
     <PageMain>
       <Heading level={1} className="page-title">
-        {t("editTitle", { name: contact.name })}
+        {t("form.editTitle", { name: contact.name })}
       </Heading>
       <ContactForm
         action={updateContactAction.bind(null, client.id, contact.id)}
         initial={{ name: contact.name, email: contact.email, phone: contact.phone ?? "" }}
         cancelHref={`/clients/${client.id}`}
-        clientName={client.name}
+        backLabel={t("backTo", { client: client.name })}
+        namespace="contacts"
       />
     </PageMain>
   );

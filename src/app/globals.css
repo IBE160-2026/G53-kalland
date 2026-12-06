@@ -1977,3 +1977,15 @@ li.wall-details .panel-loupe {
     scroll-behavior: auto !important;
   }
 }
+/* Settings → Staff users (Story 2.6): the contact rows' layout, below the AI section. */
+.staff-users {
+  margin-top: 40px;
+}
+.staff-users-count {
+  color: var(--ds-color-neutral-text-subtle);
+  font-size: 0.875rem;
+}
+.staff-users-note {
+  color: var(--ds-color-neutral-text-subtle);
+  font-size: 0.875rem;
+}

@@ -10,6 +10,7 @@ import { requireStaff } from "@/modules/auth";
 import { formatPrice, listClientLicencesForStaff } from "@/modules/licences";
 import { formatOsloDateTime } from "@/modules/shared/time";
 import { LicenceStatus } from "../../licences/licence-status";
+import { newSetupLinkAction, setContactStatusAction } from "../contact-actions";
 import { ContactStatusForm } from "../contact-status-form";
 import { loadClient } from "../load-client";
 import { ContactRow } from "../contact-row";
@@ -100,8 +101,11 @@ export default async function ClientPage({ params }: PageProps<"/clients/[id]">)
             {contacts.map((contact) => (
               <ContactRow
                 key={contact.id}
-                contactId={contact.id}
+                personId={contact.id}
+                idName="contactId"
                 name={contact.name}
+                setupLinkAction={newSetupLinkAction}
+                namespace="contacts"
                 who={
                   <span className="contact-who">
                     <span className="contact-name">{contact.name}</span>
@@ -123,9 +127,12 @@ export default async function ClientPage({ params }: PageProps<"/clients/[id]">)
                     </Button>
                     <ContactStatusForm
                       key={contact.status}
-                      contactId={contact.id}
+                      personId={contact.id}
+                      idName="contactId"
                       name={contact.name}
                       status={contact.status}
+                      action={setContactStatusAction}
+                      namespace="contacts"
                     />
                   </>
                 }

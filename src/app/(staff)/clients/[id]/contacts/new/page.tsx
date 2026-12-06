@@ -10,18 +10,19 @@ import { loadClient } from "../../../load-client";
 export default async function NewContactPage({ params }: PageProps<"/clients/[id]/contacts/new">) {
   const actor = await requireStaff();
   const client = await loadClient(actor, (await params).id);
-  const t = await getTranslations("contacts.form");
+  const t = await getTranslations("contacts");
 
   return (
     <PageMain>
       <Heading level={1} className="page-title">
-        {t("addTitle", { client: client.name })}
+        {t("form.addTitle", { client: client.name })}
       </Heading>
       <ContactForm
         action={createContactAction.bind(null, client.id)}
         initial={{ name: "", email: "", phone: "" }}
         cancelHref={`/clients/${client.id}`}
-        clientName={client.name}
+        backLabel={t("backTo", { client: client.name })}
+        namespace="contacts"
       />
     </PageMain>
   );
