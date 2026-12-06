@@ -1162,10 +1162,73 @@ Template:
 
 ## D-108: Discard draft is offered only in the Library menu and is a hard delete
 - **Date:** 2026-12-06
-- **Status:** Accepted
+- **Status:** Accepted, amended by D-111 (a discard now leaves an action log entry)
 - **Context:** Story 3.12 (FR-20) lets staff permanently discard a draft that was never published, but does not say where the action sits, whether archived drafts can be discarded, or whether a trace is kept.
 - **Alternatives:** Discard on the Upload page as well; allow discarding archived images that were never published; a soft delete or an audit log line for each discard.
 - **Decision:** "Discard draft" is offered only in the Library Details panel's More actions menu (panel and full page), for a `draft` with `publishedAt` null that is ready or failed. Archived images are refused; staff restore them first. The image row is hard-deleted, the foreign-key cascades remove its file version, keywords, client list and generation records, and media then deletes its files. No audit log line is written.
 - **Rationale:** The UX direction mockup puts "archive, discard draft" in the details panel's more-actions menu, next to Archive. Keeping the rule to "a draft" matches the story's acceptance criteria. Freeing the hash for a re-upload (SC-12) needs the file version row gone. No other staff action writes an audit log in v1.
 - **Consequences:** A discard cannot be undone or traced afterwards. Staff who find a bad draft on the Upload page open it in the Library to discard it. An empty batch stays after its last image is discarded.
 - **Trace:** Story 3.12, PR #124, [spec](../../_bmad-output/implementation-artifacts/spec-3-12-staff-discard-a-draft-that-was-never-published.md), [session log](sessions/2026-12-06-discard-draft.md)
+
+## D-109: Experiment: the if-time stories run unattended with bmad-loop on their own branch
+- **Date:** 2026-12-06
+- **Status:** Accepted (experiment)
+- **Context:** The committed stories, 6.3 and 3.12 are merged, and 12-07 to 12-10 remain before the code freeze. Marthe wants to test how well Claude can build the rest of the if-time list (2.7 → 6.1 → 2.5 → 5.8 → 2.6 → 6.2, D-100) with no human in the loop. That conflicts with the usual workflow: the user approves every spec and every `/wrap-up` proposal before anything is committed.
+- **Alternatives:** Semi-autonomous: Claude stops for spec approval and the wrap-up ok, and implements and reviews on its own in between. Or keep building story by story by hand.
+- **Decision:** Run the `bmad-loop` orchestrator, one story per run in the order above, with `gates.mode = "none"`, `scm.isolation = "worktree"` and `target_branch = "chore/auto-loop"`. Each story is built and reviewed by `bmad-build-auto` sessions in its own worktree and branch, checked with the README's full test command (Playwright with `--retries=1` in the loop only, because of the known flaky `find-images` filter test), and merged locally into `chore/auto-loop`, never into `main`. Sessions run with `--permission-mode bypassPermissions`. Nothing reaches `main` until Marthe has reviewed the branch and decided, story by story, what to keep through normal PRs.
+- **Rationale:** A separate integration branch keeps `main` and the freeze plan safe whatever the loop does, and makes the experiment easy to compare and throw away. The loop's run journals, specs with their review triage, and the prompt logs record what the AI decided on its own, which is process evidence in itself.
+- **Consequences:** Specs and review triage are not approved by a human before commit; the review of `chore/auto-loop` replaces those approvals. The loop's setup (hooks, relay script) lives only on `chore/auto-loop`. Stories that fail or escalate are parked for `bmad-loop resolve`. The run outcome and Marthe's assessment get their own session log and, for any story kept, a D-entry.
+- **Trace:** `chore/auto-loop` commit `e57385b`, `.bmad-loop/` run journals in `../g53-kalland-auto-loop`
+
+## D-110: A contact selects several images for a ZIP on the Licences tab only
+- **Date:** 2026-12-06
+- **Status:** Accepted
+- **Context:** Story 5.8 (FR-37) ran unattended in the bmad-loop experiment (D-109). Its review found that a selection on the Licences tab only reaches licensed images, so own images without a licence (restricted free images) cannot be put in a ZIP from the UI. The loop stopped with an intent gap and three questions: where to select, whether unlicensed own images must be selectable, and whether to keep the Licences-tab selection.
+- **Alternatives:** A checkbox per tile or a selection mode on My images; a "Download all n on this page as ZIP" on My images.
+- **Decision:** Select on the client Licences tab only, with a ZIP button on the checkout confirmation as well. Own images without a licence are not selectable in the UI for v1. The ZIP route still accepts a free image without a licence and records its free licence, proven by route tests. The ZIP library is `yazl` 3.3.1, as the architecture names for FR-37. Chosen by Marthe on Claude's recommendation.
+- **Rationale:** It is the smallest change before the 12-10 freeze: the server side and the Licences-tab UI were already built and tested in the loop's first attempt. Multi-select on image walls would break the single-select tile pattern and has no UX design.
+- **Consequences:** A contact given many restricted free images still downloads them one at a time until each has a licence. The re-run starts from the attempt-1 code and adds four small fixes from its first review.
+- **Trace:** Story 5.8, `spec-5-8-contacts-download-several-images-as-one-zip.md` (Spec Change Log 2026-12-06), bmad-loop run `20261206-124719-8241`, D-109
+
+## D-111: A discarded draft leaves an entry in the action log (amends D-108)
+- **Date:** 2026-12-06
+- **Status:** Accepted
+- **Context:** D-108 made discarding a draft a hard delete with "no audit log line", because no staff action wrote an audit log in v1. Story 6.1 (built by bmad-loop, D-109) added the action log, and its spec lists `image.discard` among the recorded actions; the loop's code records it. The review of `chore/auto-loop` found the contradiction, which no decision covered.
+- **Alternatives:** Keep D-108 as written and take `image.discard` out of 6.1; or keep the logging and amend D-108.
+- **Decision:** Keep the logging. A discard is still a hard delete of the image and its files, but it writes one `image.discard` entry (actor, image id, title or filename as the label) in the same transaction. The entry outlives the image, since the log has no foreign keys.
+- **Rationale:** FR-42a and the epic 6 context name a draft discard as an important action; the entry holds no image data, so it does not undo the point of a hard delete (SC-12: the hash is free for a re-upload). Claude's recommendation in the review; Marthe accepted the plan.
+- **Consequences:** D-108's "No audit log line is written" and "cannot be traced afterwards" no longer hold. Ships with the Story 6.1 PR. The README line saying draft discarding is not built is fixed in that PR.
+- **Trace:** Story 6.1, spec-6-1 (Spec Change Log 2026-12-06), [session log](sessions/2026-12-06-auto-loop-review.md)
+
+## D-112: Action log entries keep what changed in a `details` column
+- **Date:** 2026-12-06
+- **Status:** Accepted
+- **Context:** The review of Story 6.1 (D-109) found that an entry holds only a label: a status change does not say deactivate or reactivate, a licence settings save has no prices, a revoke has no reason, and a ZIP download looks like a single one. The table is append-only, so details cannot be added to old entries later, and FR-42b (the log view, Story 6.4) will need them.
+- **Alternatives:** Add the column later in a new migration (entries written until then have none); one column per detail; a nullable `jsonb` column.
+- **Decision:** A nullable `details jsonb`, added in migration 0017 itself, before it reaches `main`. `record` takes an optional typed `ActionDetails`: the new status for client, contact and user status changes; reason and credit flag for a revoke; currency, price before and after, and the new text version for licence settings (only what changed); staff or client copy, single or ZIP, for a download. Null for other actions, and never a secret.
+- **Rationale:** Editing 0017 now costs nothing, since no database outside test and review stacks has it. One `jsonb` column keeps the table narrow while the actions need different fields. Claude's recommendation; Marthe chose to start with it.
+- **Consequences:** Ships in the Story 6.1 PR, with the snapshots 0017–0019 updated. Whether `image.access_change` gets details (old and new visibility and price) is open.
+- **Trace:** Story 6.1, spec-6-1 (Spec Change Log 2026-12-06), [session log](sessions/2026-12-06-auto-loop-review.md)
+
+## D-113: The loop's stories reach `main` one PR at a time, in build order, after a human review
+- **Date:** 2026-12-06
+- **Status:** Accepted
+- **Context:** D-109 left open how the six stories bmad-loop built on `chore/auto-loop` reach `main`. The review (code review with an acceptance audit per spec, the README tests, manual browser tests) found no broken acceptance criterion, but migrations 0017–0019 and the code of 6.1, 2.6, 6.2 and 5.8 depend on each other, Drizzle applies only migrations newer than the last one applied, and each story had review findings of its own.
+- **Alternatives:** Merge `chore/auto-loop` into `main` as one PR; drop the experiment and rebuild by hand; one story PR each.
+- **Decision:** Keep all six stories. Each goes to `main` as its own `story/<x>` PR, cherry-picked from the loop commit onto a fresh worktree, in the order 2.7 → 6.1 → 2.5 → 2.6 → 6.2 → 5.8, with that story's review fixes, the commit message reworded to `[S-x.y]`, and changes outside the story taken out. The out-of-scope find-images test fix went first, as its own PR. `chore/auto-loop` itself never gets a PR.
+- **Rationale:** Story PRs keep the usual traceability (story, tests, AI suggestions) and keep the migrations in timestamp order. The fixes are small, so this fits before the 12-10 freeze.
+- **Consequences:** PR #126 (test fix) and #127 (2.7) are merged. The rest follow in later sessions. Smaller findings go to `deferred-work.md`.
+- **Trace:** D-109, PR #126, PR #127, [session log](sessions/2026-12-06-auto-loop-review.md)
+
+## D-114: The loop's remaining stories land on `main` without human review; CI is the gate
+- **Date:** 2026-12-06
+- **Status:** Accepted (amends D-109 and D-113)
+- **Context:** D-109 kept everything bmad-loop built off `main` until Marthe had reviewed it. D-113 then set the route: one story PR at a time, with each story's review fixes and a human review. 2.7 went that way (#127). Four days remain before the 12-10 freeze, and stories 6.1, 2.5, 5.8, 2.6 and 6.2 were still on `chore/auto-loop`.
+- **Alternatives:** Follow D-113 (human review and review fixes per story, in later sessions); or leave the stories off `main`, so they take their PRD fallback.
+- **Decision:** Land the five stories in the order 6.1 → 2.5 → 5.8 → 2.6 → 6.2, fully automated. Claude cherry-picks each loop commit onto a fresh worktree from `main` and resolves text conflicts. It may make a minimal fix so the README tests pass, then opens the PR and merges with `finish.sh`, all without asking in between. There are no human walkthroughs and no code review: the README test command and CI are the gate. A story is skipped if a conflict needs a product decision, if tests still fail after a minimal fix, or if CI fails twice.
+- **Rationale:** Marthe's choice, given in the task prompt for this session. It tests how far the loop's output gets with CI as the only check, and it gets the stories onto `main` before the freeze.
+- **Consequences:**
+  - All five are merged (#128–#132), and none was skipped.
+  - The review fixes D-113 meant to ship with them did not ship, and neither did D-112's `details` column: 0017 is on `main` without it, so adding it now needs a new migration. Both are open items.
+  - This entry was meant to be D-111, but that number was taken by a parallel session. The five commit messages say D-111; the PR descriptions were corrected to D-114.
+- **Trace:** PRs #128–#132, D-109, D-112, D-113, [session log](sessions/2026-12-06-land-auto-loop-stories.md)
