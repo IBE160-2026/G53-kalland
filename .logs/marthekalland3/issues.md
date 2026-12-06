@@ -139,7 +139,7 @@
 - [x] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — flaky e2e: `a11y.spec.ts:205` (axe `document-title`, Upload with a file row) failed once in CI on PR #92 (løst 2026-12-05, PR #106)
 - [ ] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — flaky e2e: `walls.spec.ts:70` (tile opens with Enter, closes with Space at 1024 px) failed once in CI on PR #92
 - [ ] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — Library Archive/Restore refreshes on a Conflict outside the transition (same race as the stale-tab save); not changed
-- [ ] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — flaky e2e: find-images "filters apply at once" (from 4.5) still unexplained
+- [x] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — flaky e2e: find-images "filters apply at once" (from 4.5) still unexplained (løst 2026-12-06, #126)
 - [x] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — check story 5.4 by hand with `docker compose up`: Jonas opens Licences, sees the seeded licences, opens the terms; check the table at 360 px (løst 2026-12-05: [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md))
 - [ ] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — client licence history has no paging; adopt Story 5.5's table pager
 - [ ] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — no page test renders a non-visible licence row as plain text or "Given by the agency"; add with 5.7's revoke / a staff-grant flow
@@ -192,12 +192,29 @@
 - [ ] 2026-12-05 [client-overview](937-2026-12-05-16-34-50-client-overview.md) — one e2e run had 14 tests that did not run, cause not captured; watch for a flaky test
 - [ ] 2026-12-05 [revoke-licence](937-2026-12-05-20-05-01-revoke-licence.md) — e2e-test for Revoke-dialogen etter en Conflict mangler (deferred-work.md)
 - [x] 2026-12-05 [revoke-licence](937-2026-12-05-20-05-01-revoke-licence.md) — story 5.6 står som `review` i sprint-status.yaml selv om PR #117 er merget (løst 2026-12-06)
-- [ ] 2026-12-06 [merge-coordination](936-2026-12-06-06-57-42-merge-coordination.md) — README test counts are stale ("at story 5.6"); update with the next story's PR
+- [x] 2026-12-06 [merge-coordination](936-2026-12-06-06-57-42-merge-coordination.md) — README test counts are stale ("at story 5.6"); update with the next story's PR (løst 2026-12-06)
 - [ ] 2026-12-06 [merge-coordination](936-2026-12-06-06-57-42-merge-coordination.md) — `tests/e2e/library.spec.ts:412` timed out in CI on PR #118 waiting for the second tab's file-row image; flaky, not fixed
 - [ ] 2026-12-05 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — settings tests leave their own tenants behind, so `migrate.test.ts` only checks that the default tenant exists (deferred-work.md)
 - [ ] 2026-12-05 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — try the Settings page by hand with a real Anthropic key and Claude chosen
-- [ ] 2026-12-06 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — set Story 6.3 to `done` in `sprint-status.yaml` after PR #122 is merged
+- [x] 2026-12-06 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — set Story 6.3 to `done` in `sprint-status.yaml` after PR #122 is merged (løst 2026-12-06)
 - [ ] 2026-12-06 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — flaky e2e `walls.spec.ts:99` (Enter opens, Space closes at 1024 px) failed again in CI on PR #122; same test as the 2026-11-30 item
 - [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — check in a browser whether a discard from the full image page flashes Not found before the Library (deferred-work.md, unverified)
 - [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — no test that `discardDraft` survives a failed file deletion (deferred-work.md)
 - [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — no test that a discard from Library page 2 returns to page 2 (deferred-work.md)
+- [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — review `chore/auto-loop` (code review, README tests, manual browser tests of 2.7, 6.1, 2.5, 5.8, 2.6, 6.2) before any story goes to `main` (løst 2026-12-06)
+- [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 2.7 changed the flaky `find-images` "filters apply at once" test outside its scope (retry until hydrated); check the fix, which may close the 2026-11-30 item (løst 2026-12-06, #126)
+- [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — remove the stray `user_skill_level` line 2.7 added to `_bmad/config.toml` (løst 2026-12-06, left out of #127)
+- [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — reword the loop's commit messages (`[S-2-7-repeated-…]`) to `[S-x.y]` in the PRs (løst 2026-12-06)
+- [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — migrations 0016–0019 and `auth/sessions.ts` (2.7, 2.6) depend on build order; take stories to `main` in that order or regenerate migrations (løst 2026-12-06)
+- [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 6.1 adds an action log, which D-108 assumed did not exist; decide whether a discard is logged (løst 2026-12-06, D-111)
+- [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — review the change 2.5 made to `access/client-images.ts` (visibility × price) (løst 2026-12-06)
+- [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — take 6.1 to `main` with the `details` column (uncommitted on `chore/auto-loop`), then 2.5, 2.6, 6.2, 5.8 in that order — landed without the `details` column, see new item (løst 2026-12-06)
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 5.8: the checkout confirmation's ZIP includes images the client can no longer see, so it always fails; filter like the Licences tab
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 2.6: hide Deactivate for the last active staff user, refuse or confirm self-deactivation, no log entry for an unchanged status
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 6.2: "Licence settings saved." stays after later edits; clear it on change
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — add to deferred-work.md: ZIP holds the client lock during the build, old `login_attempts` rows never cleaned, Windows-safe ZIP names, licence-settings stale save, client card 48-image cap
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — decide whether `image.access_change` gets details (old/new visibility and price)
+- [ ] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — `details` column (D-112) is not on `main`: 0017 merged without it; decide on a new migration 0020 or dropping it (uncommitted in `../g53-kalland-auto-loop`)
+- [ ] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — README cut table still lists rank 12 FR-20 Discarding drafts as not built, though 3.12 is merged
+- [ ] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — `deferred-work.md` DW-3 status says "D-111"; the right ID is D-114
+- [ ] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — flaky unit race: `failInterruptedGenerations` can hit any test that creates a `queued` image; check other tests for it (fixed in `upload/actions.test.ts`, #131)
