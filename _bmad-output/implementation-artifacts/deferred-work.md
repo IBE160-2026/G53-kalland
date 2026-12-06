@@ -253,7 +253,9 @@ origin: code review of spec-6-2-staff-set-the-licence-price-and-text.md, 2026-12
 location: src/app/(staff)/settings/licence-settings-form.tsx
 severity: low
 reason: The success message is not cleared when a field changes, so it claims unsaved edits are saved. Clear it on change. Found by the review session after the loop run; the story landed without the fix (D-114).
-status: open
+status: done 2026-12-06
+resolution: resolved by sweep bundle dw-licence-settings-saved-message
+resolution-undo: 1f270ef0b0e9cb2cfde70f9f5342483f2558709568b5aee6a499e3d5017ffa9e 2026-12-06 7374617475733a206f70656e
 
 ### DW-11: The README's cut table still lists rank 12 FR-20 Discarding drafts as not built.
 origin: landing of the loop stories on main, 2026-12-06
@@ -284,4 +286,12 @@ location: src/app/(staff)/clients/client-form.tsx:50
 source_spec: `spec-dw-4-settings-form-error-describedby.md`
 severity: low
 reason: Same pattern as DW-4, not touched by this bundle (the intent names only the two Settings forms). node_modules/@digdir/designsystemet-web/dist/esm/field/field.js appends author ids not in its previous list after its own, so a refused field with a Field.Description (e.g. the client org number) repeats the error id. Sites: src/app/(staff)/clients/client-form.tsx:50, src/app/(staff)/clients/contact-form.tsx:76, src/app/(staff)/library/metadata-fields.tsx:81, src/app/(staff)/upload/draft-editor.tsx:205, src/app/setup/[token]/set-password-form.tsx:28, src/app/(staff)/licences/licence-filters.tsx:69. Found by the blind-hunter and verification-gap layers.
+status: open
+
+### DW-15: The AI settings form keeps "AI settings saved." (or the saved-key message) visible after a later edit, the same defect DW-10 fixes in the licence form.
+origin: spec-deferred 0fa6143c56fe
+location: src/app/(staff)/settings/ai-settings-form.tsx:80
+source_spec: `spec-dw-10-licence-settings-saved-message.md`
+severity: low
+reason: src/app/(staff)/settings/ai-settings-form.tsx:59-61 `set(field)` only updates values, and the key input's onChange only sets the key; the status (lines ~80-92) shows `t("saved")` / `t("savedKey")` whenever `!pending && !removing && state.saved`. Nothing clears it on change. Pre-existing; the DW-10 intent names only the licence form. Found by the blind-hunter layer.
 status: open

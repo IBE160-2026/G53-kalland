@@ -169,17 +169,39 @@ test("staff who save a price of 0 and an empty licence text see both inline erro
   await expect(text).toHaveValue(savedText);
 });
 
-test("staff who save the licence settings unchanged see the saved status, and the price stays", async ({ page }) => {
+test("staff who save the licence settings see the saved status, which hides once a field is edited and shows again on the next save", async ({ page }) => {
   await loginAs(page, fixtureUsers.ida);
   await page.goto("/settings");
   const section = page.getByRole("region", { name: message("settings.licence.title") });
   const price = section.getByLabel(message("settings.licence.price.label", { currency: "USD" }));
+  const text = section.getByLabel(message("settings.licence.text.label"));
   await expect(price).toHaveValue("90");
+  const savedText = await text.inputValue();
+  const save = section.getByRole("button", { name: message("settings.licence.save") });
+  const status = section.getByRole("status");
   // Nothing changed, so nothing is written: the other tests' 90 USD stays.
-  await section.getByRole("button", { name: message("settings.licence.save") }).click();
-  await expect(section.getByRole("status")).toHaveText(message("settings.licence.saved"));
+  await save.click();
+  await expect(status).toHaveText(message("settings.licence.saved"));
+
+  // An edit after the save hides the message at once, even when the edit is undone (DW-10).
+  await price.fill("91");
+  await expect(status).toHaveText("");
+  await price.fill("90");
+  await expect(status).toHaveText("");
+  // The next save shows it again; the values are the saved ones, so nothing is written.
+  await save.click();
+  await expect(status).toHaveText(message("settings.licence.saved"));
+
+  await text.fill(`${savedText} edited`);
+  await expect(status).toHaveText("");
+  await text.fill(savedText);
+  await expect(status).toHaveText("");
+  await save.click();
+  await expect(status).toHaveText(message("settings.licence.saved"));
+
   await page.reload();
   await expect(price).toHaveValue("90");
+  await expect(text).toHaveValue(savedText);
 });
 
 test("a contact gets 403 on Settings with no settings data, and has no Settings link", async ({ page }) => {
