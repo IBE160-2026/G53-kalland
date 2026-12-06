@@ -1,4 +1,4 @@
-import { Heading, Link, Table, Tag, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@digdir/designsystemet-react";
+import { Heading, Link, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@digdir/designsystemet-react";
 import NextLink from "next/link";
 import { getTranslations } from "next-intl/server";
 import { EmptyState, PageMain } from "@/app/_components/shell/shell";
@@ -15,6 +15,7 @@ import {
 } from "@/modules/licences";
 import { formatOsloDateTime } from "@/modules/shared/time";
 import { LicenceFilters, type FilterClient } from "./licence-filters";
+import { LicenceStatus } from "./licence-status";
 import { LicencesPagination } from "./licences-pagination";
 
 // The staff Licences tab (FR-41, UX-DR-42, UX-DR-47): the transaction log, newest first and 50 a page, from
@@ -82,25 +83,7 @@ export default async function LicencesPage({ searchParams }: PageProps<"/licence
                     <TableCell>{t(`sources.${row.source}`)}</TableCell>
                     <TableCell>{formatOsloDateTime(row.createdAt)}</TableCell>
                     <TableCell>
-                      {row.revokedAt ? (
-                        <div className="licence-status">
-                          <span className="licence-status-tags">
-                            <Tag data-color="danger" data-size="sm">
-                              {t("statusRevoked")}
-                            </Tag>
-                            {row.creditFlagged && (
-                              <Tag data-color="warning" data-size="sm">
-                                {t("statusCreditFlagged")}
-                              </Tag>
-                            )}
-                          </span>
-                          <span className="licence-status-detail">
-                            {t("statusRevokedBy", { name: row.revokedByName ?? "", date: formatOsloDateTime(row.revokedAt), reason: row.revokeReason ?? "" })}
-                          </span>
-                        </div>
-                      ) : (
-                        t("statusActive")
-                      )}
+                      <LicenceStatus row={row} />
                     </TableCell>
                   </TableRow>
                 ))}

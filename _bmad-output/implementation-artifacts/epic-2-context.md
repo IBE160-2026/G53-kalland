@@ -43,10 +43,10 @@ Give staff the client register and account administration that sit next to the i
 - **Idempotency:** unique constraints where a natural key exists; creates without one (e.g. a client) carry a form nonce stored with a unique index. Races (e.g. last active staff user) prevented by conditional updates.
 - **Deletes:** foreign keys `on delete restrict`; there is no delete path for clients or users.
 - **Errors:** modules throw `NotFound`, `Forbidden`, `Conflict`, `Validation`, `Locked` with message keys; one shared helper maps them to HTTP status / form state and the fixed texts.
-- **Conventions:** UUID v7 ids (never sequential in URLs); `tenantId` NOT NULL on users and clients via `DEFAULT_TENANT_ID`; `timestamptz` UTC shown in Europe/Oslo; tables snake_case plural; pino logging that never logs passwords, tokens or setup links. Migrations via `drizzle-kit generate`, forward-only.
-- **Guard test:** discovers every staff Route Handler and staff page from the route tree (not a hand-kept list) and calls each as a logged-in contact expecting 403 and no data; calls every exported module write function with a contact `Actor` expecting `Forbidden`, failing if a new write function lacks a role assertion.
-- **Client card (bonus):** visible images must be computed with the access module's single "visible to client X" condition so the count matches the client's own view; licence history includes revoked licences.
-- **Tests:** access/mutation tests run against a real database using the shared seed fixture and `loginAs`; state-changing tests create their own rows through fixture factories, never the matrix rows.
+- **Conventions:** UUID v7 ids; `tenantId` NOT NULL on users and clients via `DEFAULT_TENANT_ID`; `timestamptz` UTC shown in Europe/Oslo; snake_case plural tables; pino logging never logs passwords, tokens or setup links; migrations via `drizzle-kit generate`, forward-only.
+- **Guard test:** discovers every staff Route Handler and page from the route tree (not a hand-kept list), calls each as a contact expecting 403 and no data; calls every exported module write function with a contact `Actor` expecting `Forbidden`, failing if a new write function lacks a role assertion.
+- **Client card (bonus):** a page may call several module read functions (e.g. accounts for the client and contacts, access for visible images, licences for history) rather than building an aggregator. Visible images use the access module's single "visible to client X" condition (published and public, or restricted with the client listed, or owned) so the count matches the client's own view; licence history includes revoked licences, marked.
+- **Tests:** run against a real database with the shared seed fixture and `loginAs`; state-changing tests create their own rows through fixture factories, never the matrix rows.
 
 ## UX & Interaction Patterns
 
@@ -61,9 +61,9 @@ Give staff the client register and account administration that sit next to the i
 
 ## Cross-Story Dependencies
 
-- Builds on Epic 1's auth module, guards, `Actor`, session handling, seed fixture and `loginAs` (Story 1.2) and the staff shell with the Clients tab (Story 1.3).
-- 2.1 (clients) precedes 2.2 (contacts belong to a client); 2.3 hooks setup-link creation into contact creation from 2.2 and is reused by 2.6 for staff users.
-- 2.4 covers all staff routes built so far and must keep catching new ones automatically in later epics.
-- 2.5 depends on 2.1/2.2 plus the access module's visibility condition and licences from Epic 1 (and Epic 5's licence history).
-- 2.7 extends the Epic 1 login flow; it is required before rollout (rollout gate) even if cut from v1.
-- If the action log (FR-42a, Epic 6) is built, client/user changes and setup-link creation are recorded through `activity.record(tx, …)` in the same transaction.
+- Builds on Epic 1's auth module, login flow, guards, `Actor`, sessions, seed fixture and `loginAs`, and the staff shell with the Clients tab.
+- 2.1 precedes 2.2; 2.3 hooks setup-link creation into contact creation and is reused by 2.6 for staff users.
+- 2.4 covers all staff routes so far and must keep catching new ones in later epics.
+- 2.5 depends on 2.1/2.2, the access module's visibility condition and licences (Epic 1, licence history from Epic 5).
+- 2.7 extends the Epic 1 login flow; the rollout gate requires it even if cut from v1.
+- The action log (Story 6.1) is now built: client/user changes and setup-link creation are recorded through `activity.record(tx, …)` in the same transaction as the write.

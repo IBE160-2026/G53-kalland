@@ -18,6 +18,7 @@ import {
   countOwnImages,
   getClientImage,
   listClientImages,
+  listVisibleImagesForStaff,
   parseClientQuery,
   visibleImageIds,
   type ClientFilters,
@@ -412,6 +413,52 @@ describe("visibleImageIds", () => {
     expect(await visibleImageIds(holder, [id])).toEqual(new Set([id]));
     await revokeLicences(ida, { imageId: id, licenceIds: [licence.id], reason: "Access test" });
     expect(await visibleImageIds(holder, [id])).toEqual(new Set());
+  });
+});
+
+// Story 2.5: the staff client card reads the client's visible images through the same visibleTo condition.
+describe("listVisibleImagesForStaff", () => {
+  // The client's first Find images page and the staff list, read while no other test file published in
+  // between: an attempt counts only when the client's page is the same before and after the staff read.
+  async function readBoth(client: "listed" | "other", limit?: number) {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const before = await listClientImages(contacts[client], { page: 1 });
+      const staff = await listVisibleImagesForStaff(ida, clientIds[client], limit);
+      const after = await listClientImages(contacts[client], { page: 1 });
+      const same = before.total === after.total && before.items.map((item) => item.id).join() === after.items.map((item) => item.id).join();
+      if (same) return { client: after, staff };
+    }
+    throw new Error("Other test files kept publishing; no stable read.");
+  }
+
+  it.each(["listed", "other"] as const)("gives staff the %s client's own Find images ids, total and own flags", async (client) => {
+    const { client: own, staff } = await readBoth(client);
+    expect(staff.total).toBe(own.total);
+    expect(staff.items.map((item) => item.id)).toEqual(own.items.map((item) => item.id));
+    expect(staff.items.map((item) => item.own)).toEqual(own.items.map((item) => item.own));
+    // Every access row the client may see is counted, archived and internal licensed ones included (A10, A12).
+    const visibleRows = ROWS.filter((row) => EXPECTED[row.row][client] !== null).map((row) => ids.get(row.row));
+    const all = await listVisibleImagesForStaff(ida, clientIds[client], 100000);
+    expect(all.items.map((item) => item.id)).toEqual(expect.arrayContaining(visibleRows));
+    for (const row of ROWS.filter((r) => EXPECTED[r.row][client] === null)) {
+      expect(all.items.map((item) => item.id)).not.toContain(ids.get(row.row));
+    }
+  });
+
+  it("truncates the items to the limit but counts them all, with a title and a never-empty alt", async () => {
+    const { client: own, staff } = await readBoth("listed", 2);
+    expect(staff.items).toHaveLength(2);
+    expect(staff.total).toBe(own.total);
+    expect(staff.items.map((item) => item.id)).toEqual(own.items.slice(0, 2).map((item) => item.id));
+    for (const item of staff.items) {
+      expect(item.title.trim()).not.toBe("");
+      expect(item.alt.trim()).not.toBe("");
+    }
+  });
+
+  it("gives nothing for an id that is not a UUID, and is refused to a contact", async () => {
+    expect(await listVisibleImagesForStaff(ida, "not-a-uuid")).toEqual({ total: 0, items: [] });
+    await expect(listVisibleImagesForStaff(contacts.listed, clientIds.listed)).rejects.toThrow(Forbidden);
   });
 });
 

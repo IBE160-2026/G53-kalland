@@ -46,15 +46,10 @@ function licenceLogCondition(filters: LicenceLogFilters): SQL | undefined {
   );
 }
 
-// The transaction log for staff: the licences matching the filters, newest first, 50 a page. A page past
-// the end gives the last page.
-export async function listLicences(actor: Actor, query: LicenceLogQuery): Promise<LicenceLogPage> {
-  assertStaff(actor);
-  const db = getDb();
-  const where = licenceLogCondition(query.filters);
-  const [{ total }] = await db.select({ total: count() }).from(licences).where(where);
-  const { page, pageCount, offset } = licenceLogPageWindow(query.page, total);
-  const rows = await db
+// The licence log's rows with their joins (client, licence type, contact, revoker), from the facts stored
+// with each licence. Shared by the Licences tab and the client card, so both show the same facts.
+function selectLicenceLogRows(db: Tx) {
+  return db
     .select({
       id: licences.id,
       clientName: clients.name,
@@ -75,11 +70,39 @@ export async function listLicences(actor: Actor, query: LicenceLogQuery): Promis
     .innerJoin(licenceTypes, eq(licenceTypes.id, licences.licenceTypeId))
     .leftJoin(users, eq(users.id, licences.contactId))
     .leftJoin(revoker, eq(revoker.id, licences.revokedBy))
+    .$dynamic();
+}
+
+function toLicenceLogRow(row: Omit<LicenceLogRow, "imageTitle"> & { imageTitle: string | null }): LicenceLogRow {
+  return { ...row, imageTitle: displayTitle(row.imageTitle) };
+}
+
+// The transaction log for staff: the licences matching the filters, newest first, 50 a page. A page past
+// the end gives the last page.
+export async function listLicences(actor: Actor, query: LicenceLogQuery): Promise<LicenceLogPage> {
+  assertStaff(actor);
+  const db = getDb();
+  const where = licenceLogCondition(query.filters);
+  const [{ total }] = await db.select({ total: count() }).from(licences).where(where);
+  const { page, pageCount, offset } = licenceLogPageWindow(query.page, total);
+  const rows = await selectLicenceLogRows(db)
     .where(where)
     .orderBy(desc(licences.createdAt), desc(licences.id))
     .limit(LICENCE_LOG_PAGE_SIZE)
     .offset(offset);
-  return { rows: rows.map((row) => ({ ...row, imageTitle: displayTitle(row.imageTitle) })), total, page, pageCount };
+  return { rows: rows.map(toLicenceLogRow), total, page, pageCount };
+}
+
+// Every licence of one client for the staff client card (FR-7, Story 2.5), newest first and unpaged, with the
+// same facts as the Licences tab; revoked ones included and marked by their revocation fields. An id that is
+// not a UUID matches no client.
+export async function listClientLicencesForStaff(actor: Actor, clientId: string): Promise<LicenceLogRow[]> {
+  assertStaff(actor);
+  if (!z.uuid().safeParse(clientId).success) return [];
+  const rows = await selectLicenceLogRows(getDb())
+    .where(eq(licences.clientId, clientId))
+    .orderBy(desc(licences.createdAt), desc(licences.id));
+  return rows.map(toLicenceLogRow);
 }
 
 // What the checkout confirmation shows of one licence.

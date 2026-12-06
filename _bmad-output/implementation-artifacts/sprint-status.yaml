@@ -74,7 +74,7 @@ development_status:
   2-2-staff-add-and-manage-contacts: done
   2-3-contacts-set-their-password-from-a-setup-link: done
   2-4-contacts-can-never-reach-staff-routes-or-data: done
-  2-5-staff-see-everything-about-a-client-on-one-card-bonus-rank-9: backlog
+  2-5-staff-see-everything-about-a-client-on-one-card-bonus-rank-9: done
   2-6-staff-manage-staff-accounts-bonus-rank-11: backlog
   2-7-repeated-failed-logins-are-slowed-down-bonus-rank-21: done
   epic-2-retrospective: optional

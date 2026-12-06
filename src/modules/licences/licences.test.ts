@@ -29,6 +29,7 @@ import {
   listActiveImageLicences,
   listCart,
   listClientLicences,
+  listClientLicencesForStaff,
   LICENCE_LOG_PAGE_SIZE,
   listLicences,
   NO_LICENCE_LOG_FILTERS,
@@ -851,6 +852,38 @@ describe("getActiveImageLicence", () => {
 
     await revoke(imageId, [licenceId]);
     expect(await getActiveImageLicence(contact, imageId)).toBeNull();
+  });
+});
+
+// Story 2.5: every licence of one client on the staff client card, with the Licences tab's facts.
+describe("listClientLicencesForStaff", () => {
+  it("lists only that client's licences, newest first, revoked ones marked with who, when and why", async () => {
+    const contact = await newContact();
+    const stranger = await newContact();
+    const first = await newImage();
+    const second = await newImage({ priceTier: "free" });
+    const paid = await buy(contact, first);
+    const { licence: free } = await grantFreeLicence(db, contact, second);
+    await buy(stranger, first);
+    await revoke(first, [paid]);
+
+    const rows = await listClientLicencesForStaff(ida, contact.clientId);
+    expect(rows.map((row) => row.id)).toEqual([free.id, paid]);
+    expect(rows.every((row) => row.clientName === "Licence Client AS")).toBe(true);
+    expect(rows[0]).toMatchObject({ priceMinor: 0, source: "free_download", revokedAt: null, revokedByName: null, revokeReason: null });
+    const [idaRow] = await db.select({ name: users.name }).from(users).where(eq(users.id, ida.userId));
+    expect(rows[1]).toMatchObject({ imageTitle: await titleOf(first), priceMinor: 9000, revokedByName: idaRow.name, revokeReason: "Test revoke", creditFlagged: true });
+    expect(rows[1].revokedAt).toBeInstanceOf(Date);
+    // The same facts as the staff Licences tab, filtered on the client.
+    const log = await listLicences(ida, { page: 1, filters: { ...NO_LICENCE_LOG_FILTERS, client: contact.clientId } });
+    expect(rows).toEqual(log.rows);
+  });
+
+  it("gives an empty list for a client without licences or an id that is not a UUID, and is refused to a contact", async () => {
+    const contact = await newContact();
+    expect(await listClientLicencesForStaff(ida, contact.clientId)).toEqual([]);
+    expect(await listClientLicencesForStaff(ida, "not-a-uuid")).toEqual([]);
+    await expect(listClientLicencesForStaff(contact, contact.clientId)).rejects.toThrow(Forbidden);
   });
 });
 

@@ -40,6 +40,9 @@ let emilId: string;
 
 // Called with a contact Actor: each must throw Forbidden.
 const STAFF_ONLY: Lists = {
+  access: {
+    listVisibleImagesForStaff: (_tx, actor) => access.listVisibleImagesForStaff(actor, nordlysId),
+  },
   accounts: {
     createClientAsStaff: (tx, actor) => accounts.createClientAsStaff(tx, actor, clientInput, none()),
     updateClient: (tx, actor) => accounts.updateClient(tx, actor, nordlysId, clientInput),
@@ -97,6 +100,7 @@ const STAFF_ONLY: Lists = {
     listLicences: (_tx, actor) => licences.listLicences(actor, { page: 1, filters: licences.NO_LICENCE_LOG_FILTERS }),
     listActiveImageLicences: (_tx, actor) => licences.listActiveImageLicences(actor, none()),
     revokeLicences: (_tx, actor) => licences.revokeLicences(actor, { imageId: none(), licenceIds: [none()], reason: "Role test" }),
+    listClientLicencesForStaff: (_tx, actor) => licences.listClientLicencesForStaff(actor, nordlysId),
   },
   activity: {
     listActions: (_tx, actor) => activity.listActions(actor),

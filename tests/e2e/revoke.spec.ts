@@ -58,6 +58,14 @@ test("staff revoke a client's licence with a reason; the log shows it and the cl
   await expect(status).toContainText("Credit flagged");
   await expect(status).toContainText(new RegExp(`By ${fixtureUsers.ida.name} on \\d{1,2} \\w+ \\d{4}, \\d{2}:\\d{2}: The client asked us to withdraw it\\.`));
 
+  // The client card shows the same marking in its licence history (Story 2.5).
+  await page.goto(contact.clientUrl);
+  const cardRow = page.getByRole("table", { name: "Licences of this client, newest first" }).getByRole("row").filter({ hasText: title });
+  await expect(cardRow).toHaveCount(1);
+  await expect(cardRow).toContainText("Revoked");
+  await expect(cardRow).toContainText("Credit flagged");
+  await expect(cardRow).toContainText(new RegExp(`By ${fixtureUsers.ida.name} on \\d{1,2} \\w+ \\d{4}, \\d{2}:\\d{2}: The client asked us to withdraw it\\.`));
+
   // The contact has no other access: Not found for the image page and its download (S12).
   expect((await get(own.request, `/find-images?image=${imageId}`)).status()).toBe(404);
   expect((await post(own.request, `/api/images/${imageId}/client-copy`)).status()).toBe(404);

@@ -3,8 +3,8 @@ import { z } from "zod";
 import { getDb, type Tx } from "@/db/client";
 import { fileVersions, imageKeywords, images, licenceTypes } from "@/db/schema";
 import { DEFAULT_TENANT_ID } from "@/db/tenant";
-import { assertContact, type Actor } from "@/modules/auth";
-import { buildSearchCondition, CLIENT_SEARCH_FIELDS, displayTitle, LIBRARY_PAGE_SIZE, pageWindow, parseTerms } from "@/modules/images";
+import { assertContact, assertStaff, type Actor } from "@/modules/auth";
+import { altFor, buildSearchCondition, CLIENT_SEARCH_FIELDS, displayTitle, LIBRARY_PAGE_SIZE, pageWindow, parseTerms } from "@/modules/images";
 import { clientFilterCondition, NO_CLIENT_FILTERS, type ClientFilters } from "./client-filters";
 import { accessFlags, ownedBy, visibleSince, visibleTo, type AccessFlags } from "./visibility";
 
@@ -181,4 +181,38 @@ export async function visibleImageIds(actor: Actor, ids: string[]): Promise<Set<
     .from(images)
     .where(and(inArray(images.id, valid), visibleTo(actor.clientId)));
   return new Set(rows.map((row) => row.id));
+}
+
+// One image on the staff client card (Story 2.5): enough for a thumbnail that links to the staff full page.
+export type StaffVisibleImage = { id: string; title: string; alt: string; width: number | null; own: boolean };
+
+// The images visible to a client, for staff (FR-7, Story 2.5): the same visibleTo condition as the client's
+// own lists, so the total equals the client's Find images total. Newest first, at most `limit` items; the
+// total counts them all. An id that is not a UUID matches no client.
+export async function listVisibleImagesForStaff(
+  actor: Actor,
+  clientId: string,
+  limit: number = LIBRARY_PAGE_SIZE,
+): Promise<{ total: number; items: StaffVisibleImage[] }> {
+  assertStaff(actor);
+  if (!z.uuid().safeParse(clientId).success) return { total: 0, items: [] };
+  const db = getDb();
+  const where = visibleTo(clientId);
+  const [{ total }] = await db.select({ total: count() }).from(images).where(where);
+  const rows = await db
+    .select({
+      id: images.id,
+      title: images.title,
+      altText: images.altText,
+      width: latestVersion<number>("width"),
+      own: sql<boolean>`${ownedBy(clientId)}`,
+    })
+    .from(images)
+    .where(where)
+    .orderBy(desc(images.createdAt), desc(images.id))
+    .limit(limit);
+  return {
+    total,
+    items: rows.map((row) => ({ id: row.id, title: displayTitle(row.title), alt: altFor(row), width: row.width, own: row.own })),
+  };
 }
