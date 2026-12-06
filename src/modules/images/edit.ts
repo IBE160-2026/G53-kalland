@@ -6,6 +6,7 @@ import { assertStaff, type Actor } from "@/modules/auth";
 import { Conflict, Validation } from "@/modules/shared/errors";
 import { ALT_TEXT_MAX, stripControlCharacters } from "@/modules/shared/text";
 import { applyAccess, type AccessInput } from "./publish";
+import { imageLabel, recordImageAction } from "./record-action";
 
 type Image = typeof images.$inferSelect;
 type KeywordRow = typeof imageKeywords.$inferSelect;
@@ -143,7 +144,7 @@ function columnsOf(patch: Exclude<DraftFieldPatch, { name: "addKeyword" | "remov
 // keyword is added (source `staff`; a duplicate in any letter case is ignored) or removed in the same
 // transaction. A refused value throws DraftFieldInvalid and writes nothing; a stale version, or an image
 // that is no longer an editable draft, throws Conflict with the failed-save message. Editing never changes
-// `processingState`.
+// `processingState`. The edit is recorded in the action log in the same transaction.
 export async function updateDraftField(
   actor: Actor,
   input: { imageId: string; version: number; field: DraftFieldInput },
@@ -166,14 +167,15 @@ export async function updateDraftField(
           eq(images.version, input.version),
         ),
       )
-      .returning({ version: images.version });
+      .returning({ version: images.version, ...imageLabel });
     if (!saved) throw new Conflict("errors.saveFailed");
     if (patch.name === "addKeyword") {
       await tx.insert(imageKeywords).values({ imageId, keyword: patch.keyword, source: "staff" }).onConflictDoNothing();
     } else if (patch.name === "removeKeyword") {
       await tx.delete(imageKeywords).where(and(eq(imageKeywords.id, patch.keywordId), eq(imageKeywords.imageId, imageId)));
     }
-    return saved;
+    await recordImageAction(tx, actor, "image.metadata_edit", imageId, saved);
+    return { version: saved.version };
   });
 }
 
@@ -200,6 +202,7 @@ export type ImageEditsInput = {
 // version, or metadata for an image still processing, throws Conflict with the failed-save message. Then
 // the access settings when sent (applyAccess, as saveAccess), removed keyword rows and added keywords (source
 // `staff`; a duplicate in any letter case is ignored). Editing never changes `status` or `processingState`.
+// The action log gets one metadata entry when metadata was sent and one access entry when access was sent.
 export async function saveImageEdits(actor: Actor, input: ImageEditsInput): Promise<{ version: number }> {
   assertStaff(actor);
   const errors: DraftFieldErrors = {};
@@ -235,7 +238,7 @@ export async function saveImageEdits(actor: Actor, input: ImageEditsInput): Prom
           editsMetadata ? inArray(images.processingState, ["ready", "failed"]) : undefined,
         ),
       )
-      .returning({ version: images.version });
+      .returning({ version: images.version, ...imageLabel });
     if (!saved) throw new Conflict("errors.saveFailed");
     if (input.access) await applyAccess(tx, imageId, input.access);
     if (removed.length > 0) {
@@ -247,7 +250,9 @@ export async function saveImageEdits(actor: Actor, input: ImageEditsInput): Prom
         .values([...added.values()].map((keyword) => ({ imageId, keyword, source: "staff" as const })))
         .onConflictDoNothing();
     }
-    return saved;
+    if (editsMetadata) await recordImageAction(tx, actor, "image.metadata_edit", imageId, saved);
+    if (input.access) await recordImageAction(tx, actor, "image.access_change", imageId, saved);
+    return { version: saved.version };
   });
 }
 

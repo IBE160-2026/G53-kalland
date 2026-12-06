@@ -1,13 +1,14 @@
 import { randomBytes } from "node:crypto";
 import { Writable } from "node:stream";
 import type { Message } from "@anthropic-ai/sdk/resources/messages";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
-import { aiSettings, metadataGenerations, tenants } from "@/db/schema";
+import { actionLog, aiSettings, metadataGenerations, tenants } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
 import type { Actor } from "@/modules/auth";
 import { createUploadRows } from "@/modules/images";
+import { createTestStaff } from "@/test/factories";
 import { Forbidden, Validation } from "@/modules/shared/errors";
 import { createLogger, log } from "@/modules/shared/log";
 import { loginAs } from "@/test/login-as";
@@ -285,5 +286,46 @@ describe("generate with saved settings", () => {
     expect(await generate(imageId, input())).toMatchObject({ ok: true });
     expect(await latestRun()).toMatchObject({ provider: "mock", model: "mock", outcome: "success" });
     expect(sdk.clientOptions).toEqual([]);
+  });
+});
+
+// Story 6.1 (FR-42a): settings changes are recorded in the action log, here under this file's own tenant.
+describe("the action log", () => {
+  let staff: Actor;
+
+  beforeAll(async () => {
+    staff = { userId: await createTestStaff("Settings Log Staff"), role: "staff" };
+  });
+
+  async function entries() {
+    return getDb()
+      .select()
+      .from(actionLog)
+      .where(and(eq(actionLog.tenantId, tenant.id), eq(actionLog.actorId, staff.userId)));
+  }
+
+  it("records a save and a key removal, with no key material in the entry", async () => {
+    await saveAiSettings(staff, { ...NOTHING, provider: "claude", apiKey: KEY });
+    await removeAiKey(staff);
+    const found = await entries();
+    expect(found.map((entry) => entry.action).sort()).toEqual(["settings.ai_key_remove", "settings.ai_update"]);
+    for (const entry of found) {
+      expect(entry).toMatchObject({ subjectType: "settings", subjectId: tenant.id, label: "AI settings", clientId: null, imageId: null });
+      expect(JSON.stringify(entry)).not.toContain("WXYZ");
+    }
+  });
+
+  it("records nothing for a refused save, or a key removal with no settings saved", async () => {
+    const before = (await entries()).length;
+    await expect(saveAiSettings(staff, { ...NOTHING, provider: "unknown" })).rejects.toThrow(Validation);
+    await removeAiKey(staff);
+    expect(await entries()).toHaveLength(before);
+  });
+
+  it("records nothing for a key removal when the settings were saved without a key", async () => {
+    await saveAiSettings(staff, { ...NOTHING, provider: "claude" });
+    const before = (await entries()).length;
+    await removeAiKey(staff);
+    expect(await entries()).toHaveLength(before);
   });
 });

@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { getDb, type Tx } from "@/db/client";
 import { fixtureUsers } from "@/db/seed/fixture";
 import * as access from "@/modules/access";
+import * as activity from "@/modules/activity";
 import * as ai from "@/modules/ai";
 import * as accounts from "@/modules/accounts";
 import * as auth from "@/modules/auth";
@@ -97,6 +98,9 @@ const STAFF_ONLY: Lists = {
     listActiveImageLicences: (_tx, actor) => licences.listActiveImageLicences(actor, none()),
     revokeLicences: (_tx, actor) => licences.revokeLicences(actor, { imageId: none(), licenceIds: [none()], reason: "Role test" }),
   },
+  activity: {
+    listActions: (_tx, actor) => activity.listActions(actor),
+  },
   ai: {
     latestSuccessfulRun: (_tx, actor) => ai.latestSuccessfulRun(actor, none()),
     getAiSettingsView: (_tx, actor) => ai.getAiSettingsView(actor),
@@ -154,6 +158,9 @@ const EXEMPT: Record<string, Record<string, string>> = {
     listActiveClients: "display read for staff forms and the seed, called after a guard",
     listActiveStaff: "display read for the account-manager choice, called after a guard",
     isValidPhone: "pure input check",
+  },
+  activity: {
+    record: "called by module write functions inside their transaction, after they asserted the role",
   },
   ai: {
     generate: "system job: runs one AI provider call for images.generateMetadata, no user input",

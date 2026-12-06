@@ -5,6 +5,7 @@ import { assertStaff, type Actor } from "@/modules/auth";
 import { Conflict, Forbidden, NotFound, Validation } from "@/modules/shared/errors";
 import { validateDraftField } from "./edit";
 import { applyAccess } from "./publish";
+import { imageLabel, recordImageAction } from "./record-action";
 
 type Image = typeof images.$inferSelect;
 
@@ -165,7 +166,8 @@ export async function saveBatchSettings(actor: Actor, batchId: string, input: Ba
 // overwrites the visibility, client list and price tier (applyAccess) and the `shared` keyword rows of each
 // of the batch's draft images, in any processing state, bumping each image's `version`. Published and
 // archived images are never touched, nor AI on/off or place names on any image. A new shared keyword that
-// an image already has from another source is skipped there.
+// an image already has from another source is skipped there. Each overwritten draft gets one access-change
+// entry in the action log, in the same transaction.
 export async function applyBatchSettings(
   actor: Actor,
   batchId: string,
@@ -179,8 +181,8 @@ export async function applyBatchSettings(
       .update(images)
       .set({ version: sql`${images.version} + 1`, updatedAt: new Date() })
       .where(and(eq(images.batchId, batchId), eq(images.status, "draft")))
-      .returning({ id: images.id });
-    for (const { id: imageId } of drafts) {
+      .returning({ id: images.id, ...imageLabel });
+    for (const { id: imageId, ...label } of drafts) {
       const current = await tx.select({ clientId: imageClients.clientId }).from(imageClients).where(eq(imageClients.imageId, imageId));
       await applyAccess(tx, imageId, {
         visibility: settings.visibility,
@@ -197,6 +199,7 @@ export async function applyBatchSettings(
           .values(settings.keywords.map((keyword) => ({ imageId, keyword, source: "shared" as const })))
           .onConflictDoNothing();
       }
+      await recordImageAction(tx, actor, "image.access_change", imageId, label);
     }
     return { version: saved.version, applied: drafts.length };
   });

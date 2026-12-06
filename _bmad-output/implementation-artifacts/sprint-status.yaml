@@ -91,7 +91,7 @@ development_status:
   3-9-staff-retry-failed-images-planned-rank-3: done
   3-10-images-with-gps-get-a-place-name-bonus-rank-7: backlog
   3-11-upload-and-generation-run-in-the-background-bonus-rank-10: backlog
-  3-12-staff-discard-a-draft-that-was-never-published-bonus-rank-12: review
+  3-12-staff-discard-a-draft-that-was-never-published-bonus-rank-12: done
   3-13-only-one-staff-user-edits-an-image-at-a-time-bonus-rank-15: backlog
   3-14-staff-decide-on-files-with-the-same-name-bonus-rank-16: backlog
   3-15-staff-publish-a-whole-batch-at-once-bonus-rank-18: backlog
@@ -120,9 +120,9 @@ development_status:
   epic-5-retrospective: optional
 
   epic-6: in-progress
-  6-1-every-important-action-is-recorded-bonus-rank-8: backlog
+  6-1-every-important-action-is-recorded-bonus-rank-8: done
   6-2-staff-set-the-licence-price-and-text-bonus-rank-13: backlog
-  6-3-staff-choose-the-ai-provider-and-key-in-the-app-bonus-rank-1: review
+  6-3-staff-choose-the-ai-provider-and-key-in-the-app-bonus-rank-1: done
   6-4-staff-read-the-action-log-per-user-bonus-rank-19: backlog
   6-5-contacts-see-their-client-s-recent-activity-bonus-rank-20: backlog
   epic-6-retrospective: optional

@@ -3,6 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { getDb, type Tx } from "@/db/client";
 import { clients, users } from "@/db/schema";
 import { DEFAULT_TENANT_ID } from "@/db/tenant";
+import { record } from "@/modules/activity";
 import { assertStaff, type Actor } from "@/modules/auth";
 import { NotFound, Validation } from "@/modules/shared/errors";
 import { normaliseEmail } from "@/modules/shared/email";
@@ -101,33 +102,56 @@ async function checkClientInput(tx: Tx, input: ClientInput) {
 }
 
 // Staff only (FR-1). Creates an active client. The form's nonce makes a repeated submit return the
-// client it already created, so a double submit creates one client (Conventions: Idempotency).
+// client it already created, so a double submit creates one client (Conventions: Idempotency). Only a
+// client this call inserted is recorded in the action log, in the same transaction (or savepoint).
 export async function createClientAsStaff(tx: Tx, actor: Actor, input: ClientInput, nonce: string): Promise<string> {
   assertStaff(actor);
-  const values = await checkClientInput(tx, input);
-  const [created] = await tx
-    .insert(clients)
-    .values({ tenantId: DEFAULT_TENANT_ID, status: "active", formNonce: nonce, ...values })
-    .onConflictDoNothing({ target: clients.formNonce })
-    .returning({ id: clients.id });
-  if (created) return created.id;
-  const [existing] = await tx.select({ id: clients.id }).from(clients).where(eq(clients.formNonce, nonce));
-  return existing.id;
+  return tx.transaction(async (inner) => {
+    const values = await checkClientInput(inner, input);
+    const [created] = await inner
+      .insert(clients)
+      .values({ tenantId: DEFAULT_TENANT_ID, status: "active", formNonce: nonce, ...values })
+      .onConflictDoNothing({ target: clients.formNonce })
+      .returning({ id: clients.id, name: clients.name });
+    if (created) {
+      await recordClientAction(inner, actor, "client.create", created);
+      return created.id;
+    }
+    const [existing] = await inner.select({ id: clients.id }).from(clients).where(eq(clients.formNonce, nonce));
+    return existing.id;
+  });
 }
 
-// Staff only (FR-1). Replaces the client's details; the status changes only through setClientStatus.
+// Staff only (FR-1). Replaces the client's details; the status changes only through setClientStatus. The
+// change is recorded in the action log in the same transaction (or savepoint).
 export async function updateClient(tx: Tx, actor: Actor, clientId: string, input: ClientInput): Promise<void> {
   assertStaff(actor);
-  const values = await checkClientInput(tx, input);
-  const updated = await tx.update(clients).set(values).where(eq(clients.id, clientId)).returning({ id: clients.id });
-  if (updated.length === 0) throw new NotFound();
+  await tx.transaction(async (inner) => {
+    const values = await checkClientInput(inner, input);
+    const [updated] = await inner.update(clients).set(values).where(eq(clients.id, clientId)).returning({ id: clients.id, name: clients.name });
+    if (!updated) throw new NotFound();
+    await recordClientAction(inner, actor, "client.update", updated);
+  });
 }
 
-// Staff only. Deactivating a client refuses its contacts on their next request (S2).
+// Staff only. Deactivating a client refuses its contacts on their next request (S2). The change is recorded
+// in the action log in the same transaction (or savepoint).
 export async function setClientStatus(tx: Tx, actor: Actor, clientId: string, status: Status): Promise<void> {
   assertStaff(actor);
-  const updated = await tx.update(clients).set({ status }).where(eq(clients.id, clientId)).returning({ id: clients.id });
-  if (updated.length === 0) throw new NotFound();
+  await tx.transaction(async (inner) => {
+    const [updated] = await inner.update(clients).set({ status }).where(eq(clients.id, clientId)).returning({ id: clients.id, name: clients.name });
+    if (!updated) throw new NotFound();
+    await recordClientAction(inner, actor, "client.status_change", updated);
+  });
+}
+
+async function recordClientAction(
+  tx: Tx,
+  actor: Actor,
+  action: "client.create" | "client.update" | "client.status_change",
+  client: { id: string; name: string },
+): Promise<void> {
+  await record(tx, { actorId: actor.userId, action, subjectType: "client", subjectId: client.id, clientId: client.id, label: client.name });
 }
 
 // A read for display, such as the client shell's name. Callers pass an id they are allowed to show.
