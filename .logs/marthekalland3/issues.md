@@ -197,3 +197,4 @@
 - [ ] 2026-12-05 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — settings tests leave their own tenants behind, so `migrate.test.ts` only checks that the default tenant exists (deferred-work.md)
 - [ ] 2026-12-05 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — try the Settings page by hand with a real Anthropic key and Claude chosen
 - [ ] 2026-12-06 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — set Story 6.3 to `done` in `sprint-status.yaml` after PR #122 is merged
+- [ ] 2026-12-06 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — flaky e2e `walls.spec.ts:99` (Enter opens, Space closes at 1024 px) failed again in CI on PR #122; same test as the 2026-11-30 item
