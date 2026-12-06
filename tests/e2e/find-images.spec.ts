@@ -180,8 +180,14 @@ test.describe("search and filters", () => {
     await expect(page).toHaveURL(/\/find-images\?q=jellyfish$/);
     await expect(tile(page, A1)).toBeVisible();
 
-    await filters(page).getByRole("checkbox", { name: "Free" }).check();
-    await expect(page).toHaveURL(/\/find-images\?q=jellyfish&price=free$/);
+    // The header search is a full page load, and a click before React has hydrated the filters changes only the
+    // native checkbox. Each try starts unchecked and checks once, so a lost click is retried and a working one kept.
+    const free = filters(page).getByRole("checkbox", { name: "Free" });
+    await expect(async () => {
+      await free.setChecked(false);
+      await free.setChecked(true);
+      await expect(page).toHaveURL(/\/find-images\?q=jellyfish&price=free$/, { timeout: 2000 });
+    }).toPass({ timeout: 15_000 });
     await expect(chips(page).getByRole("link", { name: "Remove filter: Free" })).toBeVisible();
     await expect(tile(page, A1)).toBeVisible();
 

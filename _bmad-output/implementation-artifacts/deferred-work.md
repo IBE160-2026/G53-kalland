@@ -163,3 +163,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-12-staff-discard-a-draft-that-was-never-published.md`
   summary: Test that a discard started on Library page 2 returns to page 2 (closeHref keeps the page param).
   evidence: Both discard e2e tests start without a page param; the wiring copies openHref's, but nothing would fail if page were dropped. It needs more than one Library page of images in the e2e database.
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-4-contacts-browse-my-images-and-find-images.md`
+  summary: A filter click on Find images before React has hydrated is lost for real users too: only the native checkbox changes, and the filter never applies.
+  evidence: The header search is a plain GET form, so it loads a whole new page. The e2e test failed 2 times in 10 for this reason in the bmad-loop run (D-109); fix/find-images-filter-hydration makes the test retry the tick, which hides the race rather than fixing it. Fix options: make the filters a GET form that works without JavaScript, or disable them until hydrated.
