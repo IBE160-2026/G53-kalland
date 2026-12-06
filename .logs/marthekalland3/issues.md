@@ -188,3 +188,4 @@
 - [ ] 2026-12-05 [cart](938-2026-12-05-15-34-41-cart.md) — Story 6.2: the price-change message hard-codes USD and reads "from 90 to 90 USD" for a licence-type change at the same price
 - [ ] 2026-12-05 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — settings tests leave their own tenants behind, so `migrate.test.ts` only checks that the default tenant exists (deferred-work.md)
 - [ ] 2026-12-05 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — try the Settings page by hand with a real Anthropic key and Claude chosen
+- [ ] 2026-12-06 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — set Story 6.3 to `done` in `sprint-status.yaml` after PR #122 is merged
