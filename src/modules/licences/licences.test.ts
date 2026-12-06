@@ -41,9 +41,14 @@ import {
 
 const db = getDb();
 
+// Under the default tenant only: licence-settings.test.ts adds a type of its own under another tenant.
 async function counts() {
-  const [types] = await db.select({ n: sql<number>`count(*)::int` }).from(licenceTypes);
-  const [texts] = await db.select({ n: sql<number>`count(*)::int` }).from(licenceTexts);
+  const [types] = await db.select({ n: sql<number>`count(*)::int` }).from(licenceTypes).where(eq(licenceTypes.tenantId, DEFAULT_TENANT_ID));
+  const [texts] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(licenceTexts)
+    .innerJoin(licenceTypes, eq(licenceTexts.licenceTypeId, licenceTypes.id))
+    .where(eq(licenceTypes.tenantId, DEFAULT_TENANT_ID));
   return { types: types.n, texts: texts.n };
 }
 

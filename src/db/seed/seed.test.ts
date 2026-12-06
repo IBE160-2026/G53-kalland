@@ -2,6 +2,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { getDb } from "@/db/client";
 import { clients, credentials, licenceTexts, licenceTypes, users } from "@/db/schema";
+import { DEFAULT_TENANT_ID } from "@/db/tenant";
 import { fixtureClients, fixtureUsers } from "./fixture";
 import { seedIfEmpty } from "./seed";
 
@@ -39,10 +40,19 @@ it("does nothing on a database that already has users", async () => {
 });
 
 it("created the standard licence type with text version 1, once, also when users already exist", async () => {
-  const types = async () => db.select({ name: licenceTypes.name, priceMinor: licenceTypes.priceMinor, currency: licenceTypes.currency }).from(licenceTypes);
+  // Under the default tenant only: the licence settings tests add a type of their own under other tenants.
+  const types = async () =>
+    db
+      .select({ name: licenceTypes.name, priceMinor: licenceTypes.priceMinor, currency: licenceTypes.currency })
+      .from(licenceTypes)
+      .where(eq(licenceTypes.tenantId, DEFAULT_TENANT_ID));
   expect(await types()).toEqual([{ name: "Standard commercial use", priceMinor: 9000, currency: "USD" }]);
   expect(await seedIfEmpty(db)).toBe(false);
   expect(await types()).toHaveLength(1);
-  const texts = await db.select({ version: licenceTexts.version }).from(licenceTexts);
+  const texts = await db
+    .select({ version: licenceTexts.version })
+    .from(licenceTexts)
+    .innerJoin(licenceTypes, eq(licenceTexts.licenceTypeId, licenceTypes.id))
+    .where(eq(licenceTypes.tenantId, DEFAULT_TENANT_ID));
   expect(texts).toEqual([{ version: 1 }]);
 });

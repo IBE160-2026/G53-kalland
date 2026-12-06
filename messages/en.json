@@ -833,6 +833,23 @@
         "apiKey": "Enter the whole key with no spaces: 8 to {max} characters.",
         "noEncryptionKey": "The key was not saved: APP_ENCRYPTION_KEY must be set on the server (32 bytes, base64)."
       }
+    },
+    "licence": {
+      "title": "Licence",
+      "price": {
+        "label": "Price in {currency}, ex VAT",
+        "hint": "The price of one paid image. Use a point for decimals, for example 90 or 90.50. A new price applies to paid images at once; existing licences keep the price they were bought at."
+      },
+      "text": {
+        "label": "Licence text"
+      },
+      "note": "A changed text applies to new licences only. Existing licences keep the text they were granted under.",
+      "save": "Save licence settings",
+      "saved": "Licence settings saved.",
+      "errors": {
+        "price": "Enter a price above 0 and at most {max}, with up to 2 decimals after a point.",
+        "text": "Enter the licence text, at most {max} characters."
+      }
     }
   },
   "forbidden": {

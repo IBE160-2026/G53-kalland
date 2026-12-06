@@ -27,6 +27,18 @@ export {
 export { formatAmount, formatPrice } from "./money";
 export { revokeLicences, type RevokeInput } from "./revoke";
 export {
+  getLicenceSettingsView,
+  LICENCE_PRICE_MAX_MAJOR,
+  LICENCE_SETTINGS_ERRORS,
+  LICENCE_TEXT_MAX,
+  saveLicenceSettings,
+  validateLicenceSettings,
+  type LicenceSettingsCheck,
+  type LicenceSettingsField,
+  type LicenceSettingsInput,
+  type LicenceSettingsView,
+} from "./settings";
+export {
   currentLicenceText,
   currentLicenceType,
   ensureStandardLicenceType,
