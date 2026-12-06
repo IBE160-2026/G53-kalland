@@ -194,3 +194,6 @@
 - [x] 2026-12-05 [revoke-licence](937-2026-12-05-20-05-01-revoke-licence.md) — story 5.6 står som `review` i sprint-status.yaml selv om PR #117 er merget (løst 2026-12-06)
 - [ ] 2026-12-06 [merge-coordination](936-2026-12-06-06-57-42-merge-coordination.md) — README test counts are stale ("at story 5.6"); update with the next story's PR
 - [ ] 2026-12-06 [merge-coordination](936-2026-12-06-06-57-42-merge-coordination.md) — `tests/e2e/library.spec.ts:412` timed out in CI on PR #118 waiting for the second tab's file-row image; flaky, not fixed
+- [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — check in a browser whether a discard from the full image page flashes Not found before the Library (deferred-work.md, unverified)
+- [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — no test that `discardDraft` survives a failed file deletion (deferred-work.md)
+- [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — no test that a discard from Library page 2 returns to page 2 (deferred-work.md)
