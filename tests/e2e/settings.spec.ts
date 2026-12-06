@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { fixtureUsers } from "../../src/db/seed/fixture.ts";
+import { breakSavedAiKey } from "./db.ts";
 import { firstName, get, loginAs } from "./helpers.ts";
 import { message } from "./messages.ts";
 
@@ -37,6 +38,25 @@ test("staff save a key from the account menu, and the page and the save response
   await page.getByRole("button", { name: message("settings.ai.key.remove") }).click();
   await expect(page.getByRole("main").getByRole("status")).toHaveText(message("settings.ai.keyRemoved"));
   await expect(page.getByRole("button", { name: message("settings.ai.key.remove") })).toBeHidden();
+  // The e2e app has no environment key.
+  await expect(page.getByText(message("settings.ai.key.none"))).toBeVisible();
+});
+
+test("a saved key that no longer decrypts is shown as unreadable, never as in use, until it is removed", async ({ page }) => {
+  await loginAs(page, fixtureUsers.ida);
+  await page.goto("/settings");
+  await page.getByLabel(message("settings.ai.key.label")).fill(KEY);
+  await page.getByRole("button", { name: message("settings.ai.save") }).click();
+  await expect(page.getByText(message("settings.ai.key.saved", { last4: "QRST" }))).toBeVisible();
+
+  await breakSavedAiKey();
+  await page.reload();
+  await expect(page.getByText(message("settings.ai.key.unreadable"))).toBeVisible();
+  await expect(page.getByText(message("settings.ai.key.saved", { last4: "QRST" }))).toHaveCount(0);
+
+  await page.getByRole("button", { name: message("settings.ai.key.remove") }).click();
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(message("settings.ai.keyRemoved"));
+  await expect(page.getByText(message("settings.ai.key.none"))).toBeVisible();
 });
 
 test("staff save a model and an effort, which are still chosen after a reload, then reset both to the environment default", async ({ page }) => {

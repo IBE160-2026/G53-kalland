@@ -109,6 +109,7 @@ export function AiSettingsForm({
             value=""
             checked={values.provider === ""}
             onChange={set("provider")}
+            {...(errors.provider ? { "aria-invalid": true as const } : {})}
             label={t("environmentDefault", { value: label("provider", view.provider.envDefault) })}
           />
           {view.providers.map((provider) => (
@@ -118,6 +119,7 @@ export function AiSettingsForm({
               value={provider}
               checked={values.provider === provider}
               onChange={set("provider")}
+              {...(errors.provider ? { "aria-invalid": true as const } : {})}
               label={label("provider", provider)}
             />
           ))}
