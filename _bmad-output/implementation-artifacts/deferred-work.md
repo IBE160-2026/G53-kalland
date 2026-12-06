@@ -198,7 +198,9 @@ location: src/modules/downloads/zip-names.ts
 source_spec: `spec-5-8-contacts-download-several-images-as-one-zip.md`
 severity: low
 reason: zipEntryNames removes `/`, `\` and control characters only. Two uploads named `café.jpg` in NFC and NFD would get the same visible name in the ZIP, and names with `:*?"<>|` or reserved device names (CON, NUL) may fail to extract on Windows. Rare for uploaded names; deferred by the 2026-12-06 spec decision.
-status: open
+status: done 2026-12-06
+resolution: resolved by sweep bundle dw-zip-entry-name-normalisation
+resolution-undo: c83f703de9a74710cc936a7a886697a2184fb3d0b3148ea878d4af4f6ed07cc4 2026-12-06 7374617475733a206f70656e
 
 ### DW-6: The Licences tab does not cap a ZIP selection at 200 images.
 origin: spec-deferred 467c31b9f089
@@ -264,4 +266,12 @@ location: src/app/(client)/checkout/confirmation/page.tsx:51
 source_spec: `spec-dw-8-checkout-zip-visible-images.md`
 severity: low
 reason: Pre-existing, not caused by this change: page.tsx renders ClientDownloadButton for every licence, while the ZIP selection now and before skipped revoked licences. A revoked licence on a fresh confirmation is rare (staff must revoke between checkout and reload). Found by the blind-hunter layer.
+status: open
+
+### DW-13: ZIP entry names ending in a dot or a space are kept, so Windows saves them without it and they can clash with another entry, and "CON .jpg" stays a device name.
+origin: spec-deferred 3b2c5d27303f
+location: src/modules/downloads/zip-names.ts:31
+source_spec: `spec-dw-5-zip-entry-name-normalisation.md`
+severity: low
+reason: Pre-existing, not caused by this change: cleanEntryName only trims leading and trailing spaces of the whole name, never a trailing dot, and never a space before the extension. Windows Explorer drops a trailing dot or space when extracting, so "photo." lands as "photo" next to a real "photo", and "_aux." (from "aux.") lands as "_aux". The case-insensitive dedupe cannot see this. Needs an uploaded file name ending in a dot, which is rare. Found by the blind-hunter and intent-alignment layers.
 status: open

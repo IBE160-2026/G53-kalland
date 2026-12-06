@@ -31,6 +31,54 @@ describe("zipEntryNames", () => {
     ]);
   });
 
+  it("NFC-normalises names, so NFC and NFD twins are numbered like any repeat", () => {
+    const nfc = "caf\u00e9.jpg";
+    const nfd = "cafe\u0301.jpg";
+    expect(zipEntryNames([nfc, nfd])).toEqual([nfc, "caf\u00e9 (2).jpg"]);
+    expect(zipEntryNames([nfd])).toEqual([nfc]);
+    for (const name of zipEntryNames([nfd, nfc])) expect(name).toBe(name.normalize("NFC"));
+    expect(zipEntryNames(["CAF\u00c9.jpg", "cafe\u0301.jpg"])).toEqual(["CAF\u00c9.jpg", "caf\u00e9 (2).jpg"]);
+  });
+
+  it("normalises again after removing a character between a letter and its accent", () => {
+    const names = zipEntryNames(["\u00e9.jpg", "e:\u0301.jpg"]);
+    expect(names).toEqual(["\u00e9.jpg", "\u00e9 (2).jpg"]);
+    for (const name of names) expect(name).toBe(name.normalize("NFC"));
+  });
+
+  it("removes the characters Windows refuses in a file name", () => {
+    expect(zipEntryNames(["a:b*c?.jpg", 'q"<>|.png'])).toEqual(["abc.jpg", "q.png"]);
+    expect(zipEntryNames(["***", ":"])).toEqual(["image", "image (2)"]);
+  });
+
+  it("puts _ in front of a Windows device name, also after cleaning", () => {
+    expect(zipEntryNames(["CON", "nul.jpg", "Com1.tar.gz", "LPT9.png", "aux.", "CON:"])).toEqual([
+      "_CON",
+      "_nul.jpg",
+      "_Com1.tar.gz",
+      "_LPT9.png",
+      "_aux.",
+      "_CON (2)",
+    ]);
+    expect(zipEntryNames(["prn.pdf", "com5", "COM\u00b9.jpg", "lpt\u00b3", "conout$", "CONIN$.txt"])).toEqual([
+      "_prn.pdf",
+      "_com5",
+      "_COM\u00b9.jpg",
+      "_lpt\u00b3",
+      "_conout$",
+      "_CONIN$.txt",
+    ]);
+  });
+
+  it("leaves names that only start like a device name as they are", () => {
+    const names = ["CONSOLE.jpg", "COM10.jpg", "COM0.jpg", "myCON.jpg"];
+    expect(zipEntryNames(names)).toEqual(names);
+  });
+
+  it("numbers a renamed device name that clashes with a real name", () => {
+    expect(zipEntryNames(["CON.jpg", "_CON.jpg"])).toEqual(["_CON.jpg", "_CON (2).jpg"]);
+  });
+
   it("gives every entry a distinct name, case-insensitively", () => {
     const names = zipEntryNames(["x.jpg", "X.jpg", "x (2).jpg", "x.JPG", "x (3).jpg", "x.jpg"]);
     expect(new Set(names.map((name) => name.toLowerCase())).size).toBe(names.length);
