@@ -10,6 +10,7 @@ import { createLibraryImage, imageRow } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
 import {
   archiveImageAction,
+  discardDraftAction,
   publishImageAction,
   restoreImageAction,
   revokeLicencesAction,
@@ -173,6 +174,46 @@ describe("archiveImageAction and restoreImageAction", () => {
     }
     expect(await imageRow(imageId)).toMatchObject({ status: "published", version: 1 });
     expect(await imageRow(archivedId)).toMatchObject({ status: "archived", version: 1 });
+  });
+});
+
+describe("discardDraftAction", () => {
+  it("discards a ready draft and revalidates the Library", async () => {
+    const imageId = await createLibraryImage(ida);
+    vi.mocked(revalidatePath).mockClear();
+    expect(await discardDraftAction({ imageId })).toEqual({});
+    expect(revalidatePath).toHaveBeenCalledWith("/library", "layout");
+    expect(await imageRow(imageId)).toBeUndefined();
+  });
+
+  it("maps a published image to errors.conflict, still revalidating, and changes nothing", async () => {
+    const imageId = await createLibraryImage(ida, { status: "published", publishedAt: new Date() });
+    vi.mocked(revalidatePath).mockClear();
+    expect(await discardDraftAction({ imageId })).toEqual({ error: "errors.conflict" });
+    expect(revalidatePath).toHaveBeenCalledWith("/library", "layout");
+    expect(await imageRow(imageId)).toMatchObject({ status: "published", version: 1 });
+  });
+
+  it("refuses a draft that is still uploading with the reason", async () => {
+    const imageId = await createLibraryImage(ida, { processingState: "uploading" });
+    expect(await discardDraftAction({ imageId })).toEqual({ error: "errors.discardNotReady" });
+    expect(await imageRow(imageId)).toMatchObject({ status: "draft" });
+  });
+
+  it("refuses a non-UUID id with errors.validation", async () => {
+    expect(await discardDraftAction({ imageId: "nope" })).toEqual({ error: "errors.validation" });
+  });
+
+  it("is refused to a contact, and deletes nothing", async () => {
+    const imageId = await createLibraryImage(ida);
+    const contact = await loginAs(fixtureUsers.jonas);
+    request.cookies.set(SESSION_COOKIE, contact.token);
+    try {
+      await expect(discardDraftAction({ imageId })).rejects.toThrow("forbidden");
+    } finally {
+      request.cookies.set(SESSION_COOKIE, idaToken);
+    }
+    expect(await imageRow(imageId)).toMatchObject({ status: "draft", version: 1 });
   });
 });
 

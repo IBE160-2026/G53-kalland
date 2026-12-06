@@ -77,6 +77,7 @@ function render(variant: "panel" | "page", overrides: Partial<LibraryImage> = {}
         activeLicences,
         paidPrice: "80 USD",
         openHref: variant === "panel" ? OPEN_HREF : undefined,
+        closeHref: "/library?status=draft&page=2",
       }),
     ),
   );
@@ -125,5 +126,24 @@ describe("DetailsPanel variants", () => {
     const held = render("page", { status: "published" }, [licence]);
     expect(held).toContain('aria-label="More actions: archive, revoke licences"');
     expect(render("page", { status: "archived" }, [licence])).toContain('aria-label="More actions: restore, revoke licences"');
+  });
+
+  // Story 3.12: only a draft that was never published and is ready or failed can be discarded.
+  it("offers Discard draft in the more-actions menu only for a ready or failed draft that was never published", () => {
+    for (const processingState of ["ready", "failed"] as const) {
+      const html = render("panel", { processingState });
+      expect(html).toContain('aria-label="More actions: archive, discard draft"');
+      expect(html).toContain("Discard draft");
+    }
+    for (const overrides of [
+      { status: "published", publishedAt: new Date() },
+      { status: "archived", publishedAt: null },
+      { status: "archived", publishedAt: new Date() },
+      { processingState: "uploading" },
+      { processingState: "queued" },
+      { processingState: "generating" },
+    ] as const) {
+      expect(render("panel", overrides)).not.toContain("Discard draft");
+    }
   });
 });

@@ -61,6 +61,7 @@ const STAFF_ONLY: Lists = {
     getLibraryImage: (_tx, actor) => images.getLibraryImage(actor, none()),
     publishImage: (_tx, actor) => images.publishImage(actor, none()),
     archiveImage: (_tx, actor) => images.archiveImage(actor, none()),
+    discardDraft: (_tx, actor) => images.discardDraft(actor, none()),
     restoreImage: (_tx, actor) => images.restoreImage(actor, none()),
     saveAccess: (_tx, actor) =>
       images.saveAccess(actor, none(), { version: 1, visibility: "public", priceTier: "free", clients: { added: [], removed: [] } }),
@@ -206,6 +207,7 @@ const EXEMPT: Record<string, Record<string, string>> = {
     buildClientCopy: "file work for downloads, called after access decided the image is the client's own",
     MediaRejected: "error class",
     clearTempFiles: "system job at app start",
+    deleteStoredFiles: "file work for images, called after images asserted the role and deleted the image",
     discardUploadFiles: "file work for images, called after images asserted the role",
     openDerivedFile: "file work, called after images or access decided the actor may have the file",
     readStagedMetadata: "file work for images, called after images asserted the role",

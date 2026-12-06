@@ -648,6 +648,86 @@ test("archiving in a stale panel after another tab archived the image shows the 
   await expect(panel.getByRole("button", { name: "More actions: restore" })).toBeVisible();
 });
 
+test("Ida discards a draft from the more-actions menu after the danger dialog; Go back and Escape change nothing (Story 3.12)", async ({ page }) => {
+  const word = uniqueWord("discard");
+  await loginAs(page, fixtureUsers.ida);
+  const imageId = await uploadImage(page, "fail-discard.png", "Failed", `${word} draft`);
+  await page.goto(`/library?q=${word}&image=${imageId}`);
+  const panel = details(page);
+  const more = panel.getByRole("button", { name: "More actions: archive, discard draft" });
+  const dialog = page.getByRole("dialog");
+
+  // Go back and Escape close the dialog, keep the image and return focus to the menu.
+  await more.click();
+  await page.getByRole("button", { name: "Discard draft", exact: true }).click();
+  await expect(dialog.getByRole("heading", { name: "Discard this draft?" })).toBeVisible();
+  await expect(dialog).toContainText(`${word} draft and its file are deleted permanently.`);
+  await dialog.getByRole("button", { name: "Go back" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(more).toBeFocused();
+  await more.click();
+  await page.getByRole("button", { name: "Discard draft", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(more).toBeFocused();
+
+  // Confirmed: the Library comes back with no image selected, and the image is gone.
+  await more.click();
+  await page.getByRole("button", { name: "Discard draft", exact: true }).click();
+  await dialog.getByRole("button", { name: "Discard draft" }).click();
+  await expect(page).toHaveURL(new RegExp(`/library\\?q=${word}$`));
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByText("No images match your search and filters.")).toBeVisible();
+});
+
+test("discarding in a stale panel after another tab published the draft shows the conflict and loads the current state", async ({ page, browser }) => {
+  const word = uniqueWord("stale");
+  await loginAs(page, fixtureUsers.ida);
+  const imageId = await uploadImage(page, "fail-discard-stale.png", "Failed", `${word} draft`);
+  await page.goto(`/library?image=${imageId}`);
+  const panel = details(page);
+  await expect(panel.getByText("Draft", { exact: true })).toBeVisible();
+
+  // Another tab publishes the same draft first.
+  const other = await browser.newPage();
+  await loginAs(other, fixtureUsers.ida);
+  await other.goto(`/library?image=${imageId}`);
+  await details(other).getByRole("button", { name: "Publish this image" }).click();
+  await other.getByRole("dialog").getByRole("button", { name: "Publish" }).click();
+  await expect(details(other).getByText("Published", { exact: true })).toBeVisible();
+  await other.close();
+
+  await panel.getByRole("button", { name: "More actions: archive, discard draft" }).click();
+  await page.getByRole("button", { name: "Discard draft", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Discard draft" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(panel.getByText("Someone changed this at the same time. Reload the page and try again.")).toBeVisible();
+  await expect(panel.getByText("Published", { exact: true })).toBeVisible();
+  const more = panel.getByRole("button", { name: /^More actions/ });
+  await expect(more).toHaveAccessibleName("More actions: archive");
+});
+
+test("a published image's more-actions menu has no Discard draft; a draft discarded from its full page goes back to the Library", async ({ page, browser }) => {
+  const word = uniqueWord("keep");
+  const publishedId = await publishPaidImage(browser, "fail-keep.png", `${word} published`);
+  await loginAs(page, fixtureUsers.ida);
+  await page.goto(`/library?image=${publishedId}`);
+  await details(page).getByRole("button", { name: "More actions: archive" }).click();
+  await expect(page.getByRole("button", { name: "Archive", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Discard draft" })).toHaveCount(0);
+
+  const draftId = await uploadImage(page, "fail-discard-page.png", "Failed", `${word} draft`);
+  await page.goto(`/library/${draftId}?q=${word}`);
+  await details(page).getByRole("button", { name: "More actions: archive, discard draft" }).click();
+  await page.getByRole("button", { name: "Discard draft", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Discard draft" }).click();
+  await expect(page).toHaveURL(new RegExp(`/library\\?q=${word}$`));
+  await expect(page.getByText("1 image, newest first")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Images" }).getByRole("button").filter({ hasText: `${word} draft` })).toHaveCount(0);
+});
+
 test("on a licensed image, edit mode says that changing price or visibility does not affect the licences sold", async ({ page, browser }) => {
   const title = `Licensed ${crypto.randomUUID()}`;
   const imageId = await publishPaidImage(browser, "fail-licensed.png", title);
