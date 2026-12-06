@@ -190,3 +190,27 @@ source_spec: `spec-6-1-every-important-action-is-recorded.md`
 severity: low
 reason: Story 3.12 built discarding before this story; the bullet was not updated then.
 status: resolved (fixed when landing 6.1 on main, D-111)
+
+### DW-5: ZIP entry names are not NFC-normalised before the case-insensitive dedupe, and keep Windows-reserved characters.
+origin: spec-deferred 86d8e3e9eb52
+location: src/modules/downloads/zip-names.ts
+source_spec: `spec-5-8-contacts-download-several-images-as-one-zip.md`
+severity: low
+reason: zipEntryNames removes `/`, `\` and control characters only. Two uploads named `café.jpg` in NFC and NFD would get the same visible name in the ZIP, and names with `:*?"<>|` or reserved device names (CON, NUL) may fail to extract on Windows. Rare for uploaded names; deferred by the 2026-12-06 spec decision.
+status: open
+
+### DW-6: The Licences tab does not cap a ZIP selection at 200 images.
+origin: spec-deferred 467c31b9f089
+location: src/app/(client)/licence-history/licence-zip-selection.tsx
+source_spec: `spec-5-8-contacts-download-several-images-as-one-zip.md`
+severity: low
+reason: The route refuses more than 200 ids with 422 errors.zipSelection, which the button shows only as the generic zipFailed message. Needs a client with over 200 active licences on one page; deferred by the 2026-12-06 spec decision.
+status: open
+
+### DW-7: Ticked ZIP checkboxes restored by the browser after back navigation are not counted.
+origin: spec-deferred d9a844fcd010
+location: src/app/(client)/licence-history/licence-zip-selection.tsx
+source_spec: `spec-5-8-contacts-download-several-images-as-one-zip.md`
+severity: low
+reason: The selection count comes from the form's onChange, so boxes the browser restores on Back stay ticked while the button says 0 selected until a box changes. Fix by reading the form once on mount; deferred by the 2026-12-06 spec decision.
+status: open

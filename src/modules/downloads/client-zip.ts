@@ -1,0 +1,33 @@
+import { getDb } from "@/db/client";
+import { assertContact, type Actor } from "@/modules/auth";
+import { buildZip, type BuiltCopy } from "@/modules/media";
+import { copyInTx, lockClient, type ClientCopy } from "./client-copy";
+import { zipEntryNames } from "./zip-names";
+
+// One ZIP of client copies (FR-37, AD-17, AD-19, SC-12): several images the client may download, in one
+// file. Contact only. In one transaction under the client's advisory lock, each image goes through the same
+// step as a single download (access, the built and location-checked copy, the free licence on a first
+// download, the action log entry), in the order given. Then every copy is written into one ZIP, named by
+// zipEntryNames, and the transaction commits only after the ZIP is complete. All or nothing: an image the
+// client may not download is NotFound, and any failure rolls back every licence and log entry, deletes every
+// copy and the ZIP, and returns nothing. `imageIds` are distinct (the route collapses duplicates). The
+// caller streams the ZIP and then calls cleanup.
+export async function clientZip(actor: Actor, imageIds: string[]): Promise<BuiltCopy> {
+  assertContact(actor);
+  const copies: ClientCopy[] = [];
+  let zip: BuiltCopy | undefined;
+  try {
+    return await getDb().transaction(async (tx) => {
+      await lockClient(tx, actor);
+      for (const imageId of imageIds) copies.push(await copyInTx(tx, actor, imageId));
+      const names = zipEntryNames(copies.map((copy) => copy.filename));
+      zip = await buildZip(copies.map((copy, index) => ({ name: names[index], copy })));
+      return zip;
+    });
+  } catch (error) {
+    for (const copy of copies) copy.stream.destroy();
+    zip?.stream.destroy();
+    await Promise.all([...copies.map((copy) => copy.cleanup()), zip?.cleanup()]);
+    throw error;
+  }
+}

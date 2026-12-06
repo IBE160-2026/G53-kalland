@@ -1477,6 +1477,28 @@ li.wall-details .panel-loupe {
   color: var(--ds-color-neutral-text-subtle);
 }
 
+/* ZIP of several images (Story 5.8): the button with its reason, then the status line (kept in the page
+   while empty, so it is announced when its text appears) and any error. */
+.zip-download {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  width: 100%;
+}
+.zip-download-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.zip-download-status {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.licence-zip {
+  margin-top: 16px;
+}
+
 /* ---------- Cart (UX-DR-36): lines with Remove, the summary, the panel's cart block, the top-bar link ---------- */
 .cart-line {
   grid-template-columns: minmax(0, 1fr) auto auto;

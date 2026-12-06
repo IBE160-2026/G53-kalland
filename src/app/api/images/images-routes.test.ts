@@ -1,23 +1,25 @@
 import { rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { exiftool } from "exiftool-vendored";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
-import { fileVersions, imageClients, imageKeywords, images, licences } from "@/db/schema";
+import { actionLog, fileVersions, imageClients, imageKeywords, images, licences } from "@/db/schema";
 import { fixtureUsers, type FixtureUser } from "@/db/seed/fixture";
 import { PLACEHOLDER_OUTPUT } from "@/modules/ai/providers/mock";
 import { clientCopy as downloadClientCopy } from "@/modules/downloads";
 import { createUploadRows } from "@/modules/images";
 import { currentLicenceText, currentLicenceType, grantLicence } from "@/modules/licences";
 import { SESSION_COOKIE } from "@/modules/auth/cookies";
-import { listFiles, makeJpeg, useTempFileStore, withTags } from "@/test/images";
+import { listFiles, makeJpeg, makePng, useTempFileStore, withTags } from "@/test/images";
 import { loginAs } from "@/test/login-as";
+import { zipEntries } from "@/test/zip-entries";
 import { POST as postClientCopy } from "./[id]/client-copy/route";
 import { PUT } from "./[id]/file/route";
 import { GET as getPreview } from "./[id]/preview/route";
 import { GET as getStaffCopy } from "./[id]/staff-copy/route";
 import { GET as getThumbnail } from "./[id]/thumbnail/route";
+import { POST as postZip } from "./zip/route";
 
 // The request a guard sees, as in guards.test.ts: a cookie jar; forbidden() and redirect() throw.
 const request = vi.hoisted(() => ({ cookies: new Map<string, string>() }));
@@ -229,6 +231,19 @@ async function uploadedImage(
   return imageId;
 }
 
+async function tmpFiles(): Promise<string[]> {
+  return (await listFiles(storeDir)).filter((file) => file.startsWith("tmp/"));
+}
+
+async function originalPath(imageId: string): Promise<string> {
+  const [version] = await getDb().select({ id: fileVersions.id }).from(fileVersions).where(eq(fileVersions.imageId, imageId));
+  return path.join(storeDir, "originals", version.id);
+}
+
+async function licenceRows(imageId: string) {
+  return getDb().select().from(licences).where(eq(licences.imageId, imageId));
+}
+
 describe.each(FILE_ROUTES)("GET /api/images/[id]/%s", (kind, route) => {
   it("streams the WebP to staff, privately and never cached", async () => {
     const imageId = await uploadedImage();
@@ -282,15 +297,6 @@ describe.each(FILE_ROUTES)("GET /api/images/[id]/%s", (kind, route) => {
 describe("GET /api/images/[id]/staff-copy", () => {
   function staffCopy(imageId: string) {
     return getStaffCopy(new Request(`${APP_ORIGIN}/api/images/${imageId}/staff-copy`), context(imageId));
-  }
-
-  async function tmpFiles(): Promise<string[]> {
-    return (await listFiles(storeDir)).filter((file) => file.startsWith("tmp/"));
-  }
-
-  async function originalPath(imageId: string): Promise<string> {
-    const [version] = await getDb().select({ id: fileVersions.id }).from(fileVersions).where(eq(fileVersions.imageId, imageId));
-    return path.join(storeDir, "originals", version.id);
   }
 
   it("streams the file with the row's current metadata as an attachment under its original name, then deletes the copy", async () => {
@@ -375,19 +381,6 @@ describe("POST /api/images/[id]/client-copy", () => {
     const headers = new Headers();
     if (origin) headers.set("origin", origin);
     return postClientCopy(new Request(`${APP_ORIGIN}/api/images/${imageId}/client-copy`, { method: "POST", headers }), context(imageId));
-  }
-
-  async function tmpFiles(): Promise<string[]> {
-    return (await listFiles(storeDir)).filter((file) => file.startsWith("tmp/"));
-  }
-
-  async function originalPath(imageId: string): Promise<string> {
-    const [version] = await getDb().select({ id: fileVersions.id }).from(fileVersions).where(eq(fileVersions.imageId, imageId));
-    return path.join(storeDir, "originals", version.id);
-  }
-
-  async function licenceRows(imageId: string) {
-    return getDb().select().from(licences).where(eq(licences.imageId, imageId));
   }
 
   async function savedCopy(response: Response): Promise<string> {
@@ -614,5 +607,201 @@ describe("POST /api/images/[id]/client-copy", () => {
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: "errors.unexpected" });
     expect(await tmpFiles()).toEqual([]);
+  });
+});
+
+describe("POST /api/images/zip (Story 5.8)", () => {
+  const PUBLISHED = { status: "published", publishedAt: new Date() } as const;
+  const OWN_LISTED = { ...PUBLISHED, visibility: "restricted", priceTier: "free" } as const;
+  const PAID_PUBLIC = { ...PUBLISHED, visibility: "public", priceTier: "paid" } as const;
+  const FREE_PUBLIC = { ...PUBLISHED, visibility: "public", priceTier: "free" } as const;
+
+  function zip(body: unknown, origin: string | null = APP_ORIGIN) {
+    const headers = new Headers({ "content-type": "application/json" });
+    if (origin) headers.set("origin", origin);
+    return postZip(
+      new Request(`${APP_ORIGIN}/api/images/zip`, { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) }),
+    );
+  }
+
+  // A paid public image the contact's client bought (A3).
+  async function purchased(contact: FixtureUser, bytes?: Buffer, filename?: string): Promise<string> {
+    const imageId = await uploadedImage(PAID_PUBLIC, [], bytes, filename);
+    const { actor } = await loginAs(contact);
+    await getDb().transaction(async (tx) => {
+      const type = (await currentLicenceType(tx))!;
+      await grantLicence(tx, actor, { imageId, source: "purchase", licenceTypeId: type.id, priceMinor: type.priceMinor, currency: type.currency });
+    });
+    return imageId;
+  }
+
+  async function downloadsLogged(imageId: string) {
+    return getDb()
+      .select()
+      .from(actionLog)
+      .where(and(eq(actionLog.imageId, imageId), eq(actionLog.action, "image.download")));
+  }
+
+  it("answers one ZIP of stored client copies with no location, logs each download and records no licence", async () => {
+    const located = await withTags(await makeJpeg(), "jpg", { GPSLatitude: 69.65, GPSLatitudeRef: "N", "XMP-photoshop:City": "Tromsø" });
+    const first = await purchased(fixtureUsers.jonas, located, "Brygge på kaia.jpg");
+    const second = await purchased(fixtureUsers.jonas, await makePng(), "harbour.png");
+    await getDb().update(images).set({ placeName: "Bodø", latitude: 67.28, longitude: 14.4 }).where(eq(images.id, first));
+
+    await as(fixtureUsers.kari);
+    const response = await zip({ imageIds: [first, second] });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/zip");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("content-disposition")).toBe(`attachment; filename="images.zip"; filename*=UTF-8''images.zip`);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    expect(Number(response.headers.get("content-length"))).toBe(bytes.length);
+
+    const entries = zipEntries(bytes);
+    expect(entries.map((entry) => entry.name)).toEqual(["Brygge på kaia.jpg", "harbour.png"]);
+    expect(entries.map((entry) => entry.method)).toEqual([0, 0]);
+    const file = path.join(storeDir, `${crypto.randomUUID()}.jpg`);
+    await writeFile(file, entries[0].data);
+    const tags = await exiftool.readRaw(file, { readArgs: ["-a", "-G1"] });
+    await rm(file);
+    expect(tags).toMatchObject({ "File:FileType": "JPEG" });
+    expect(Object.keys(tags).join(" ")).not.toMatch(/GPS|City|Location/);
+    expect(JSON.stringify(tags)).not.toContain("Bodø");
+    expect(entries[1].data.subarray(1, 4).toString()).toBe("PNG");
+
+    for (const imageId of [first, second]) {
+      expect(await licenceRows(imageId)).toMatchObject([{ source: "purchase" }]);
+      expect(await downloadsLogged(imageId)).toHaveLength(1);
+    }
+    await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
+  });
+
+  it("gives files with the same name distinct entry names, case-insensitively (SC-12)", async () => {
+    const ids = [];
+    for (const filename of ["photo.jpg", "photo.jpg", "PHOTO.jpg"]) ids.push(await uploadedImage(OWN_LISTED, [fixtureUsers.jonas], undefined, filename));
+    await as(fixtureUsers.jonas);
+    const response = await zip({ imageIds: ids });
+    expect(response.status).toBe(200);
+    const names = zipEntries(Buffer.from(await response.arrayBuffer())).map((entry) => entry.name);
+    expect(names).toEqual(["photo.jpg", "photo (2).jpg", "PHOTO (3).jpg"]);
+    expect(new Set(names.map((name) => name.toLowerCase())).size).toBe(3);
+  });
+
+  it("collapses repeated ids, in any letter case, into one entry", async () => {
+    const imageId = await purchased(fixtureUsers.jonas);
+    await as(fixtureUsers.jonas);
+    const response = await zip({ imageIds: [imageId, imageId.toUpperCase(), imageId] });
+    expect(response.status).toBe(200);
+    expect(zipEntries(Buffer.from(await response.arrayBuffer()))).toHaveLength(1);
+    expect(await downloadsLogged(imageId)).toHaveLength(1);
+  });
+
+  it("grants a free image in the selection its one free licence, and no second one when zipped again (S5)", async () => {
+    const own = await purchased(fixtureUsers.jonas);
+    const free = await uploadedImage(FREE_PUBLIC);
+    const jonas = await as(fixtureUsers.jonas);
+    for (let i = 0; i < 2; i += 1) {
+      const response = await zip({ imageIds: [own, free] });
+      expect(response.status).toBe(200);
+      expect(zipEntries(Buffer.from(await response.arrayBuffer()))).toHaveLength(2);
+    }
+    expect(await licenceRows(free)).toMatchObject([{ clientId: jonas.clientId, contactId: jonas.userId, source: "free_download", priceMinor: 0 }]);
+    expect(await licenceRows(own)).toHaveLength(1);
+    expect(await downloadsLogged(free)).toHaveLength(2);
+  });
+
+  it("answers 404 and records nothing when one image may not be downloaded, never a partial ZIP", async () => {
+    const free = await uploadedImage(FREE_PUBLIC);
+    const paidUnlicensed = await uploadedImage(PAID_PUBLIC);
+    await as(fixtureUsers.jonas);
+    for (const other of [paidUnlicensed, crypto.randomUUID()]) {
+      const response = await zip({ imageIds: [free, other] });
+      expect(response.status).toBe(404);
+      expect(response.headers.get("content-disposition")).toBeNull();
+      expect(await response.json()).toEqual({ error: "errors.notFound" });
+    }
+    expect(await licenceRows(free)).toEqual([]);
+    expect(await downloadsLogged(free)).toEqual([]);
+    await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
+  });
+
+  it("answers 500 and records nothing when one copy cannot be built or fails its location check", async () => {
+    const free = await uploadedImage(FREE_PUBLIC);
+    const broken = await uploadedImage(OWN_LISTED, [fixtureUsers.jonas]);
+    await writeFile(await originalPath(broken), "not an image any more");
+    const own = await purchased(fixtureUsers.jonas);
+    await as(fixtureUsers.jonas);
+    const response = await zip({ imageIds: [free, broken] });
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: "errors.unexpected" });
+
+    plant.leak = true;
+    try {
+      const leaked = await zip({ imageIds: [free, own] });
+      expect(leaked.status).toBe(500);
+      expect(leaked.headers.get("content-disposition")).toBeNull();
+    } finally {
+      plant.leak = false;
+    }
+    for (const imageId of [free, broken, own]) {
+      expect(await licenceRows(imageId), imageId).toEqual(imageId === own ? [expect.objectContaining({ source: "purchase" })] : []);
+      expect(await downloadsLogged(imageId)).toEqual([]);
+    }
+    await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
+  });
+
+  it("answers 500, records nothing and leaves no temp file when a grant fails after earlier copies were built", async () => {
+    const own = await purchased(fixtureUsers.jonas);
+    const free = await uploadedImage(FREE_PUBLIC);
+    await as(fixtureUsers.jonas);
+    failGrant.on = true;
+    try {
+      const response = await zip({ imageIds: [own, free] });
+      expect(response.status).toBe(500);
+    } finally {
+      failGrant.on = false;
+    }
+    expect(await licenceRows(free)).toEqual([]);
+    expect(await downloadsLogged(own)).toEqual([]);
+    await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
+  });
+
+  it("answers 422 to an empty or too long list, an id that is not a UUID and a body that is not JSON", async () => {
+    const imageId = await purchased(fixtureUsers.jonas);
+    await as(fixtureUsers.jonas);
+    const tooMany = Array.from({ length: 201 }, () => crypto.randomUUID());
+    for (const body of [{ imageIds: [] }, { imageIds: tooMany }, { imageIds: [imageId, "not-a-uuid"] }, { ids: [imageId] }, "not json", [imageId]]) {
+      const response = await zip(body);
+      expect(response.status).toBe(422);
+      expect(await response.json()).toEqual({ error: "errors.zipSelection" });
+    }
+    expect(await downloadsLogged(imageId)).toEqual([]);
+    await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
+  });
+
+  it("answers 403 to a foreign or missing Origin, is forbidden to staff and sends a request without a session to Login", async () => {
+    const imageId = await purchased(fixtureUsers.jonas);
+    await as(fixtureUsers.jonas);
+    for (const origin of ["https://evil.example", null]) {
+      const response = await zip({ imageIds: [imageId] }, origin);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ error: "errors.forbidden" });
+    }
+    await as(fixtureUsers.ida);
+    await expect(zip({ imageIds: [imageId] })).rejects.toThrow("forbidden");
+    request.cookies.clear();
+    await expect(zip({ imageIds: [imageId] })).rejects.toThrow(/^redirect:\/login/);
+    expect(await downloadsLogged(imageId)).toEqual([]);
+    await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
+  });
+
+  it("deletes the ZIP when the download is cancelled", async () => {
+    const imageId = await purchased(fixtureUsers.jonas);
+    await as(fixtureUsers.jonas);
+    const response = await zip({ imageIds: [imageId] });
+    expect(response.status).toBe(200);
+    await response.body?.cancel();
+    await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
   });
 });

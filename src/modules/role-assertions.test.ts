@@ -143,6 +143,7 @@ const CONTACT_ONLY: Lists = {
   },
   downloads: {
     clientCopy: (_tx, actor) => downloads.clientCopy(actor, none()),
+    clientZip: (_tx, actor) => downloads.clientZip(actor, [none()]),
   },
 };
 
@@ -189,6 +190,9 @@ const EXEMPT: Record<string, Record<string, string>> = {
     issueSetupLink: "called by accounts inside a staff function that asserted the role",
     redeemSetupLink: "auth flow: the setup link is the credential",
   },
+  downloads: {
+    zipEntryNames: "pure: names ZIP entries from file names",
+  },
   images: {
     altFor: "pure display helper",
     displayTitle: "pure display helper",
@@ -219,6 +223,7 @@ const EXEMPT: Record<string, Record<string, string>> = {
     makeAiInput: "file work for images; media owns no tables and is called only from images",
     buildStaffCopy: "file work for downloads, called after images asserted the role and found the file version",
     buildClientCopy: "file work for downloads, called after access decided the image is the client's own",
+    buildZip: "file work for downloads, called with client copies that were built after access decided each image",
     MediaRejected: "error class",
     clearTempFiles: "system job at app start",
     deleteStoredFiles: "file work for images, called after images asserted the role and deleted the image",

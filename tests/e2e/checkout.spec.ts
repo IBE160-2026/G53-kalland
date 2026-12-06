@@ -1,5 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { expect, test, type Download, type Page } from "@playwright/test";
 import { fixtureUsers } from "../../src/db/seed/fixture.ts";
+import { zipEntries } from "../../src/test/zip-entries.ts";
 import { setCartLinePrice } from "./db.ts";
 import {
   addToCart,
@@ -226,9 +228,74 @@ test("another client's contact gets Not found for a confirmation", async ({ brow
   const imageId = await publishPaidImage(browser, "fail-cart-confirm.png", `Confirm ${crypto.randomUUID()}`);
   const confirmation = await buyThroughCart(contact.page, imageId);
   expect((await contact.page.goto(confirmation))?.status()).toBe(200);
+  // One image: no ZIP (Story 5.8).
+  await expect(contact.page.getByRole("button", { name: /as ZIP$/ })).toHaveCount(0);
 
   await loginAs(page, fixtureUsers.emil);
   expect((await page.goto(confirmation))?.status()).toBe(404);
+});
+
+// The entry names of a downloaded ZIP (Story 5.8).
+async function zipNames(download: Download): Promise<string[]> {
+  return zipEntries(await readFile(await download.path())).map((entry) => entry.name);
+}
+
+test("a contact downloads both bought images as one ZIP, and ticked ones from the Licences tab (Story 5.8)", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const contact = await createClientWithContact(browser, "Zip");
+  opened.push(contact);
+  // Two images uploaded under the same file name (SC-12).
+  const first = { title: `Zip fjord ${crypto.randomUUID()}`, id: "" };
+  const second = { title: `Zip quay ${crypto.randomUUID()}`, id: "" };
+  first.id = await publishPaidImage(browser, "fail-zip-same.png", first.title);
+  second.id = await publishPaidImage(browser, "fail-zip-same.png", second.title);
+  const own = contact.page;
+  await addToCart(own, first.id);
+  await buyThroughCart(own, second.id);
+
+  // The confirmation: one ZIP of both, with distinct entry names, and the status line.
+  await expect(own.getByRole("list", { name: "Licensed images" }).getByRole("listitem")).toHaveCount(2);
+  const both = own.getByRole("button", { name: "Download both as ZIP" });
+  const [zip] = await Promise.all([own.waitForEvent("download"), both.click()]);
+  expect(zip.suggestedFilename()).toBe("images.zip");
+  expect((await zipNames(zip)).sort()).toEqual(["fail-zip-same (2).png", "fail-zip-same.png"]);
+  await expect(own.getByRole("status").filter({ hasText: "Downloading 2 images as one ZIP." })).toBeVisible();
+  await expect(own.getByRole("main").getByRole("alert")).toHaveCount(0);
+
+  // A failed ZIP saves nothing and shows its plain message: Not found, then any other failure.
+  const confirmation = own.url();
+  for (const [status, key] of [
+    [404, "findImages.download.zipNotFound"],
+    [500, "findImages.download.zipFailed"],
+  ] as const) {
+    await own.route("**/api/images/zip", (route) => route.fulfill({ status, contentType: "application/json", body: "{}" }));
+    await own.goto(confirmation);
+    await own.getByRole("button", { name: "Download both as ZIP" }).click();
+    await expect(own.getByRole("main").getByRole("alert")).toHaveText(message(key));
+    await expect(own.getByRole("status").filter({ hasText: "as one ZIP." })).toHaveCount(0);
+    await own.unroute("**/api/images/zip");
+  }
+
+  // The Licences tab: the button stays disabled, with its reason, until two rows are ticked.
+  await own.goto("/licence-history");
+  const reason = "Tick at least two images to download them as one ZIP.";
+  const none = own.getByRole("button", { name: "Download 0 selected as ZIP" });
+  await expect(none).toBeDisabled();
+  await expect(none).toHaveAccessibleDescription(reason);
+  await own.getByRole("checkbox", { name: `Select ${first.title} for the ZIP` }).check();
+  await expect(own.getByRole("button", { name: "Download 1 selected as ZIP" })).toBeDisabled();
+  await expect(own.getByText(reason, { exact: true })).toBeVisible();
+  await own.getByRole("checkbox", { name: `Select ${second.title} for the ZIP` }).check();
+  const selected = own.getByRole("button", { name: "Download 2 selected as ZIP" });
+  await expect(selected).toBeEnabled();
+  await expect(own.getByText(reason, { exact: true })).toHaveCount(0);
+  const [picked] = await Promise.all([own.waitForEvent("download"), selected.click()]);
+  expect(picked.suggestedFilename()).toBe("images.zip");
+  expect(await zipNames(picked)).toHaveLength(2);
+  await expect(own.getByRole("status").filter({ hasText: "Downloading 2 images as one ZIP." })).toBeVisible();
+  // A changed selection clears the status line, which described the earlier selection.
+  await own.getByRole("checkbox", { name: `Select ${second.title} for the ZIP` }).uncheck();
+  await expect(own.getByRole("status").filter({ hasText: "as one ZIP." })).toHaveCount(0);
 });
 
 test("staff see the seeded licences in Licences, newest first", async ({ page }) => {

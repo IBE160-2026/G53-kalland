@@ -2,9 +2,9 @@
 title: 'Story 5.8: Contacts download several images as one ZIP'
 type: 'feature'
 created: '2026-12-06'
-status: ready-for-dev
+status: done
 baseline_commit: 'f30c32439ad5b4f88b51cca1c893f696cbc51d3e'
-baseline_revision: c714d8da2fa5fb5c7177b30f1967c8e860ebbf8e
+baseline_revision: d7f3a0ebe2a8df7d8c689afdf958b54fae2bfbba
 review_loop_iteration: 0
 followup_review_recommended: false
 context:
@@ -125,6 +125,42 @@ deferred: []
   - Intent Alignment
     - `[medium]` `[intent_gap]` "Several own images selected" is only reachable for licensed images: the Licences tab lists licences, so own images without one (restricted free A4/A7, the agency's usual way to deliver a shoot) can never be selected, and acceptance criterion 3 (a free image without a licence in the selection) is reachable only through the API — verified: `access/client-images.ts` `ownedBy` counts restricted-listed free images as own; `/licence-history` rows come from `listClientLicences`. A contact given 40 free restricted images must still click Download 40 times, which the story's "so that" exists to remove. The fix needs a selection surface over own images (My images), which the intent-contract excludes ("no multi-select on image walls") and the UX never designs.
 
+### 2026-12-06 — Review pass
+- verdicts: 28 findings — high 0, medium 0, low 22, false 6, maybe-false 0
+- findings:
+  - Blind Hunter
+    - `[low]` `[reject]` Confirmation offers a ZIP for a non-revoked licence whose image the client can no longer see (archived or access changed), which 404s on every try — real but needs an archive/access change after checkout plus a revisit; the fix adds an access lookup per licence on the page.
+    - `[low]` `[reject]` Status line can show the old count if the selection changes while a ZIP request is pending — real; needs ticking during the request; fix adds a guard (ref check).
+    - `[low]` `[reject]` No "Preparing the ZIP" announcement while the ZIP is built — enhancement; the button shows its loading state; no everyday harm.
+    - `[low]` `[reject]` 200-image cap ignores total bytes (disk ~2x, browser blob in memory) — real for huge originals; v1 libraries are small; fix needs a new size policy.
+    - `[low]` `[reject]` carried — lock held for the whole build of up to 200 copies — same as the earlier row; code unchanged.
+    - `[low]` `[reject]` No ZIP route test for another client's restricted image or a revoked licence — access goes through the shared `getClientImage`, which client-copy and access tests already cover; the revoked confirmation case is now covered by the patched e2e test.
+    - `[low]` `[reject]` The failed-ZIP e2e test does not assert that no download fired — `fetchClientZip` returns no blob on failure (unit-tested), so `saveBlob` is never reached.
+    - `[false]` `[reject]` UI needs 2 images while the API accepts 1 — both thresholds are what the spec requires (API 1–200, UI disabled below 2); the fix would edit the spec.
+    - `[low]` `[reject]` No component unit tests for the selection dedupe, threshold and reset — covered end to end in `checkout.spec.ts`; no named defect.
+    - `[low]` `[reject]` carried — action log does not group ZIP downloads — same as the earlier row.
+    - `[false]` `[reject]` Every ZIP is named `images.zip` — the spec requires `attachmentDisposition("images.zip")`; the fix would edit the spec.
+    - `[low]` `[reject]` Entry names are not shortened to 255 bytes — real; needs a very long uploaded name; fix adds truncation logic.
+    - `[low]` `[reject]` carried — no Select all — same as the earlier row.
+  - Edge Case Hunter
+    - `[false]` `[reject]` Nested `<form>` from `LicenceTermsDialog` inside the selection form — Designsystemet's Dialog (dialog.cjs) renders a `<dialog>` with a `command="close"` Button, no `<form>`, and Button defaults to `type="button"`; the Licences e2e tests open the terms dialog without trouble.
+    - `[low]` `[reject]` Stale status after a selection change during a pending request — duplicate of the Blind Hunter row; same verdict.
+    - `[maybe-false]` `[reject]` carried — up to 200 open read streams could hit EMFILE — same as the earlier row; if true only low.
+    - `[low]` `[reject]` Bidi/format characters (U+202E, U+200B) kept in entry names — real; names come from files the agency uploaded; joins DW-5's naming gaps; not everyday.
+    - `[false]` `[reject]` carried — unbounded JSON body before the 200-id check — same as the earlier row.
+    - `[false]` `[reject]` Over 200 ids that collapse to 200 or fewer are refused — the spec caps the list as sent; the UI always sends distinct ids, so no user reaches it.
+    - `[false]` `[reject]` A visible image whose licence was revoked gets no checkbox — the spec requires a checkbox only where the licence is active.
+  - Verification Gap (pre-verified)
+    - `[low]` `[patch]` The confirmation's ZIP button was never tested with 3+ images ("Download all {n} as ZIP") or after a revoke — added `tests/e2e/revoke.spec.ts` "the checkout confirmation's ZIP leaves out revoked licences, and goes when fewer than two remain (Story 5.8)": three bought, "Download all 3", one revoked → "Download both" with two entries, second revoked → no button; passes.
+  - Intent Alignment
+    - `[low]` `[patch]` "Download all {count} as ZIP" (3+) untested at the page — same root cause as the Verification Gap row; fixed by the same test.
+    - `[low]` `[patch]` The confirmation's revoked-licence filter untested at the page — same root cause; fixed by the same test.
+    - `[low]` `[reject]` `zipNotFound`/`zipFailed` e2e uses a stubbed route — the real 404/500 answers are tested at the route; the stub tests the mapping, as the spec change log asked.
+    - `[low]` `[reject]` Two licence rows for one image count as one image — the Set dedupe is intended (one entry per image); untested, but no defect named.
+    - `[low]` `[reject]` No axe scan of the confirmation's ZIP button — standard Designsystemet Button with text label, as elsewhere; Licences tab with a ticked row is scanned.
+    - `[low]` `[reject]` No 360 px test of the new controls — CSS wraps; no project-wide 360 px tests exist for comparable controls.
+    - `[false]` `[reject]` `errors.zipSelection` never reaches the UI — the spec maps every non-404 failure to `zipFailed`; the message key is the API's answer.
+
 ## Design Notes
 
 The UX shows the ZIP button only on the confirmation; image walls use single-select tiles (`aria-pressed`), so wall multi-select would break that pattern. The Licences tab is a data table where every row with an active licence and a visible image is an own image, so a checkbox column there gives "several own images selected" without a new interaction model. One transaction under the client lock makes free-licence grants in a ZIP behave exactly like single first downloads (S5), and the rollback makes the ZIP all or nothing. Entries are stored, not compressed: JPEG and PNG are already compressed.
@@ -135,3 +171,30 @@ The UX shows the ZIP button only on the confirmation; image walls use single-sel
 - README test command (Docker `crm-dam-test`: `unit` then `e2e`) -- expected: all pass
 - `npm run lint && npm run typecheck` (inside the test image or with `npm ci`) -- expected: clean
 
+## Auto Run Result
+
+Status: done
+
+**Summary:** Contacts download several images as one ZIP of client copies (FR-37, SC-12). New contact-only `POST /api/images/zip` builds each copy through the shared `copyInTx` step (access, location check, free-licence grant, action-log entry) in one transaction under the client's advisory lock, writes a stored-entry ZIP with yazl to `tmp/` and streams it only once complete; any failure records nothing and deletes every temp file. The checkout confirmation shows "Download both as ZIP" / "Download all {n} as ZIP" for active licences (revoked ones left out); the Licences tab gets a Select checkbox column and "Download {n} selected as ZIP" (disabled with a reason below two). Resumed from the attempt-1 patch with the four spec-log fixes applied.
+
+**Files changed:**
+- `package.json`, `package-lock.json`, `Dockerfile` — yazl 3.3.1 + @types/yazl; ZIP reader copied into the e2e image.
+- `src/modules/downloads/client-copy.ts` — `lockClient` and shared `copyInTx`; `clientCopy` unchanged in behaviour.
+- `src/modules/downloads/client-zip.ts`, `zip-names.ts`, `index.ts` — `clientZip` and SC-12 entry naming.
+- `src/modules/media/zip.ts`, `index.ts` — `buildZip` (stored entries, temp file, cleanup).
+- `src/modules/licences/log.ts` — `getClientLicence` returns `revoked`.
+- `src/app/api/images/zip/route.ts` — the route.
+- `src/app/(client)/find-images/client-download.ts`, `client-download-button.tsx`, `zip-download-button.tsx` — `fetchClientZip`, shared `saveBlob`, ZIP button.
+- `src/app/(client)/checkout/confirmation/page.tsx` — ZIP button for 2+ active licences.
+- `src/app/(client)/licence-history/page.tsx`, `licence-zip-selection.tsx` — checkbox column and selection form.
+- `messages/en.json`, `src/app/globals.css` — strings and layout.
+- Tests: `images-routes.test.ts`, `zip-names.test.ts`, `media/zip.test.ts`, `client-download.test.ts`, `licences.test.ts`, `role-assertions.test.ts`, `src/test/zip-entries.ts`, e2e `checkout`, `licence-history`, `revoke`, `a11y`.
+- `README.md` — FR-37 built, SC-12, test counts; `deferred-work.md` — DW-5 to DW-7.
+
+**Review findings:** 28 findings. Patches applied: 1 entry (3 low rows, one root cause): e2e test for the confirmation ZIP with 3+ images and after revokes. Deferred: none new (DW-5–DW-7 were deferred by the spec change log). Rejected: 25 — see the Review Triage Log for each reason (6 false, 19 low not worth fixing or carried).
+
+**Follow-up review recommendation:** false — patched entries this pass: high 0, medium 0, low 1.
+
+**Verification:** README test command run twice in Docker `crm-dam-test`: final run 1369 Vitest tests (89 files) and 283 Playwright tests, all passed. `npm run lint` and `npm run typecheck` clean in the test image. Every I/O matrix row is covered by a passing route test in `src/app/api/images/images-routes.test.ts`.
+
+**Residual risks:** the client's advisory lock is held for the whole build of up to 200 copies; no byte cap on a ZIP; up to 200 read streams open at once; entry-name gaps in DW-5 (NFC, Windows-reserved, bidi, length); a confirmation licence whose image became invisible without a revoke still offers a ZIP that 404s.

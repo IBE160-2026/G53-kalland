@@ -1,6 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { expect, test, type Page } from "@playwright/test";
 import { fixtureUsers } from "../../src/db/seed/fixture.ts";
-import { buyThroughCart, createClientWithContact, get, loginAs, post, publishImage } from "./helpers.ts";
+import { zipEntries } from "../../src/test/zip-entries.ts";
+import { addToCart, buyThroughCart, createClientWithContact, get, loginAs, post, publishImage } from "./helpers.ts";
 
 // Staff revoke a licence (Story 5.7, FR-25, SC-1 S11–S13). A fresh client buys an image restricted to it and
 // published here, so the seeded access rows and licences stay as the other tests expect them.
@@ -74,7 +76,9 @@ test("staff revoke a client's licence with a reason; the log shows it and the cl
   await own.goto("/licence-history");
   const history = own.getByRole("table").getByRole("row").filter({ hasText: title });
   await expect(history).toHaveCount(1);
-  await expect(history.getByRole("cell").nth(0)).toContainText("Removed by the agency");
+  await expect(history.getByRole("cell").nth(1)).toContainText("Removed by the agency");
+  // A revoked row cannot be ticked for a ZIP (Story 5.8).
+  await expect(history.getByRole("checkbox")).toHaveCount(0);
   await expect(history.getByRole("link", { name: title })).toHaveCount(0);
   await contact.context.close();
 });
@@ -122,4 +126,48 @@ test("staff revoke only the ticked licence: the other client keeps its licence a
   expect((await get(a.page.request, `/find-images?image=${imageId}`)).status()).toBe(404);
   await a.context.close();
   await b.context.close();
+});
+
+// As staff: revokes every active licence of one image from its page's more-actions menu.
+async function revokeAll(page: Page, imageId: string) {
+  await page.goto(`/library/${imageId}`);
+  const details = page.locator(".details-panel");
+  await details.getByRole("button", { name: "More actions: archive, revoke licences" }).click();
+  await page.getByRole("button", { name: "Revoke licences", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Revoke licences?" });
+  await dialog.getByLabel("Reason").fill("Withdrawn for the ZIP test.");
+  await dialog.getByRole("button", { name: "Revoke licences" }).click();
+  await expect(details.getByRole("status")).toHaveText("1 licence revoked");
+}
+
+test("the checkout confirmation's ZIP leaves out revoked licences, and goes when fewer than two remain (Story 5.8)", async ({ browser, page }) => {
+  test.setTimeout(180_000);
+  const contact = await createClientWithContact(browser, "Zip revoke");
+  const own = contact.page;
+  const imageIds: string[] = [];
+  for (const name of ["one", "two", "three"]) {
+    const title = `Zip revoke ${name} ${crypto.randomUUID()}`;
+    imageIds.push(await publishImage(browser, `fail-zip-revoke-${name}.png`, { title, visibility: "Restricted", clients: [contact.clientName], price: "Paid" }));
+  }
+  await addToCart(own, imageIds[0]);
+  await addToCart(own, imageIds[1]);
+  const confirmation = await buyThroughCart(own, imageIds[2]);
+  await expect(own.getByRole("button", { name: "Download all 3 as ZIP" })).toBeVisible();
+
+  await loginAs(page, fixtureUsers.ida);
+  await revokeAll(page, imageIds[0]);
+  await own.goto(confirmation);
+  await expect(own.getByRole("button", { name: /as ZIP$/ })).toHaveCount(1);
+  const both = own.getByRole("button", { name: "Download both as ZIP" });
+  const [zip] = await Promise.all([own.waitForEvent("download"), both.click()]);
+  expect(zipEntries(await readFile(await zip.path())).map((entry) => entry.name).sort()).toEqual([
+    "fail-zip-revoke-three.png",
+    "fail-zip-revoke-two.png",
+  ]);
+
+  await revokeAll(page, imageIds[1]);
+  await own.goto(confirmation);
+  await expect(own.getByRole("list", { name: "Licensed images" }).getByRole("listitem")).toHaveCount(3);
+  await expect(own.getByRole("button", { name: /as ZIP$/ })).toHaveCount(0);
+  await contact.context.close();
 });

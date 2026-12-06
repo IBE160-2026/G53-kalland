@@ -503,7 +503,10 @@
       "button": "Download",
       "termsNote": "Downloading accepts the licence terms.",
       "failed": "The download did not work. Try again, and contact the agency if it keeps happening.",
-      "notFound": "This image is no longer available to download. Reload the page to see what you can download."
+      "notFound": "This image is no longer available to download. Reload the page to see what you can download.",
+      "zipStarted": "Downloading {count} images as one ZIP.",
+      "zipNotFound": "One of these images is no longer available to download, so no ZIP was made. Reload the page to see what you can download.",
+      "zipFailed": "The ZIP could not be made, so nothing was downloaded. Try again, and contact the agency if it keeps happening."
     }
   },
   "client": {
@@ -562,7 +565,9 @@
       "title": "Licences recorded",
       "body": "Your organisation now holds a licence for each of these images.",
       "licensed": "Licensed {date}",
-      "lines": "Licensed images"
+      "lines": "Licensed images",
+      "zipBoth": "Download both as ZIP",
+      "zipAll": "Download all {count} as ZIP"
     },
     "backToCart": "Back to cart"
   },
@@ -617,7 +622,11 @@
     "empty": "No licences yet. You get one when you download a free image or check out.",
     "emptyAction": "Find images",
     "termsFor": "Read the terms for {title}",
-    "removed": "Removed by the agency"
+    "removed": "Removed by the agency",
+    "select": "Select",
+    "selectImage": "Select {title} for the ZIP",
+    "zipSelected": "Download {count} selected as ZIP",
+    "zipReason": "Tick at least two images to download them as one ZIP."
   },
   "clients": {
     "title": "Clients",
@@ -812,6 +821,7 @@
     "latRange": "Latitude must be between -90 and 90.",
     "lngRange": "Longitude must be between -180 and 180.",
     "batchClientInactive": "A client you chose is no longer active. Remove it or choose another client, and try again.",
-    "revokeReasonRequired": "Enter a reason for revoking, at most 1000 characters."
+    "revokeReasonRequired": "Enter a reason for revoking, at most 1000 characters.",
+    "zipSelection": "Choose between 1 and 200 images to download as one ZIP."
   }
 }
