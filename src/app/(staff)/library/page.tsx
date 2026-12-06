@@ -147,6 +147,7 @@ export default async function LibraryPage({ searchParams }: PageProps<"/library"
                   paidPrice={selected.paidPrice}
                   // The page param only when the Library has one, so a plain selection opens a plain address.
                   openHref={imagePageHref(selected.image.id, query, params.page !== undefined ? library.page : undefined)}
+                  closeHref={libraryHref(query, { page: params.page !== undefined ? library.page : undefined })}
                 />
               ) : undefined
             }

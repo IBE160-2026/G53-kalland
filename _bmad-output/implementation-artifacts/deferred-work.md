@@ -154,3 +154,12 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-3-staff-choose-the-ai-provider-and-key-in-the-app.md`
   summary: Story 6.3's settings tests insert their own tenants and never delete them, so `src/db/migrate.test.ts` now checks only that the default tenant exists, not that it is the only one.
   evidence: `settings.test.ts` and `settings/actions.test.ts` insert tenants …e603 and …e604 with no afterAll cleanup; `migrate.test.ts` was loosened to a lookup by id.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-12-staff-discard-a-draft-that-was-never-published.md`
+  summary: Check in a browser whether a discard from the full image page (/library/<id>) briefly shows the Not found page before it lands on the Library (unverified, medium if true).
+  evidence: discardDraftAction revalidates "/library" with the layout scope, which re-renders /library/<id>, and that page calls notFound() for the deleted image before the panel's router.replace(closeHref) runs. The e2e test passes on the final URL; a screen recording or a trace of the transition would settle it. If true, redirect from the action (with a validated /library target) instead.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-12-staff-discard-a-draft-that-was-never-published.md`
+  summary: Test that discardDraft still resolves, with the row gone and the error logged, when deleting the stored files fails.
+  evidence: The try/catch around deleteStoredFiles in publish.ts is the spec's "logged, never thrown" rule; no test makes the file store reject, and the test helpers have no way to inject a file-store failure yet.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-12-staff-discard-a-draft-that-was-never-published.md`
+  summary: Test that a discard started on Library page 2 returns to page 2 (closeHref keeps the page param).
+  evidence: Both discard e2e tests start without a page param; the wiring copies openHref's, but nothing would fail if page were dropped. It needs more than one Library page of images in the e2e database.

@@ -13,6 +13,7 @@ import { CameraData } from "../upload/upload-details";
 import { AccessControls, type AccessValue } from "./access-controls";
 import {
   archiveImageAction,
+  discardDraftAction,
   publishImageAction,
   restoreImageAction,
   revokeLicencesAction,
@@ -22,6 +23,7 @@ import {
 import { LIBRARY_LEAVE_EVENT } from "./library-href";
 import type { ImageLicence } from "./load-image";
 import { metadataValuesOf, MetadataFields, type MetadataValues, type TextName } from "./metadata-fields";
+import { DiscardDialog } from "./discard-dialog";
 import { processingTag } from "./processing-tag";
 import { PublishDialog } from "./publish-dialog";
 import { RevokeDialog } from "./revoke-dialog";
@@ -80,7 +82,9 @@ function leavingHref(event: MouseEvent): string | null {
 // In view mode the header's more-actions menu archives or restores the image (FR-26, Story 4.2), with no
 // confirmation since both are reversible; the panel stays on the image and focus returns to the menu.
 // While the image has active licences the menu also offers "Revoke licences" (FR-25, Story 5.7), which
-// opens the Revoke dialog; the status line then announces how many were revoked.
+// opens the Revoke dialog; the status line then announces how many were revoked. A draft that was never
+// published and is ready or failed also gets "Discard draft" (FR-20, Story 3.12), which opens the danger
+// Discard dialog; after a confirmed discard the page goes to `closeHref`, the Library with no image selected.
 // The "page" variant is the staff image page (/library/<id>, Story 4.3): an h1 title and the preview
 // (at most 800 px) instead of the thumbnail; the "panel" variant links to it (`openHref`, which keeps the
 // Library's search, filters and page) with an icon in the header.
@@ -93,9 +97,11 @@ export function DetailsPanel({
   activeLicences,
   paidPrice,
   openHref,
+  closeHref,
 }: {
   variant?: "panel" | "page";
   openHref?: string;
+  closeHref: string;
   image: LibraryImage;
   fields: DraftFields;
   latestRun: { provider: string; promptVersion: string } | null;
@@ -125,6 +131,7 @@ export function DetailsPanel({
   const [error, setError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [revokeOpen, setRevokeOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
   const [revokeError, setRevokeError] = useState<string | null>(null);
   // A new Revoke dialog (all ticked, no reason) each time it opens.
   const [revokeKey, setRevokeKey] = useState(0);
@@ -390,6 +397,34 @@ export function DetailsPanel({
     });
   }
 
+  function openDiscard() {
+    setMenuOpen(false);
+    setDiscardOpen(true);
+  }
+
+  function closeDiscard() {
+    setDiscardOpen(false);
+    focusTarget.current = "more";
+  }
+
+  // Discards the draft. On success, or when it is already gone (discarded in another tab), the page leaves
+  // for the Library with no image selected; a refusal closes the dialog with the message on the status line (a Conflict also loads the
+  // current state, which the action revalidated).
+  function discard() {
+    setSaved(null);
+    startTransition(async () => {
+      const result = await discardDraftAction({ imageId: image.id });
+      if (!result.error || result.error === "errors.notFound") {
+        router.replace(closeHref);
+        return;
+      }
+      setDiscardOpen(false);
+      setError(result.error);
+      if (result.error === "errors.conflict") router.refresh();
+      focusTarget.current = "more";
+    });
+  }
+
   // The last input staff changed, for "Keep editing".
   function rememberEdited(event: FormEvent<HTMLDivElement>) {
     if (event.target instanceof HTMLElement) lastEdited.current = event.target;
@@ -405,9 +440,12 @@ export function DetailsPanel({
   const openLink = onPage ? undefined : openHref;
   const hasActions = openLink !== undefined || !edit;
   const canRevoke = activeLicences.length > 0;
+  const canDiscard = image.status === "draft" && image.publishedAt === null && !unfinished;
   const moreActionsLabel = archived
     ? canRevoke ? "panel.moreActionsRestoreRevoke" : "panel.moreActionsRestore"
-    : canRevoke ? "panel.moreActionsArchiveRevoke" : "panel.moreActionsArchive";
+    : canDiscard
+      ? canRevoke ? "panel.moreActionsArchiveDiscardRevoke" : "panel.moreActionsArchiveDiscard"
+      : canRevoke ? "panel.moreActionsArchiveRevoke" : "panel.moreActionsArchive";
 
   return (
     <section className="details-panel" data-variant={variant} aria-labelledby={titleId}>
@@ -445,6 +483,11 @@ export function DetailsPanel({
                         {t(archived ? "panel.restore" : "panel.archive")}
                       </Dropdown.Button>
                     </Dropdown.Item>
+                    {canDiscard && (
+                      <Dropdown.Item>
+                        <Dropdown.Button onClick={openDiscard}>{t("panel.discard")}</Dropdown.Button>
+                      </Dropdown.Item>
+                    )}
                     {canRevoke && (
                       <Dropdown.Item>
                         <Dropdown.Button onClick={openRevoke}>{t("panel.revoke")}</Dropdown.Button>
@@ -640,6 +683,9 @@ export function DetailsPanel({
         onConfirm={publish}
         onCancel={() => setDialogOpen(false)}
       />
+      {canDiscard && (
+        <DiscardDialog open={discardOpen} title={image.title} pending={pending} onConfirm={discard} onCancel={closeDiscard} />
+      )}
       {canRevoke && (
         <RevokeDialog
           key={revokeKey}

@@ -69,6 +69,12 @@ export async function discardUploadFiles(tmpKey: string, fileVersionId?: string)
   await Promise.all(keys.map((key) => store.delete(key)));
 }
 
+// Deletes a stored file version's original and its derived folder, after images deleted the image (FR-20).
+export async function deleteStoredFiles(fileVersionId: string): Promise<void> {
+  const store = getFileStore();
+  await Promise.all([store.delete(originalKey(fileVersionId)), store.clearPrefix(`derived/${fileVersionId}`)]);
+}
+
 export async function openDerivedFile(fileVersionId: string, kind: DerivedKind): Promise<Readable> {
   return getFileStore().get(finalKeys(fileVersionId)[kind]);
 }

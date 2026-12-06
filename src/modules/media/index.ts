@@ -6,6 +6,7 @@ export { MediaRejected, type MediaRejectionReason } from "./errors";
 export { type EmbeddedMetadata } from "./embedded";
 export {
   clearTempFiles,
+  deleteStoredFiles,
   discardUploadFiles,
   openDerivedFile,
   readStagedMetadata,

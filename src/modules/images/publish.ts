@@ -1,8 +1,10 @@
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { getDb, type Tx } from "@/db/client";
-import { clients, imageClients, images } from "@/db/schema";
+import { clients, fileVersions, imageClients, images } from "@/db/schema";
 import { assertStaff, type Actor } from "@/modules/auth";
+import { deleteStoredFiles } from "@/modules/media";
 import { Conflict, NotFound, Validation } from "@/modules/shared/errors";
+import { log } from "@/modules/shared/log";
 
 type Image = typeof images.$inferSelect;
 
@@ -74,6 +76,55 @@ export async function archiveImage(actor: Actor, imageId: string): Promise<void>
   if (!row) throw new NotFound();
   if (row.status === "draft" && row.processingState !== "ready" && row.processingState !== "failed") {
     throw new Validation("errors.archiveNotReady");
+  }
+  throw new Conflict();
+}
+
+// Discards a draft that was never published (FR-20, AD-8, Story 3.12): one conditional delete of a `draft`
+// with `publishedAt` null and processing `ready` or `failed`. The foreign keys cascade to its file versions,
+// keywords, client list and generation records, so its hash no longer blocks a re-upload (SC-12). The file
+// version ids are read in the same transaction, before the cascade removes them. Once the delete has
+// committed, media deletes the files; a file error is logged, never thrown, since the image is gone. A
+// draft still `uploading`, `queued` or `generating` is refused with a reason; a published, archived or ever
+// published image with Conflict; a missing one (or a second discard) is NotFound.
+export async function discardDraft(actor: Actor, imageId: string): Promise<void> {
+  assertStaff(actor);
+  const db = getDb();
+  const fileVersionIds = await db.transaction(async (tx) => {
+    const files = await tx.select({ id: fileVersions.id }).from(fileVersions).where(eq(fileVersions.imageId, imageId));
+    const deleted = await tx
+      .delete(images)
+      .where(
+        and(
+          eq(images.id, imageId),
+          eq(images.status, "draft"),
+          isNull(images.publishedAt),
+          inArray(images.processingState, ["ready", "failed"]),
+        ),
+      )
+      .returning({ id: images.id });
+    return deleted.length > 0 ? files.map((file) => file.id) : null;
+  });
+
+  if (fileVersionIds) {
+    for (const fileVersionId of fileVersionIds) {
+      try {
+        await deleteStoredFiles(fileVersionId);
+      } catch (error) {
+        log.error({ err: error, imageId, fileVersionId }, "Could not delete the files of a discarded draft.");
+      }
+    }
+    return;
+  }
+
+  // Nothing was deleted; the row only tells why.
+  const [row] = await db
+    .select({ status: images.status, processingState: images.processingState, publishedAt: images.publishedAt })
+    .from(images)
+    .where(eq(images.id, imageId));
+  if (!row) throw new NotFound();
+  if (row.status === "draft" && row.publishedAt === null && row.processingState !== "ready" && row.processingState !== "failed") {
+    throw new Validation("errors.discardNotReady");
   }
   throw new Conflict();
 }

@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireStaff } from "@/modules/auth";
-import { archiveImage, DraftFieldInvalid, publishImage, restoreImage, saveImageEdits, type DraftFieldErrors } from "@/modules/images";
+import { archiveImage, discardDraft, DraftFieldInvalid, publishImage, restoreImage, saveImageEdits, type DraftFieldErrors } from "@/modules/images";
 import { revokeLicences } from "@/modules/licences";
-import { toFormState, type FormState } from "@/modules/shared/errors";
+import { Conflict, toFormState, type FormState } from "@/modules/shared/errors";
 
 const imageInput = z.object({ imageId: z.uuid() });
 
@@ -85,6 +85,24 @@ export async function restoreImageAction(input: { imageId: string }): Promise<Fo
   }
   revalidatePath("/library", "layout");
   return {};
+}
+
+// "Discard draft" in the same menu, after the confirm dialog (FR-20, Story 3.12): permanently deletes a draft
+// that was never published. A refused image (published, archived, ever published) gives errors.conflict and
+// still revalidates, so the panel shows its current state; a draft being processed gives the reason.
+export async function discardDraftAction(input: { imageId: string }): Promise<FormState> {
+  const actor = await requireStaff();
+  const parsed = imageInput.safeParse(input);
+  if (!parsed.success) return { error: "errors.validation" };
+  let state: FormState = {};
+  try {
+    await discardDraft(actor, parsed.data.imageId);
+  } catch (error) {
+    state = toFormState(error);
+    if (!(error instanceof Conflict)) return state;
+  }
+  revalidatePath("/library", "layout");
+  return state;
 }
 
 // Save changes in the Library Details panel (FR-17, FR-21, Story 3.4): the changed metadata fields, the

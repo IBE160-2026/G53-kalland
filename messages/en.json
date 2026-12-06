@@ -120,7 +120,10 @@
       "moreActionsRestore": "More actions: restore",
       "moreActionsArchiveRevoke": "More actions: archive, revoke licences",
       "moreActionsRestoreRevoke": "More actions: restore, revoke licences",
+      "moreActionsArchiveDiscard": "More actions: archive, discard draft",
+      "moreActionsArchiveDiscardRevoke": "More actions: archive, discard draft, revoke licences",
       "archive": "Archive",
+      "discard": "Discard draft",
       "restore": "Restore",
       "archived": "Image archived",
       "restored": "Image restored",
@@ -175,6 +178,12 @@
         "altText": "alt text",
         "keywords": "keywords"
       }
+    },
+    "discardDialog": {
+      "title": "Discard this draft?",
+      "body": "<strong>{title}</strong> and its file are deleted permanently. This cannot be undone.",
+      "confirm": "Discard draft",
+      "goBack": "Go back"
     },
     "revoke": {
       "title": "Revoke licences?",
@@ -781,6 +790,7 @@
     "unexpected": "Something went wrong. Try again, and contact the agency if it keeps happening.",
     "publishNotReady": "This image is still being processed. Publish it when it is ready.",
     "archiveNotReady": "This image is still being processed. Archive it when it is ready.",
+    "discardNotReady": "This image is still being processed. Discard it when it is ready.",
     "saveFailed": "Your change was not saved. Try again.",
     "altTextTooLong": "Alt text can be at most 250 characters.",
     "dateInvalid": "Enter a real date that is not in the future.",

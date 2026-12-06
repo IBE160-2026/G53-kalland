@@ -51,6 +51,7 @@ export default async function ImagePage({ params, searchParams }: PageProps<"/li
           activeClients={details.activeClients}
           activeLicences={details.activeLicences}
           paidPrice={details.paidPrice}
+          closeHref={libraryHref(query, { page })}
         />
       </div>
     </PageMain>
