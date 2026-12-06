@@ -134,3 +134,29 @@ The settings row overrides the environment one field at a time: `effective.model
 | 17 | edge | `route-tree.ts` not changed although the task names it | false | `route-tree.ts` discovers routes from `src/app`. Implementation Notes record this | reject |
 | 18 | vgap | `measure-ai-timing.ts` prints the env provider, not the saved one | false | The script uses its own freshly made DB `crm_dam_ai_timing`, which never has an `ai_settings` row | reject |
 | 19 | vgap | The role-assertions comment "nothing is written" doesn't hold for `saveAiSettings` | low | Only if `assertStaff` were removed, and then the test itself fails. Hypothetical | reject |
+
+### Review Findings
+
+Code review of PR #122 (bmad-code-review, 2026-12-06; layers: blind-hunter, edge-case-hunter, verification-gap, acceptance-auditor).
+
+- [x] [Review][Patch] The Settings page's key-status lines (unreadable key, environment key, no key) are never rendered by a test: only the view flags are checked, so swapping the ternary order would show "key in use" for an unreadable key with no test failing (medium) [tests/e2e/settings.spec.ts]
+- [x] [Review][Patch] The role-assertion entry for `saveAiSettings` writes `provider: "claude"` to the default tenant outside any transaction if `assertStaff` were dropped, breaking the file's "nothing is written" promise and failing every parallel mock generation with `auth`; use an all-empty payload (low) [src/modules/role-assertions.test.ts:101]
+- [x] [Review][Patch] A provider error sets no `aria-invalid`, so `useFocusFirstError` does not move focus to the provider group as it does for the other fields (low) [src/app/(staff)/settings/ai-settings-form.tsx:105]
+- [x] [Review][Defer] `migrate.test.ts` no longer checks that the migrations create only the default tenant [src/db/migrate.test.ts] — deferred: already in deferred-work.md (Story 6.3 entry); the loosening is needed while the settings tests insert their own tenants.
+
+**Rejected**
+- `resolveSettings()` runs before the `try` in `generate`, so a DB fault skips the `metadata_generations` row — low: the caller (`generateMetadata`) catches it and marks the image failed `unavailable`, and the record insert would fail in the same fault; the fix needs restructuring.
+- A saved model/effort no longer in the allowed list breaks the select — low: only after a future release drops a model; needs extra rendering branches.
+- A stale open tab overwrites another staff user's settings — low: last write wins is acceptable for a small staff team; needs change tracking.
+- The key error message hardcodes the minimum 8 — low: only matters if `AI_KEY_MIN` changes; the fix adds a prop.
+- No AAD binds the ciphertext to its tenant — low: single tenant in v1; adds a parameter.
+- The publicly known `APP_ENCRYPTION_KEY` default (Compose and `.env.example`), with no warning — rejected: the human's frozen decision (local-only default, like the DB password, which `.env.example` also ships); Review Triage Log #1.
+- An unreadable key logs one warning per image — low: only in a misconfiguration; needs once-per-process state.
+- The e2e settings tests reset only at the end of each test — low: matters only after a failure mid-test; needs an extra hook.
+- Only the first refused field is reported — low: the selects only send listed values; needs per-issue mapping.
+- "Remove saved key" has no confirmation and its error branch is untested — low: removing is easy to undo by entering the key again; the error path is the shared `toFormState`.
+- No warning when Claude is saved with no key available, and the key is never checked — rejected: the I/O matrix defines Claude with no key as `auth`, and the spec rules out a test call to Anthropic.
+- `SECRET_KEYS` gets `apiKey` but not `key` — rejected: the fix edits the spec (triage #5 narrowed it on purpose).
+- The Server Action does no zod parse itself — rejected: the fix edits the spec (triage #7 removed a branch that could never fail).
+- A refused key stays in the field, against "always empty" — rejected: deliberate (triage #8); the key is never pre-filled from the server.
+- The Implementation Notes say the e2e saves only a key — rejected: the fix edits the spec; the provider is never touched, so parallel uploads keep the mock.
