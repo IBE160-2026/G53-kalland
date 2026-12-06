@@ -201,3 +201,10 @@
 - [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — check in a browser whether a discard from the full image page flashes Not found before the Library (deferred-work.md, unverified)
 - [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — no test that `discardDraft` survives a failed file deletion (deferred-work.md)
 - [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — no test that a discard from Library page 2 returns to page 2 (deferred-work.md)
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — review `chore/auto-loop` (code review, README tests, manual browser tests of 2.7, 6.1, 2.5, 5.8, 2.6, 6.2) before any story goes to `main`
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 2.7 changed the flaky `find-images` "filters apply at once" test outside its scope (retry until hydrated); check the fix, which may close the 2026-11-30 item
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — remove the stray `user_skill_level` line 2.7 added to `_bmad/config.toml`
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — reword the loop's commit messages (`[S-2-7-repeated-…]`) to `[S-x.y]` in the PRs
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — migrations 0016–0019 and `auth/sessions.ts` (2.7, 2.6) depend on build order; take stories to `main` in that order or regenerate migrations
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 6.1 adds an action log, which D-108 assumed did not exist; decide whether a discard is logged
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — review the change 2.5 made to `access/client-images.ts` (visibility × price)
