@@ -3,11 +3,11 @@ import { eq } from "drizzle-orm";
 import { exiftool } from "exiftool-vendored";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
-import { fileVersions, imageClients, images, licences } from "@/db/schema";
+import { fileVersions, imageClients, images } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
 import type { Actor } from "@/modules/auth";
 import { completeUpload, createUploadRows } from "@/modules/images";
-import { currentLicenceType, grantLicence } from "@/modules/licences";
+import { currentLicenceType, grantLicence, revokeLicences } from "@/modules/licences";
 import { Forbidden } from "@/modules/shared/errors";
 import { createTestClient, createTestContact } from "@/test/factories";
 import { chunksOf, makeJpeg, useTempFileStore } from "@/test/images";
@@ -206,7 +206,7 @@ describe("the access table", () => {
     for (const imageId of [publicPaid, internalPaid]) {
       const { licence } = await grant(contacts.listed, imageId);
       expect(await getClientImage(contacts.listed, imageId)).toMatchObject(OWN!);
-      await db.update(licences).set({ revokedAt: new Date() }).where(eq(licences.id, licence.id));
+      await revokeLicences(ida, { imageId, licenceIds: [licence.id], reason: "Access test" });
     }
     expect(await getClientImage(contacts.listed, publicPaid)).toMatchObject(BUYABLE!);
     expect(await getClientImage(contacts.listed, internalPaid)).toBeNull();
@@ -410,7 +410,7 @@ describe("visibleImageIds", () => {
     const holder: Actor = { userId, role: "contact", clientId };
     const { licence } = await grant(holder, id);
     expect(await visibleImageIds(holder, [id])).toEqual(new Set([id]));
-    await db.update(licences).set({ revokedAt: new Date() }).where(eq(licences.id, licence.id));
+    await revokeLicences(ida, { imageId: id, licenceIds: [licence.id], reason: "Access test" });
     expect(await visibleImageIds(holder, [id])).toEqual(new Set());
   });
 });

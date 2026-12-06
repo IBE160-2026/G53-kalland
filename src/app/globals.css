@@ -822,6 +822,100 @@ a.file-row-body:hover {
   grid-template-columns: minmax(0, 1fr) var(--panel-width);
 }
 
+/* ---------- Client Overview (FR-38a, UX-DR-38) ---------- */
+/* Like .library: the sections, and the client Details panel beside them while an image is selected. */
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+.overview[data-panel="open"] {
+  grid-template-columns: minmax(0, 1fr) var(--panel-width);
+}
+.overview-sections {
+  display: grid;
+  gap: 40px;
+  min-width: 0;
+}
+.overview-welcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px 16px;
+}
+.overview-welcome > div:first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.overview-sub {
+  margin: 4px 0 0;
+  color: var(--ds-color-neutral-text-subtle);
+}
+.overview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.overview-section {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.overview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
+}
+.overview-head h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.overview-head p {
+  flex: 1 1 18rem;
+  margin: 0;
+  color: var(--ds-color-neutral-text-subtle);
+  font-size: 0.875rem;
+}
+.overview-licences {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--ds-color-neutral-border-subtle);
+}
+.overview-licences li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ds-color-neutral-border-subtle);
+}
+.overview-licence-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.overview-licence-title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.overview-licence-meta {
+  color: var(--ds-color-neutral-text-subtle);
+  font-size: 0.875rem;
+}
+.overview-panel {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
 .price {
   color: var(--price);
   font-weight: 600;
@@ -1323,6 +1417,14 @@ li.wall-details .panel-loupe {
 .unsaved-dialog {
   max-width: 30rem;
 }
+/* Revoke dialog (UX-DR-46): the licences, the notes and the reason, stacked. */
+.revoke-dialog {
+  max-width: 34rem;
+}
+.revoke-dialog-body {
+  display: grid;
+  gap: 16px;
+}
 
 /* ---------- Checkout and confirmation (UX-DR-37, first cut) ---------- */
 .checkout {
@@ -1435,6 +1537,26 @@ li.wall-details .panel-loupe {
 /* The tables scroll sideways on narrow screens instead of widening the page. */
 .licence-table-scroll {
   overflow-x: auto;
+}
+/* A revoked licence (FR-25): the staff Status cell's tags over who, when and why, and the client's
+   "Removed by the agency" line under the title. */
+.licence-status {
+  display: grid;
+  gap: 4px;
+  min-width: 14rem;
+}
+.licence-status-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.licence-status-detail,
+.licence-removed {
+  font-size: 0.875rem;
+  color: var(--ds-color-neutral-text-subtle);
+}
+.licence-removed {
+  display: block;
 }
 /* The staff filters: one wrapping row above the table, stacked at <= 560 px. */
 .licence-filters {
@@ -1677,6 +1799,13 @@ li.wall-details .panel-loupe {
     order: -1;
   }
   .upload > .details-panel {
+    position: static;
+  }
+  /* The Overview's panel goes below the page (it is last in the grid) and is scrolled into view. */
+  .overview[data-panel="open"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .overview .details-panel {
     position: static;
   }
 }

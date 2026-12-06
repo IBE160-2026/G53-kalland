@@ -1,5 +1,5 @@
 {
-  "id": "292d9edf-623b-4bc4-8c8c-6ba42a42585a",
+  "id": "3cd5b7a9-1d75-4738-8036-8cebcaf8c5e9",
   "prevId": "00f8c007-70e3-4a8a-940f-539d3817f8c5",
   "version": "7",
   "dialect": "postgresql",
@@ -1421,107 +1421,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.ai_settings": {
-      "name": "ai_settings",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "provider": {
-          "name": "provider",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "model": {
-          "name": "model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "effort": {
-          "name": "effort",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "key_ciphertext": {
-          "name": "key_ciphertext",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "key_iv": {
-          "name": "key_iv",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "key_tag": {
-          "name": "key_tag",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "key_last4": {
-          "name": "key_last4",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "ai_settings_tenant_id_tenants_id_fk": {
-          "name": "ai_settings_tenant_id_tenants_id_fk",
-          "tableFrom": "ai_settings",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "ai_settings_updated_by_users_id_fk": {
-          "name": "ai_settings_updated_by_users_id_fk",
-          "tableFrom": "ai_settings",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.metadata_generations": {
       "name": "metadata_generations",
       "schema": "",
@@ -2046,6 +1945,25 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "revoked_by": {
+          "name": "revoked_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoke_reason": {
+          "name": "revoke_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "credit_flagged": {
+          "name": "credit_flagged",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -2186,6 +2104,19 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
+        },
+        "licences_revoked_by_users_id_fk": {
+          "name": "licences_revoked_by_users_id_fk",
+          "tableFrom": "licences",
+          "tableTo": "users",
+          "columnsFrom": [
+            "revoked_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2199,6 +2130,10 @@
         "licences_price_minor_check": {
           "name": "licences_price_minor_check",
           "value": "\"licences\".\"price_minor\" >= 0"
+        },
+        "licences_revoke_check": {
+          "name": "licences_revoke_check",
+          "value": "(\"licences\".\"revoked_at\" is null and \"licences\".\"revoked_by\" is null and \"licences\".\"revoke_reason\" is null) or (\"licences\".\"revoked_at\" is not null and \"licences\".\"revoked_by\" is not null and \"licences\".\"revoke_reason\" is not null)"
         }
       },
       "isRLSEnabled": false

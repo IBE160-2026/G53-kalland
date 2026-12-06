@@ -79,6 +79,16 @@ export async function startSession(tx: Tx, userId: string, now: Date): Promise<s
   return token;
 }
 
+// The user's login before the current one (startSession moves lastLoginAt into previousLoginAt at every
+// login), or null on a first login. The Overview shows it as "Your last login" and counts what is new since.
+export async function getPreviousLoginAt(userId: string): Promise<Date | null> {
+  const [row] = await getDb()
+    .select({ previousLoginAt: credentials.previousLoginAt })
+    .from(credentials)
+    .where(eq(credentials.userId, userId));
+  return row?.previousLoginAt ?? null;
+}
+
 // Looks up the session for a cookie token at time `now`. Refused sessions (idle, or user or client
 // inactive) are deleted, so the stale cookie matches nothing afterwards. lastSeenAt is written at
 // most once per LAST_SEEN_THROTTLE_MS.

@@ -4,7 +4,7 @@ import { safeReturnTo } from "./return-to";
 it.each([
   ["/library", "/library"],
   ["/library?page=2&q=coffee", "/library?page=2&q=coffee"],
-  ["/my-images#top", "/my-images#top"],
+  ["/overview#top", "/overview#top"],
 ])("accepts the same-origin path %j", (raw, expected) => {
   expect(safeReturnTo(raw)).toBe(expected);
 });

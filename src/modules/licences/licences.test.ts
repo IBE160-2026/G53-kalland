@@ -5,13 +5,14 @@ import { cartItems, imageClients, images, licences, licenceTexts, licenceTypes, 
 import { fixtureUsers } from "@/db/seed/fixture";
 import { DEFAULT_TENANT_ID } from "@/db/tenant";
 import type { Actor } from "@/modules/auth";
-import { Conflict, Forbidden, NotFound } from "@/modules/shared/errors";
-import { createUploadRows } from "@/modules/images";
+import { getClientImage } from "@/modules/access";
+import { clientCopy } from "@/modules/downloads";
+import { Conflict, Forbidden, NotFound, Validation } from "@/modules/shared/errors";
+import { createUploadRows, saveAccess } from "@/modules/images";
 import { createTestClient, createTestContact } from "@/test/factories";
 import { createLibraryImage } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
 import {
-  activeLicenceCount,
   addToCart,
   cartCount,
   cartTotal,
@@ -25,12 +26,14 @@ import {
   getClientLicence,
   grantFreeLicence,
   grantLicence,
+  listActiveImageLicences,
   listCart,
   listClientLicences,
   LICENCE_LOG_PAGE_SIZE,
   listLicences,
   NO_LICENCE_LOG_FILTERS,
   removeFromCart,
+  revokeLicences,
   type LicenceLogFilters,
   type LicenceType,
 } from ".";
@@ -129,6 +132,11 @@ async function licenceRows(clientId: string, imageId: string) {
   return db.select().from(licences).where(and(eq(licences.clientId, clientId), eq(licences.imageId, imageId)));
 }
 
+// Revokes licences as staff, with a reason.
+async function revoke(imageId: string, licenceIds: string[]) {
+  return revokeLicences(ida, { imageId, licenceIds, reason: "Test revoke" });
+}
+
 async function titleOf(imageId: string): Promise<string> {
   const [row] = await db.select({ title: images.title }).from(images).where(eq(images.id, imageId));
   return row.title ?? "";
@@ -196,7 +204,7 @@ describe("grantLicence", () => {
     const imageId = await newImage();
     const input = { imageId, source: "purchase" as const, licenceTypeId: type.id, priceMinor: 9000, currency: "USD" };
     const first = await grantLicence(db, contact, input);
-    await db.update(licences).set({ revokedAt: new Date() }).where(eq(licences.id, first.licence.id));
+    await revoke(imageId, [first.licence.id]);
     const second = await grantLicence(db, contact, input);
     expect(second.created).toBe(true);
     expect(second.licence.id).not.toBe(first.licence.id);
@@ -439,17 +447,199 @@ describe("checkOutCart", () => {
   });
 });
 
-describe("activeLicenceCount", () => {
-  it("counts the image's licences that are not revoked, and is refused to a contact", async () => {
+describe("listActiveImageLicences", () => {
+  it("lists the image's licences that are not revoked, oldest first with client and price, and is refused to a contact", async () => {
     const imageId = await newImage();
-    expect(await activeLicenceCount(ida, imageId)).toBe(0);
+    expect(await listActiveImageLicences(ida, imageId)).toEqual([]);
     const input = { imageId, source: "purchase" as const, licenceTypeId: type.id, priceMinor: 9000, currency: "USD" };
     const grants = [];
     for (let n = 0; n < 3; n += 1) grants.push(await grantLicence(db, await newContact(), input));
-    expect(await activeLicenceCount(ida, imageId)).toBe(3);
-    await db.update(licences).set({ revokedAt: new Date() }).where(eq(licences.id, grants[0].licence.id));
-    expect(await activeLicenceCount(ida, imageId)).toBe(2);
-    await expect(activeLicenceCount(await newContact(), imageId)).rejects.toThrow(Forbidden);
+    const listed = await listActiveImageLicences(ida, imageId);
+    expect(listed.map((row) => row.id)).toEqual(grants.map((grant) => grant.licence.id));
+    expect(listed[0]).toEqual({
+      id: grants[0].licence.id,
+      clientName: "Licence Client AS",
+      priceMinor: 9000,
+      currency: "USD",
+      createdAt: grants[0].licence.createdAt,
+    });
+    await revoke(imageId, [grants[0].licence.id]);
+    expect((await listActiveImageLicences(ida, imageId)).map((row) => row.id)).toEqual(grants.slice(1).map((grant) => grant.licence.id));
+    await expect(listActiveImageLicences(await newContact(), imageId)).rejects.toThrow(Forbidden);
+  });
+});
+
+// Story 5.7: staff revoke licences (FR-25, SC-1 S11–S14). Each test uses fresh clients and images.
+describe("revokeLicences", () => {
+  // A restricted image listed for each contact's client, each holding a licence; gives the image and licences.
+  async function listedAndHeld(holders: Extract<Actor, { role: "contact" }>[], priceTier: "free" | "paid" = "paid") {
+    const imageId = await newImage({ visibility: "restricted", priceTier });
+    await db.insert(imageClients).values(holders.map((holder) => ({ imageId, clientId: holder.clientId })));
+    const licenceIds = [];
+    for (const holder of holders) {
+      const { licence } = await grantLicence(db, holder, { imageId, source: "purchase", licenceTypeId: type.id, priceMinor: 9000, currency: "USD" });
+      licenceIds.push(licence.id);
+    }
+    return { imageId, licenceIds };
+  }
+
+  async function listedClients(imageId: string) {
+    return (await db.select({ clientId: imageClients.clientId }).from(imageClients).where(eq(imageClients.imageId, imageId))).map((row) => row.clientId);
+  }
+
+  async function versionOf(imageId: string) {
+    const [row] = await db.select({ version: images.version }).from(images).where(eq(images.id, imageId));
+    return row.version;
+  }
+
+  async function licence(id: string) {
+    const [row] = await db.select().from(licences).where(eq(licences.id, id));
+    return row;
+  }
+
+  it("revokes one holder's licence with who, when and why, takes that client off the list and bumps the version; the other is untouched", async () => {
+    const a = await newContact();
+    const b = await newContact();
+    const { imageId, licenceIds } = await listedAndHeld([a, b]);
+    const version = await versionOf(imageId);
+    const before = new Date(Date.now() - 1000);
+
+    expect(await revokeLicences(ida, { imageId, licenceIds: [licenceIds[0]], reason: "  Client asked us to withdraw it.  " })).toEqual({ revoked: 1 });
+
+    const revoked = await licence(licenceIds[0]);
+    expect(revoked).toMatchObject({ revokedBy: ida.userId, revokeReason: "Client asked us to withdraw it.", creditFlagged: true });
+    expect(revoked.revokedAt!.getTime()).toBeGreaterThanOrEqual(before.getTime());
+    expect(await licence(licenceIds[1])).toMatchObject({ revokedAt: null, revokedBy: null, revokeReason: null, creditFlagged: false });
+    expect(await listedClients(imageId)).toEqual([b.clientId]);
+    expect(await versionOf(imageId)).toBe(version + 1);
+  });
+
+  it("refuses a blank or too long reason with its message and writes nothing (S11)", async () => {
+    const a = await newContact();
+    const { imageId, licenceIds } = await listedAndHeld([a]);
+    const version = await versionOf(imageId);
+    for (const reason of ["", "   ", "x".repeat(1001)]) {
+      const refused = revokeLicences(ida, { imageId, licenceIds, reason });
+      await expect(refused).rejects.toThrow(Validation);
+      await expect(refused).rejects.toMatchObject({ messageKey: "errors.revokeReasonRequired" });
+    }
+    await expect(revokeLicences(ida, { imageId, licenceIds: [], reason: "No licences" })).rejects.toThrow(Validation);
+    expect(await licence(licenceIds[0])).toMatchObject({ revokedAt: null });
+    expect(await listedClients(imageId)).toEqual([a.clientId]);
+    expect(await versionOf(imageId)).toBe(version);
+  });
+
+  it("flags a revoked paid licence for a credit and a free one not; both stay in the staff log with who and why (S13)", async () => {
+    const paidHolder = await newContact();
+    const freeHolder = await newContact();
+    const imageId = await newImage();
+    const paid = await buy(paidHolder, imageId);
+    const { licence: free } = await grantFreeLicence(db, freeHolder, imageId);
+
+    expect(await revoke(imageId, [paid, free.id])).toEqual({ revoked: 2 });
+    expect(await licence(paid)).toMatchObject({ creditFlagged: true });
+    expect(await licence(free.id)).toMatchObject({ creditFlagged: false });
+
+    const [idaRow] = await db.select({ name: users.name }).from(users).where(eq(users.id, ida.userId));
+    for (const [holder, id, flagged] of [
+      [paidHolder, paid, true],
+      [freeHolder, free.id, false],
+    ] as const) {
+      const { rows } = await listLicences(ida, { page: 1, filters: { ...NO_LICENCE_LOG_FILTERS, client: holder.clientId } });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ id, revokedByName: idaRow.name, revokeReason: "Test revoke", creditFlagged: flagged });
+      expect(rows[0].revokedAt).toBeInstanceOf(Date);
+    }
+  });
+
+  it("gives Conflict and writes nothing for a licence already revoked or of another image, also when two revoke at once", async () => {
+    const a = await newContact();
+    const b = await newContact();
+    const { imageId, licenceIds } = await listedAndHeld([a, b]);
+    const other = await listedAndHeld([await newContact()]);
+    await revoke(imageId, [licenceIds[0]]);
+    const version = await versionOf(imageId);
+
+    await expect(revoke(imageId, [licenceIds[0]])).rejects.toThrow(Conflict);
+    await expect(revoke(imageId, [licenceIds[1], licenceIds[0]])).rejects.toThrow(Conflict);
+    await expect(revoke(imageId, [licenceIds[1], other.licenceIds[0]])).rejects.toThrow(Conflict);
+    await expect(revoke(imageId, [crypto.randomUUID()])).rejects.toThrow(Conflict);
+    expect(await licence(licenceIds[1])).toMatchObject({ revokedAt: null });
+    expect(await licence(other.licenceIds[0])).toMatchObject({ revokedAt: null });
+    expect(await listedClients(imageId)).toEqual([b.clientId]);
+    expect(await versionOf(imageId)).toBe(version);
+
+    const results = await Promise.allSettled([revoke(imageId, [licenceIds[1]]), revoke(imageId, [licenceIds[1]])]);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.find((result) => result.status === "rejected")?.reason).toBeInstanceOf(Conflict);
+    expect(await versionOf(imageId)).toBe(version + 1);
+  });
+
+  it("leaves a client without other access with Not found for the image and its download, and the row in its history (S12)", async () => {
+    const internalHolder = await newContact();
+    const internal = await newImage({ visibility: "internal" });
+    const internalLicence = await grantLicence(db, internalHolder, {
+      imageId: internal,
+      source: "staff_grant",
+      licenceTypeId: type.id,
+      priceMinor: 9000,
+      currency: "USD",
+    });
+    const listedHolder = await newContact();
+    const restricted = await listedAndHeld([listedHolder]);
+    expect(await getClientImage(internalHolder, internal)).not.toBeNull();
+    expect(await getClientImage(listedHolder, restricted.imageId)).not.toBeNull();
+
+    await revoke(internal, [internalLicence.licence.id]);
+    await revoke(restricted.imageId, restricted.licenceIds);
+
+    for (const [holder, imageId] of [
+      [internalHolder, internal],
+      [listedHolder, restricted.imageId],
+    ] as const) {
+      expect(await getClientImage(holder, imageId)).toBeNull();
+      await expect(clientCopy(holder, imageId)).rejects.toThrow(NotFound);
+      expect(await listClientLicences(holder)).toMatchObject([{ imageId, revoked: true }]);
+    }
+  });
+
+  it("leaves a public image visible and buyable again for the client", async () => {
+    const contact = await newContact();
+    const imageId = await newImage();
+    const licenceId = await buy(contact, imageId);
+    expect(await getClientImage(contact, imageId)).toMatchObject({ canBuy: false });
+    await revoke(imageId, [licenceId]);
+    expect(await getClientImage(contact, imageId)).toMatchObject({ id: imageId, canBuy: true });
+  });
+
+  it("does not reactivate the old licence when the client is listed again and buys again (S14)", async () => {
+    const contact = await newContact();
+    const { imageId, licenceIds } = await listedAndHeld([contact]);
+    await revoke(imageId, licenceIds);
+    expect(await getClientImage(contact, imageId)).toBeNull();
+
+    await saveAccess(ida, imageId, {
+      version: await versionOf(imageId),
+      visibility: "restricted",
+      priceTier: "paid",
+      clients: { added: [contact.clientId], removed: [] },
+    });
+    const again = await buy(contact, imageId);
+    expect(again).not.toBe(licenceIds[0]);
+    expect(await licence(again)).toMatchObject({ revokedAt: null });
+    expect(await licence(licenceIds[0])).toMatchObject({ revokeReason: "Test revoke" });
+    expect((await listClientLicences(contact)).map((row) => [row.id, row.revoked])).toEqual([
+      [again, false],
+      [licenceIds[0], true],
+    ]);
+  });
+
+  it("is refused to a contact, and writes nothing", async () => {
+    const contact = await newContact();
+    const { imageId, licenceIds } = await listedAndHeld([contact]);
+    await expect(revokeLicences(contact, { imageId, licenceIds, reason: "Not staff" })).rejects.toThrow(Forbidden);
+    expect(await licence(licenceIds[0])).toMatchObject({ revokedAt: null });
+    expect(await listedClients(imageId)).toEqual([contact.clientId]);
   });
 });
 
@@ -659,7 +849,7 @@ describe("getActiveImageLicence", () => {
     expect(await getActiveImageLicence(contact, "not-a-uuid")).toBeNull();
     await expect(getActiveImageLicence(ida, imageId)).rejects.toThrow(Forbidden);
 
-    await db.update(licences).set({ revokedAt: new Date() }).where(eq(licences.id, licenceId));
+    await revoke(imageId, [licenceId]);
     expect(await getActiveImageLicence(contact, imageId)).toBeNull();
   });
 });
@@ -707,10 +897,11 @@ describe("listClientLicences", () => {
 
     await db.update(images).set({ title: "Renamed after the grant", status: "archived", visibility: "internal", priceTier: "free" }).where(eq(images.id, titled));
     await db.update(users).set({ status: "inactive" }).where(eq(users.id, contact.userId));
-    await db.update(licences).set({ revokedAt: new Date() }).where(eq(licences.id, untitledId));
+    await revoke(untitled, [untitledId]);
 
+    // The revoked row stays with the same facts, marked as revoked.
     const after = await listClientLicences(contact);
-    expect(after).toEqual(before);
+    expect(after).toEqual(before.map((row) => (row.id === untitledId ? { ...row, revoked: true } : row)));
     expect(after.map((row) => [row.imageTitle, row.contactName])).toEqual([
       ["Untitled image", "Cleo Licence"],
       [title, "Cleo Licence"],

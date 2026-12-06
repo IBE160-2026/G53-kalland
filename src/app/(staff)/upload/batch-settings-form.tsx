@@ -35,7 +35,7 @@ export function BatchSettingsFields({
         changed={NO_CHANGES}
         onChange={(access) => onChange({ ...value, ...access })}
         activeClients={activeClients}
-        activeLicences={0}
+        activeLicences={[]}
         paidPrice={paidPrice}
       />
       <div className="access-group">

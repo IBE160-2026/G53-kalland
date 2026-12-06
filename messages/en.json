@@ -34,6 +34,7 @@
     "library": "Library",
     "upload": "Upload",
     "clients": "Clients",
+    "overview": "Overview",
     "myImages": "My images",
     "findImages": "Find images",
     "licences": "Licences"
@@ -117,10 +118,14 @@
       "notReady": "This image is still being processed. Publish it when it is ready.",
       "moreActionsArchive": "More actions: archive",
       "moreActionsRestore": "More actions: restore",
+      "moreActionsArchiveRevoke": "More actions: archive, revoke licences",
+      "moreActionsRestoreRevoke": "More actions: restore, revoke licences",
       "archive": "Archive",
       "restore": "Restore",
       "archived": "Image archived",
       "restored": "Image restored",
+      "revoke": "Revoke licences",
+      "revoked": "{n, plural, one {# licence revoked} other {# licences revoked}}",
       "changed": "Changed",
       "place": "Place",
       "placeName": "Place name",
@@ -170,6 +175,23 @@
         "altText": "alt text",
         "keywords": "keywords"
       }
+    },
+    "revoke": {
+      "title": "Revoke licences?",
+      "licences": "Licences to revoke",
+      "licence": "{client}, {price}, {date}",
+      "free": "Free",
+      "note": {
+        "public": "The image is public, so it stays available to these clients under its normal access row.",
+        "restricted": "These clients are removed from the image's client list and can no longer see it.",
+        "internal": "These clients can no longer see the image."
+      },
+      "credit": "Paid licences are flagged for a possible credit.",
+      "reason": "Reason",
+      "confirm": "Revoke licences",
+      "goBack": "Go back",
+      "noneTicked": "Tick at least one licence to revoke.",
+      "reasonMissing": "Enter a reason to revoke."
     },
     "unsaved": {
       "title": "You have unsaved changes",
@@ -394,6 +416,31 @@
       "closeDetails": "Close details"
     }
   },
+  "overview": {
+    "welcomeBack": "Welcome back, {name}",
+    "welcome": "Welcome, {name}",
+    "subLine": "{client}. Your last login was {date}.",
+    "subLineFirst": "{client}.",
+    "myImages": "My images",
+    "findImages": "Find images",
+    "newTitle": "New for {client}",
+    "newLabel": "New images",
+    "newSinceLogin": "{n, plural, one {# image} other {# images}} made available to you since your last login",
+    "newLast30": "{n, plural, one {# image} other {# images}} made available to you in the last 30 days",
+    "newEmptySinceLogin": "Nothing new since your last login.",
+    "newEmptyLast30": "Nothing new in the last 30 days.",
+    "ownTitle": "Your images",
+    "ownLabel": "Your newest images",
+    "ownCount": "{n, plural, one {# image} other {# images}} {client} can download as often as it needs",
+    "ownEmpty": "You have no images of your own yet.",
+    "ownLink": "See all in My images",
+    "licencesTitle": "Licences",
+    "licencesCount": "{n, plural, one {# licence} other {# licences}} for {client}",
+    "licencesEmpty": "No licences yet.",
+    "licencesLink": "See all licences",
+    "licenceLine": "{date}, {who}",
+    "byAgency": "the agency"
+  },
   "myImages": {
     "title": "My images",
     "empty": "You have no images of your own yet. Images the agency makes for you, and images you license, show up here.",
@@ -527,6 +574,11 @@
       "free_download": "Free download",
       "staff_grant": "Given by the agency"
     },
+    "status": "Status",
+    "statusActive": "Active",
+    "statusRevoked": "Revoked",
+    "statusCreditFlagged": "Credit flagged",
+    "statusRevokedBy": "By {name} on {date}: {reason}",
     "filter": {
       "label": "Filter licences",
       "client": "Client",
@@ -554,7 +606,8 @@
     "byAgency": "Given by the agency",
     "empty": "No licences yet. You get one when you download a free image or check out.",
     "emptyAction": "Find images",
-    "termsFor": "Read the terms for {title}"
+    "termsFor": "Read the terms for {title}",
+    "removed": "Removed by the agency"
   },
   "clients": {
     "title": "Clients",
@@ -734,6 +787,7 @@
     "positionPair": "Enter both latitude and longitude, or neither.",
     "latRange": "Latitude must be between -90 and 90.",
     "lngRange": "Longitude must be between -180 and 180.",
-    "batchClientInactive": "A client you chose is no longer active. Remove it or choose another client, and try again."
+    "batchClientInactive": "A client you chose is no longer active. Remove it or choose another client, and try again.",
+    "revokeReasonRequired": "Enter a reason for revoking, at most 1000 characters."
   }
 }

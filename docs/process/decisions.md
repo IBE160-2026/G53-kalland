@@ -1014,7 +1014,7 @@ Template:
 
 ## D-095: Contacts land on My images, and the Overview page is removed
 - **Date:** 2026-12-01
-- **Status:** Accepted
+- **Status:** Superseded by D-105
 - **Context:** FR-38a (the client dashboard, rank 4) is cut by D-094. Its fallback is "the contact lands on My images", but contacts still landed on `/overview`, an empty placeholder page with its own tab.
 - **Alternatives:** (a) Apply the fallback in Story 7.3. (b) Keep Overview, and have the README say it is empty in v1.
 - **Decision:** (a). Contacts land on `/my-images` (after login, a setup link and the client wordmark). The Overview page, its tab and its strings are removed, so `/overview` answers Not found.
@@ -1087,3 +1087,75 @@ Template:
 - **Rationale:** Owner-only editing matches "only the owner adds files", and prevents one staff user from overwriting another's drafts by accident. Changing AI or place names on images already generated would mean regenerating them, which retry (Story 3.9) handles. A name is not in FR-9's scope.
 - **Consequences:** Story 3.9's retry must read the image's own `aiEnabled` and `placeNamesToAi`, never the batch's. A batch name, if wanted later, needs its own story.
 - **Trace:** story S-3.7, PR #113, [session log](sessions/2026-12-05-batch-settings.md), spec `_bmad-output/implementation-artifacts/spec-3-7-staff-set-batch-settings-once-for-a-whole-shoot.md`
+
+## D-102: Generated keywords: proper nouns decided by evidence in the same output
+- **Date:** 2026-12-05
+- **Status:** Accepted
+- **Context:** Story 3.8 (FR-14) says generated keywords are lower case except proper nouns, decided by one tested function. Models capitalise common words too ("Sunset"), so the keyword's own capitals are not enough, and the app has no dictionary of names.
+- **Alternatives:**
+  - Evidence in the same output: a word keeps its capital when the output's title or description writes it the same way somewhere other than the start of a sentence; all-caps and inner-capital words also keep their case.
+  - By category: only `place` keywords keep their case.
+- **Decision:** Evidence in the same output (`isProperNoun` in `src/modules/ai/checks.ts`). Two seed fixtures that had "Tromsø" only as a keyword now name Tromsø mid-sentence in their mock descriptions, so the seed library keeps the capital.
+- **Rationale:** It needs no dictionary and follows what the model itself wrote in prose. The category rule would keep "Beach" capitalised and lower-case brands under `object`.
+- **Consequences:** A proper noun named only in the keywords, or only at a sentence start, is lower-cased (the recorded Claude answer stores "norway"). A Title Case title would let common words keep capitals; prompt v3 asks for sentence case, so this was left as an open item. Search ignores case, so finding images is not affected.
+- **Trace:** story S-3.8, PR #115, [session log](sessions/2026-12-05-metadata-checks.md), spec `_bmad-output/implementation-artifacts/spec-3-8-generated-metadata-is-checked-before-it-is-saved.md`
+
+## D-103: Retry generates inline, and staff-written text is not sent as embedded metadata
+- **Date:** 2026-12-05
+- **Status:** Accepted
+- **Context:** Story 3.9 (FR-16b) lets staff retry one failed image or all failed images in a batch. v1 has no worker (AD-12), and a failed draft may already have fields that staff edited, which the generation input labelled as "Embedded metadata from the file".
+- **Alternatives:**
+  - Retry: (a) one Server Action that queues the failed drafts and generates them one after another inside the request; (b) queue first, then generate per image from the browser, so each row updates as it finishes.
+  - Input: (a) send title, description and alt text whatever their source; (b) send them only when their source is `embedded`.
+- **Decision:** Retry (a) and input (b). `retryFailedImages` in `src/modules/images/generation.ts` moves the failed drafts to `queued` in one conditional UPDATE and runs `generateMetadata` on each image it moved. `buildMetadataText` sends only `embedded` text fields.
+- **Rationale:** (a) needs no second action and cannot leave images `queued` because a tab closed; with the mock it is instant. Staff-written text is not embedded metadata, and the result keeps staff fields anyway (SC-7).
+- **Consequences:** With Claude, a batch retry can take up to 30 s per image while the button shows a pending label. If the request dies, images still `queued` become `failed`/`interrupted` at the next app start. Rows do not show progress until the retry is done.
+- **Trace:** story S-3.9, branch `story/3.9-retry-failed`, [session log](sessions/2026-12-05-retry-failed.md), spec `_bmad-output/implementation-artifacts/spec-3-9-staff-retry-failed-images.md`
+
+## D-104: E2e tests may write to the test database for states no page can make, and buy as fresh contacts
+- **Date:** 2026-12-05
+- **Status:** Accepted
+- **Context:** Story 5.6 needs an e2e test of the NFR-7 price-change message, but no page can change a licence price before Epic 6. A checkout also takes every line of the contact's cart, and Playwright runs spec files in parallel, so tests buying as the same fixture contact could check out each other's lines.
+- **Alternatives:** Change the shared licence price (breaks parallel tests); edit a hidden form field as in Story 1.9 (the cart form no longer carries prices); test the message at module level only.
+- **Decision:** `tests/e2e/db.ts` may write directly to the e2e test database (`DATABASE_URL` on the `e2e` service) only for states no page can make yet; every rule is still checked through the real pages. E2e tests that buy use a new client's contact; only `role-separation.spec.ts` buys as Jonas and Emil, once each.
+- **Rationale:** Keeps the NFR-7 message tested word for word in the browser without touching data other tests read.
+- **Consequences:** Remove `setCartLinePrice` once Settings (6.2) can change the price through a page. The SC-3 test checks the new contact's name in the staff log instead of Jonas Fjell.
+- **Trace:** Story 5.6, PR #117, [session log](sessions/2026-12-05-cart.md)
+
+## D-105: The client Overview comes back as the contact landing page
+- **Date:** 2026-12-05
+- **Status:** Accepted
+- **Context:** D-095 applied the FR-38a fallback (contacts land on My images) and removed `/overview`. D-096 then committed Story 4.8 (FR-38a), which needs the page back.
+- **Alternatives:** (a) Bring back `/overview` as the landing page with its tab, and revert D-095's landing, tests and docs. (b) Build the dashboard sections on My images and keep it as the landing page.
+- **Decision:** (a), as Story 4.8 says. Contacts land on `/overview` after login, after a setup link, from the client wordmark and from `/`. The page has New for the client (up to 24), Your images (12) and Licences (5); there is no activity section, since 6.5 is cut. "Visible since" is the latest of `publishedAt`, `visibleToAllSince` and the client's `addedAt` (AD-6). An agency licence date does not count.
+- **Rationale:** The story and UX-DR-38 specify a separate landing page. The section sizes and the heading come from Claude's spec, following the mockup; Marthe approved the spec as proposed. Leaving out the licence date was Claude's triage call, raised with Marthe and not yet answered.
+- **Consequences:** D-095 is superseded. The README, `docs/accessibility.md` and the landing tests point to `/overview` again. Two test gaps are in `deferred-work.md`: the New empty state on the real page, and a licence row for an image that is no longer visible (with 5.7).
+- **Trace:** S-4.8, PR #118 (`6c421ee`), [session log](sessions/2026-12-05-client-overview.md)
+
+## D-106: Revoke from the shared Details panel; credit flag for any paid licence
+- **Date:** 2026-12-05
+- **Status:** Accepted
+- **Context:** Story 5.7 (FR-25) asks for revoking from the image page "for one client or for all holders", and for a revoked paid licence to be flagged for a possible credit (S13). The client card (Story 2.5), the other entry point in the PRD, is not built.
+- **Alternatives:** A revoke section only on the image page; separate "revoke for this client" and "revoke for all" actions; flagging only purchases (`source = 'purchase'`) for credit.
+- **Decision:** "Revoke licences" sits in the more-actions menu of the shared Details panel, so it is on both the image page and the Library panel. One danger dialog lists the image's active licences, all ticked, and requires a reason. The credit flag is set for every revoked licence with a price above 0. Revoking also removes the client from the image's restricted list and bumps the image's `version`, in the same transaction.
+- **Rationale:** Matches the UX prototype, and ticking covers both "one client" and "all holders" with one dialog. Every licence with a price was paid for or billed; no app path creates a priced staff grant.
+- **Consequences:** `activeLicenceCount` is replaced by `listActiveImageLicences`. A client card built later (2.5) can reuse `revokeLicences`. A refund or credit amount is not part of v1.
+- **Trace:** PR #119, commit `c544f2a`, [spec-5-7](../../_bmad-output/implementation-artifacts/spec-5-7-staff-revoke-a-licence.md), [session log](sessions/2026-12-05-revoke-licence.md)
+
+## D-107: AI settings override the environment field by field; saved key rules
+- **Date:** 2026-12-05
+- **Status:** Accepted
+- **Context:** Story 6.3 (FR-39) stores the AI provider, model, effort and an API key in the app, with the environment variables staying the defaults. The story did not say how a saved value and the environment combine, how the key form behaves, which characters a key may have, or whether Compose ships an encryption key.
+- **Alternatives:**
+  - Saved settings replace the environment as a whole, or override it one field at a time.
+  - Model as free text, or as a select list.
+  - No `APP_ENCRYPTION_KEY` default in Compose, or a fixed local-only one.
+  - Any non-empty key, or 8–500 printable ASCII characters.
+- **Decision:**
+  - One `ai_settings` row per tenant. Each field is a saved value or "Use environment default" (null), so the row overrides `AI_PROVIDER`, `AI_MODEL`, `AI_EFFORT` and `ANTHROPIC_API_KEY` one field at a time. Settings are read on every generation.
+  - The model is a select list: Haiku 5.5, Sonnet 5.5 or Opus 5.5 (Marthe's choice).
+  - Compose ships a fixed, local-only `APP_ENCRYPTION_KEY`, like the DB password, documented as "replace for real use". The default applies only when the variable is unset (`${VAR-…}`), so setting it empty turns key saving off (Marthe's choice).
+  - A saved key must be 8–500 printable ASCII characters. The key field is never pre-filled; leaving it empty keeps the saved key, and only "Remove saved key" clears it. A saved key that can't be decrypted counts as no key, so Claude fails with `auth`.
+- **Rationale:** Overriding field by field keeps "environment variables stay the defaults" literal and lets staff change only the provider while the key stays in `.env`. A select list removes typos that would make every image fail. The local default lets an examiner save a key without editing `.env`. The 8-character minimum keeps the 4 characters shown from being most of a short key, and a non-ASCII key would fail in the HTTP header. An empty field never wipes a key by accident, and the plaintext never makes a round trip to the browser.
+- **Consequences:** `.env.example` lists 12 variables again (re-adds `APP_ENCRYPTION_KEY`, removed in PR #109). Changing `APP_ENCRYPTION_KEY` makes a saved key unreadable until it is entered again. No action-log entry for settings changes until Story 6.1.
+- **Trace:** story S-6.3, PR #122, [session log](sessions/2026-12-05-ai-settings.md), spec `_bmad-output/implementation-artifacts/spec-6-3-staff-choose-the-ai-provider-and-key-in-the-app.md`

@@ -139,6 +139,18 @@
   summary: Test the new-batch form's recovery after a refused first start (for example a client deactivated mid-form) and the message shown in the queue.
   evidence: Review of Story 3.7 found no test for `runSettings` replacement or `showSettings` staying visible after a refused `startUpload`; only module-level refusals are tested.
 
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-7-staff-revoke-a-licence.md`
+  summary: Test the Details panel's revoke Conflict recovery (dialog closes, conflict message shows, panel refreshes without the already-revoked licence).
+  evidence: details-panel.tsx `revoke()` conflict branch is only reachable with two staff sessions or a mid-dialog DB write; the server-side guard is tested in licences.test.ts and actions.test.ts.
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-7-staff-revoke-a-licence.md`
+  summary: Story 5.6 is still `review` in sprint-status.yaml although its PR #117 is merged.
+  evidence: sprint-status.yaml line `5-6-contacts-collect-images-in-a-cart-and-check-out-together-pla: review`; commit 8608b1a merged PR #117.
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-8-contacts-land-on-their-client-s-overview.md`
+  summary: The Overview's New empty state and its "since your last login" vs "in the last 30 days" wording are not tested on the real page.
+  evidence: In an e2e run every seeded image was published at seed time, so New is never empty and the previous login is always recent; only `overviewSince` and `listNewClientImages` are unit-tested. A page-level test needs a controllable clock or DB setup in e2e.
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-8-contacts-land-on-their-client-s-overview.md`
+  summary: The Overview's licence row for an image the client can no longer see (plain-text title) has no page-level test.
+  evidence: The state needs a revoke (Story 5.7, backlog); add it with 5.7 together with the Licence history equivalent (`licence-history.spec.ts:71-73`).
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-3-staff-choose-the-ai-provider-and-key-in-the-app.md`
   summary: Story 6.3's settings tests insert their own tenants and never delete them, so `src/db/migrate.test.ts` now checks only that the default tenant exists, not that it is the only one.
   evidence: `settings.test.ts` and `settings/actions.test.ts` insert tenants …e603 and …e604 with no afterAll cleanup; `migrate.test.ts` was loosened to a lookup by id.

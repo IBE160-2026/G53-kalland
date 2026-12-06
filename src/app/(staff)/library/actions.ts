@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireStaff } from "@/modules/auth";
 import { archiveImage, DraftFieldInvalid, publishImage, restoreImage, saveImageEdits, type DraftFieldErrors } from "@/modules/images";
+import { revokeLicences } from "@/modules/licences";
 import { toFormState, type FormState } from "@/modules/shared/errors";
 
 const imageInput = z.object({ imageId: z.uuid() });
@@ -31,6 +32,9 @@ const saveImageEditsInput = z.object({
     .max(6),
   keywords: z.object({ added: z.array(text).max(500), removed: z.array(z.uuid()).max(500) }),
 });
+
+// The reason's own rule (required, at most 1000 characters) is the module's, so a blank one gets its message.
+const revokeLicencesInput = z.object({ imageId: z.uuid(), licenceIds: z.array(z.uuid()).min(1).max(500), reason: text });
 
 export type SaveImageEditsInput = z.input<typeof saveImageEditsInput>;
 
@@ -97,5 +101,23 @@ export async function saveImageEditsAction(input: SaveImageEditsInput): Promise<
   } catch (error) {
     if (error instanceof DraftFieldInvalid) return { ok: false, fieldErrors: error.errors };
     return { ok: false, error: toFormState(error).error };
+  }
+}
+
+// "Revoke licences" in the Details panel's more-actions menu (FR-25, Story 5.7): the ticked licences of the
+// image with the reason. Returns how many were revoked; a blank reason gives errors.revokeReasonRequired, a
+// licence already revoked (a double submit, another staff user) errors.conflict. It refreshes the Library and
+// the staff Licences tab; the client Licences tab reads per request.
+export async function revokeLicencesAction(input: { imageId: string; licenceIds: string[]; reason: string }): Promise<FormState & { revoked?: number }> {
+  const actor = await requireStaff();
+  const parsed = revokeLicencesInput.safeParse(input);
+  if (!parsed.success) return { error: "errors.validation" };
+  try {
+    const { revoked } = await revokeLicences(actor, parsed.data);
+    revalidatePath("/library", "layout");
+    revalidatePath("/licences");
+    return { revoked };
+  } catch (error) {
+    return toFormState(error);
   }
 }

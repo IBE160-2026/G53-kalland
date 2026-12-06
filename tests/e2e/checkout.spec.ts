@@ -102,7 +102,7 @@ test("a contact collects images in the cart, keeps it across logins, and checks 
   await own.getByRole("button", { name: "Log out" }).click();
   await expect(own).toHaveURL(/\/login/);
   await fillLogin(own, contact.email, contact.password);
-  await expect(own).toHaveURL(/\/my-images$/);
+  await expect(own).toHaveURL(/\/overview$/);
   await expect(cartLink(own, 1)).toBeVisible();
 
   // Another contact never sees this cart.
@@ -235,7 +235,7 @@ test("staff see the seeded licences in Licences, newest first", async ({ page })
   await loginAs(page, fixtureUsers.ida);
   await page.goto("/licences");
   const headers = page.getByRole("table").getByRole("columnheader");
-  await expect(headers).toHaveText(["Client", "Contact", "Image", "Licence", "Price", "Source", "Date"]);
+  await expect(headers).toHaveText(["Client", "Contact", "Image", "Licence", "Price", "Source", "Date", "Status"]);
   for (const title of [
     "Coastline from a plane window",
     "Birch-lined path in the thaw",

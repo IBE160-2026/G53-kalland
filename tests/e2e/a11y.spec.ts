@@ -125,6 +125,12 @@ async function openClientPanel(page: Page) {
   await expect(page.getByRole("heading", { name: "About the image" })).toBeVisible();
 }
 
+// The Overview with the client Details panel of one of the client's own images (Story 4.8).
+async function openOverviewPanel(page: Page) {
+  await page.getByRole("list", { name: "Your newest images" }).getByRole("button").first().click();
+  await expect(page.locator(".overview .details-panel")).toBeVisible();
+}
+
 // At 1000 px a wall's details open inline under the selected full-row tile (Story 4.7).
 async function inlineLibraryDetails(page: Page) {
   await page.setViewportSize({ width: 1000, height: 900 });
@@ -147,7 +153,7 @@ async function freshContactWithCart(page: Page) {
   const imageId = await publishPaidImage(browser, "fail-scan-cart.png", `Scan ${crypto.randomUUID()}`);
   await page.goto("/login");
   await fillLogin(page, contact.email, contact.password);
-  await expect(page).toHaveURL(/\/my-images$/);
+  await expect(page).toHaveURL(/\/overview$/);
   return imageId;
 }
 
@@ -173,6 +179,20 @@ async function openImagePage(page: Page) {
   await page.getByRole("list", { name: "Images" }).getByRole("button").filter({ hasText: "Painting of a mountain farm" }).click();
   await page.getByRole("link", { name: "Open full image page" }).click();
   await expect(page).toHaveURL(/\/library\/[0-9a-f-]{36}\?q=mountain\+farm&page=1$/);
+}
+
+// The Revoke dialog on the page of a seeded licensed image (A3, Fjordkaffe's), opened and left without
+// revoking (Story 5.7), so the seeded licences stay as they are.
+async function openRevokeDialog(page: Page) {
+  await page.getByRole("list", { name: "Images" }).getByRole("button").filter({ hasText: "Coastline from a plane window" }).click();
+  await page.getByRole("link", { name: "Open full image page" }).click();
+  // The page, not the Library panel it replaces, holds the menu clicked next.
+  await expect(page.getByRole("heading", { level: 1, name: "Coastline from a plane window" })).toBeVisible();
+  await page.getByRole("button", { name: "More actions: archive, revoke licences" }).click();
+  await page.getByRole("button", { name: "Revoke licences", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Revoke licences?" });
+  await expect(dialog).toBeVisible();
+  await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
 }
 
 // The confirmation of a checkout of an image published here, so the seeded rows stay as they are.
@@ -260,12 +280,15 @@ const SCAN_LIST: ScanEntry[] = [
   // Searched, so the sample image is on the first page among the other tests' uploads.
   { name: "Library inline details at 1000 px", path: "/library?q=jellyfish", h1: "Library", as: fixtureUsers.ida, setup: inlineLibraryDetails },
   { name: "Image page", path: "/library?q=mountain%20farm", h1: "Painting of a mountain farm", title: "Painting of a mountain farm", as: fixtureUsers.ida, setup: openImagePage },
+  { name: "Image page revoke dialog", path: "/library?q=coastline", h1: "Coastline from a plane window", title: "Coastline from a plane window", as: fixtureUsers.ida, setup: openRevokeDialog },
   { name: "Upload", path: "/upload", h1: "New batch", as: fixtureUsers.ida },
   { name: "Upload with a file row", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: uploadOneFile },
   { name: "Upload with the Details panel", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: selectUploadedFile },
   { name: "Upload editor with an inline error", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: editorWithError },
   { name: "Upload accordion at 1000 px", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: narrowAccordion },
   { name: "Upload with a duplicate selected", path: "/upload", h1: "Batch from", as: fixtureUsers.ida, setup: selectDuplicateRow },
+  { name: "Overview", path: "/overview", h1: "Welcome", as: fixtureUsers.jonas },
+  { name: "Overview with the Details panel", path: "/overview", h1: "Welcome", as: fixtureUsers.jonas, setup: openOverviewPanel },
   { name: "My images", path: "/my-images", h1: "My images", as: fixtureUsers.jonas },
   { name: "Find images", path: "/find-images", h1: "Find images", as: fixtureUsers.jonas },
   // A search and filters: the chips on the toolbar and the checked filters in the sidebar.

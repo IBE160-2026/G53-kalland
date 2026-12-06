@@ -83,6 +83,7 @@ test.beforeAll(async ({ browser }) => {
   await loginAs(jonasPage, fixtureUsers.jonas);
   const jonasConfirmation = new URL(await buyThroughCart(jonasPage, jonasImage));
 
+  clientUrls["/overview"] = "/overview";
   clientUrls["/my-images"] = "/my-images";
   clientUrls["/find-images"] = `/find-images?image=${buyable}`;
   clientUrls["/cart"] = "/cart";

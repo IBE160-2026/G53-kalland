@@ -158,3 +158,18 @@ export async function applyAccess(tx: Tx, imageId: string, input: Omit<AccessInp
     await tx.delete(imageClients).where(and(eq(imageClients.imageId, imageId), inArray(imageClients.clientId, removed)));
   }
 }
+
+// The images part of a revoke (FR-25, AD-8, AD-20), inside licences.revokeLicences's transaction after it
+// asserted the staff role: takes the clients off the image's restricted list and bumps `version`, so an open
+// edit form saves against the current list. A client not on the list is simply not there; the version is
+// bumped either way, since the image's licences changed.
+export async function removeRevokedClients(tx: Tx, imageId: string, clientIds: string[]): Promise<void> {
+  const ids = [...new Set(clientIds)];
+  if (ids.length > 0) {
+    await tx.delete(imageClients).where(and(eq(imageClients.imageId, imageId), inArray(imageClients.clientId, ids)));
+  }
+  await tx
+    .update(images)
+    .set({ version: sql`${images.version} + 1`, updatedAt: new Date() })
+    .where(eq(images.id, imageId));
+}

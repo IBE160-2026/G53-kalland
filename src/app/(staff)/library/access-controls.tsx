@@ -4,6 +4,7 @@ import { useId, type Ref } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Chip, Field, Label, Select, ToggleGroup } from "@digdir/designsystemet-react";
 import type { LibraryImage } from "@/modules/images";
+import type { ActiveImageLicenceRow } from "@/modules/licences";
 import { ChangedLabel } from "./metadata-fields";
 
 export type AccessValue = {
@@ -30,7 +31,7 @@ export function AccessControls({
   changed: Record<"visibility" | "clients" | "priceTier", boolean>;
   onChange: (value: AccessValue) => void;
   activeClients: { id: string; name: string }[];
-  activeLicences: number;
+  activeLicences: ActiveImageLicenceRow[];
   paidPrice: string | null;
   visibilityRef?: Ref<HTMLFieldSetElement>;
 }) {
@@ -61,7 +62,7 @@ export function AccessControls({
         <p id={ids.hint} className="access-hint">
           {t(`hint.${value.visibility}`)}
         </p>
-        {(changed.visibility || changed.clients) && activeLicences > 0 && <p className="access-hint">{t("consequence.visibility", { n: activeLicences })}</p>}
+        {(changed.visibility || changed.clients) && activeLicences.length > 0 && <p className="access-hint">{t("consequence.visibility", { n: activeLicences.length })}</p>}
       </div>
 
       {value.visibility === "restricted" && (
@@ -127,7 +128,7 @@ export function AccessControls({
           <ToggleGroup.Item value="paid">{t("option.paid")}</ToggleGroup.Item>
         </ToggleGroup>
         {value.priceTier === "paid" && paidPrice && <p className="access-price price">{t("pricePerLicence", { price: paidPrice })}</p>}
-        {changed.priceTier && activeLicences > 0 && <p className="access-hint">{t("consequence.price", { n: activeLicences })}</p>}
+        {changed.priceTier && activeLicences.length > 0 && <p className="access-hint">{t("consequence.price", { n: activeLicences.length })}</p>}
       </div>
     </div>
   );

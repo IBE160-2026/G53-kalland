@@ -17,6 +17,13 @@ function tiles(page: Page) {
   return wall(page).getByRole("button");
 }
 
+// The wall's first tile, pinned by its image id: other tests publish images in parallel, so a later
+// render can put a new image first.
+async function firstTile(page: Page) {
+  const imageId = (await tiles(page).first().getAttribute("data-image-id"))!;
+  return wall(page).locator(`[data-image-id="${imageId}"]`);
+}
+
 // The list item right after the selected tile's item, and the one after that.
 async function itemsAfter(page: Page, imageId: string): Promise<{ next: string | null; afterNext: string | null }> {
   return page.locator(`[data-image-id="${imageId}"]`).evaluate((link) => {
@@ -114,7 +121,7 @@ test("above 1240 px the panel stays beside the wall, with no aria-expanded and n
   await page.setViewportSize({ width: 1400, height: 900 });
   await loginAs(page, fixtureUsers.jonas);
   await page.goto("/find-images");
-  const first = tiles(page).first();
+  const first = await firstTile(page);
   await first.click();
   await expect(first).toHaveAttribute("aria-pressed", "true");
   await expect(first).not.toHaveAttribute("aria-expanded");
@@ -158,7 +165,7 @@ test("a contact turns off Show captions: captions are hidden visually only, and 
   await page.goto("/find-images");
   const captionsSwitch = page.getByRole("switch", { name: "Show captions" });
   await expect(captionsSwitch).toBeChecked();
-  const first = tiles(page).first();
+  const first = await firstTile(page);
   const title = (await first.locator(".wall-tile-title").textContent())!;
   const gapOn = await wall(page).evaluate((list) => getComputedStyle(list).rowGap);
 
@@ -180,7 +187,7 @@ test("a contact turns off Show captions: captions are hidden visually only, and 
   const otherPage = await other.newPage();
   await otherPage.goto("/login");
   await fillLogin(otherPage, contact.email, contact.password);
-  await expect(otherPage).toHaveURL(/\/my-images$/);
+  await expect(otherPage).toHaveURL(/\/overview$/);
   await otherPage.goto("/find-images");
   await expect(otherPage.getByRole("switch", { name: "Show captions" })).not.toBeChecked();
   await expect(otherPage.locator(".wall[data-captions='off']")).toBeVisible();

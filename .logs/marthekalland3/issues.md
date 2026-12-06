@@ -186,6 +186,14 @@
 - [ ] 2026-12-05 [cart](938-2026-12-05-15-34-41-cart.md) — test the `AlreadyHeld` rollback path in `checkOutCart` once a grant that skips the client lock exists (staff grant, 5.7/2.5)
 - [ ] 2026-12-05 [cart](938-2026-12-05-15-34-41-cart.md) — a cart line added or repriced in another tab after the checkout page loaded is checked out unseen (accepted for v1)
 - [ ] 2026-12-05 [cart](938-2026-12-05-15-34-41-cart.md) — Story 6.2: the price-change message hard-codes USD and reads "from 90 to 90 USD" for a licence-type change at the same price
+- [ ] 2026-12-05 [client-overview](937-2026-12-05-16-34-50-client-overview.md) — decide whether an agency-granted licence date counts as "visible since" in the Overview's New (left out; AD-6 names three dates)
+- [ ] 2026-12-05 [client-overview](937-2026-12-05-16-34-50-client-overview.md) — Overview New empty state and its since-login / 30-day wording are not tested on the real page (needs e2e clock control)
+- [ ] 2026-12-05 [client-overview](937-2026-12-05-16-34-50-client-overview.md) — page test for an Overview licence row whose image is no longer visible; add with Story 5.7
+- [ ] 2026-12-05 [client-overview](937-2026-12-05-16-34-50-client-overview.md) — one e2e run had 14 tests that did not run, cause not captured; watch for a flaky test
+- [ ] 2026-12-05 [revoke-licence](937-2026-12-05-20-05-01-revoke-licence.md) — e2e-test for Revoke-dialogen etter en Conflict mangler (deferred-work.md)
+- [x] 2026-12-05 [revoke-licence](937-2026-12-05-20-05-01-revoke-licence.md) — story 5.6 står som `review` i sprint-status.yaml selv om PR #117 er merget (løst 2026-12-06)
+- [ ] 2026-12-06 [merge-coordination](936-2026-12-06-06-57-42-merge-coordination.md) — README test counts are stale ("at story 5.6"); update with the next story's PR
+- [ ] 2026-12-06 [merge-coordination](936-2026-12-06-06-57-42-merge-coordination.md) — `tests/e2e/library.spec.ts:412` timed out in CI on PR #118 waiting for the second tab's file-row image; flaky, not fixed
 - [ ] 2026-12-05 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — settings tests leave their own tenants behind, so `migrate.test.ts` only checks that the default tenant exists (deferred-work.md)
 - [ ] 2026-12-05 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — try the Settings page by hand with a real Anthropic key and Claude chosen
 - [ ] 2026-12-06 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — set Story 6.3 to `done` in `sprint-status.yaml` after PR #122 is merged

@@ -61,7 +61,7 @@ test("contacts of one client see its licences, with the terms accepted, and a ro
   await second.goto(link);
   await second.getByLabel("New password").fill(`factory-password-${crypto.randomUUID().slice(0, 8)}`);
   await second.getByRole("button", { name: "Set password" }).click();
-  await expect(second).toHaveURL(/\/my-images$/);
+  await expect(second).toHaveURL(/\/overview$/);
   await second.goto("/licence-history");
   const secondRow = rowFor(second, title);
   await expect(secondRow).toHaveCount(1);
@@ -70,7 +70,7 @@ test("contacts of one client see its licences, with the terms accepted, and a ro
 
   // Ida archives the image. The row stays with the same facts; the licence keeps the image the client's own
   // (S3), so the title still links to it. A row whose image the client can no longer see shows the title
-  // as text, which needs a revoke (Story 5.7) and is proven at module level.
+  // as text after a revoke, proven in revoke.spec.ts (Story 5.7).
   await loginAs(page, fixtureUsers.ida);
   await page.goto(`/library?image=${imageId}`);
   const details = page.locator(".details-panel");

@@ -1,4 +1,5 @@
 import { and, count, desc, eq, gt, isNull, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { getDb, type Tx } from "@/db/client";
 import { clients, licences, licenceTexts, licenceTypes, users } from "@/db/schema";
@@ -18,7 +19,15 @@ export type LicenceLogRow = {
   currency: string;
   source: LicenceSource;
   createdAt: Date;
+  // Set when the licence was revoked (FR-25): when, by whom, why, and whether it is flagged for a credit.
+  revokedAt: Date | null;
+  revokedByName: string | null;
+  revokeReason: string | null;
+  creditFlagged: boolean;
 };
+
+// The staff user who revoked a licence, beside the contact who acquired it.
+const revoker = alias(users, "revoker");
 
 export type LicenceLogQuery = { page: number; filters: LicenceLogFilters };
 
@@ -56,11 +65,16 @@ export async function listLicences(actor: Actor, query: LicenceLogQuery): Promis
       currency: licences.currency,
       source: licences.source,
       createdAt: licences.createdAt,
+      revokedAt: licences.revokedAt,
+      revokedByName: revoker.name,
+      revokeReason: licences.revokeReason,
+      creditFlagged: licences.creditFlagged,
     })
     .from(licences)
     .innerJoin(clients, eq(clients.id, licences.clientId))
     .innerJoin(licenceTypes, eq(licenceTypes.id, licences.licenceTypeId))
     .leftJoin(users, eq(users.id, licences.contactId))
+    .leftJoin(revoker, eq(revoker.id, licences.revokedBy))
     .where(where)
     .orderBy(desc(licences.createdAt), desc(licences.id))
     .limit(LICENCE_LOG_PAGE_SIZE)
@@ -145,11 +159,14 @@ export type ClientLicenceRow = {
   // Null when the agency granted it without a contact.
   contactName: string | null;
   text: string;
+  // The agency revoked it (FR-25): the row stays, marked "Removed by the agency".
+  revoked: boolean;
 };
 
 // Every licence of the contact's client, newest first (AD-5: the client comes from the Actor). Not filtered
-// by visibility, status or revocation: later changes never touch a licence (FR-24, SC-5). `db` lets a test
-// read inside a transaction it rolls back (a new licence text version must never reach other test files).
+// by visibility, status or revocation: later changes never touch a licence (FR-24, SC-5); a revoked one is
+// marked. `db` lets a test read inside a transaction it rolls back (a new licence text version must never
+// reach other test files).
 export async function listClientLicences(actor: Actor, db: Tx = getDb()): Promise<ClientLicenceRow[]> {
   assertContact(actor);
   const rows = await db
@@ -163,6 +180,7 @@ export async function listClientLicences(actor: Actor, db: Tx = getDb()): Promis
       createdAt: licences.createdAt,
       contactName: users.name,
       text: licenceTexts.body,
+      revoked: sql<boolean>`${licences.revokedAt} is not null`,
     })
     .from(licences)
     .innerJoin(licenceTypes, eq(licenceTypes.id, licences.licenceTypeId))
