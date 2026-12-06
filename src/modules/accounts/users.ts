@@ -2,6 +2,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb, type Tx } from "@/db/client";
 import { users } from "@/db/schema";
 import { DEFAULT_TENANT_ID } from "@/db/tenant";
+import { record } from "@/modules/activity";
 import { assertStaff, type Actor } from "@/modules/auth";
 import { Conflict, NotFound } from "@/modules/shared/errors";
 import { isUniqueViolation } from "@/modules/shared/db-errors";
@@ -43,11 +44,26 @@ export async function createUser(tx: Tx, input: NewUser): Promise<string> {
   }
 }
 
-// Staff only. Deactivating a user refuses them on their next request (S1).
+// Staff only. Deactivating a user refuses them on their next request (S1). The change is recorded in the
+// action log in the same transaction (or savepoint).
 export async function setUserStatus(tx: Tx, actor: Actor, userId: string, status: Status): Promise<void> {
   assertStaff(actor);
-  const updated = await tx.update(users).set({ status }).where(eq(users.id, userId)).returning({ id: users.id });
-  if (updated.length === 0) throw new NotFound();
+  await tx.transaction(async (inner) => {
+    const [updated] = await inner
+      .update(users)
+      .set({ status })
+      .where(eq(users.id, userId))
+      .returning({ id: users.id, name: users.name, clientId: users.clientId });
+    if (!updated) throw new NotFound();
+    await record(inner, {
+      actorId: actor.userId,
+      action: "user.status_change",
+      subjectType: "user",
+      subjectId: updated.id,
+      clientId: updated.clientId,
+      label: updated.name,
+    });
+  });
 }
 
 export async function getUser(userId: string): Promise<User> {

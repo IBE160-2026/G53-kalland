@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { getClientImage } from "@/modules/access";
+import { record } from "@/modules/activity";
 import { assertContact, type Actor } from "@/modules/auth";
 import { getClientCopySource } from "@/modules/images";
 import { grantFreeLicence } from "@/modules/licences";
@@ -17,7 +18,8 @@ export type ClientCopy = BuiltCopy & { filename: string; mediaType: string };
 // advisory lock, the one checkout takes, so one client's grants run one at a time (S5), access is checked
 // again, the copy is built and checked, then the licence is granted, and the transaction commits before the
 // caller streams. A failure anywhere records nothing and deletes the copy. A repeat download, or a paid own
-// image, records nothing new. The caller streams the copy and then calls cleanup.
+// image, records no licence. Every download is recorded in the action log in the same transaction, after the
+// build and the grant. The caller streams the copy and then calls cleanup.
 export async function clientCopy(actor: Actor, imageId: string): Promise<ClientCopy> {
   assertContact(actor);
   let copy: BuiltCopy | undefined;
@@ -29,6 +31,15 @@ export async function clientCopy(actor: Actor, imageId: string): Promise<ClientC
       const source = await getClientCopySource(actor, image);
       copy = await buildClientCopy(source.fileVersionId, source.mediaType, source.fields);
       if (image.price === "free") await grantFreeLicence(tx, actor, image.id);
+      await record(tx, {
+        actorId: actor.userId,
+        action: "image.download",
+        subjectType: "image",
+        subjectId: image.id,
+        clientId: actor.clientId,
+        imageId: image.id,
+        label: source.fields.title || source.filename,
+      });
       return { ...copy, filename: source.filename, mediaType: source.mediaType };
     });
   } catch (error) {

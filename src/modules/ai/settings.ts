@@ -1,8 +1,9 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db/client";
+import { getDb, type Tx } from "@/db/client";
 import { aiSettings } from "@/db/schema";
 import { DEFAULT_TENANT_ID } from "@/db/tenant";
+import { record } from "@/modules/activity";
 import { assertStaff, type Actor } from "@/modules/auth";
 import { Validation } from "@/modules/shared/errors";
 import { log } from "@/modules/shared/log";
@@ -145,7 +146,8 @@ const inputSchema = z.object({
 
 // Saves provider, model and effort, and the key when one is entered. Throws Validation with the first
 // refused field's message key; nothing is saved then. A key needs APP_ENCRYPTION_KEY, but a save
-// without a key works without it.
+// without a key works without it. The save is recorded in the action log in the same transaction, with no key
+// material in the entry.
 export async function saveAiSettings(actor: Actor, input: AiSettingsInput): Promise<{ keySaved: boolean }> {
   assertStaff(actor);
   const parsed = inputSchema.safeParse(input);
@@ -169,18 +171,31 @@ export async function saveAiSettings(actor: Actor, input: AiSettingsInput): Prom
     updatedBy: actor.userId,
     ...keyColumns,
   };
-  await getDb()
-    .insert(aiSettings)
-    .values({ tenantId: DEFAULT_TENANT_ID, ...values })
-    .onConflictDoUpdate({ target: aiSettings.tenantId, set: values });
+  await getDb().transaction(async (tx) => {
+    await tx
+      .insert(aiSettings)
+      .values({ tenantId: DEFAULT_TENANT_ID, ...values })
+      .onConflictDoUpdate({ target: aiSettings.tenantId, set: values });
+    await recordSettingsAction(tx, actor, "settings.ai_update");
+  });
   return { keySaved: !!apiKey };
 }
 
-// Clears the saved key, so the environment key applies again. The other settings stay.
+// Clears the saved key, so the environment key applies again. The other settings stay. Recorded in the action
+// log in the same transaction when there was a saved key to clear; with none, nothing is written.
 export async function removeAiKey(actor: Actor): Promise<void> {
   assertStaff(actor);
-  await getDb()
-    .update(aiSettings)
-    .set({ keyCiphertext: null, keyIv: null, keyTag: null, keyLast4: null, updatedAt: new Date(), updatedBy: actor.userId })
-    .where(eq(aiSettings.tenantId, DEFAULT_TENANT_ID));
+  await getDb().transaction(async (tx) => {
+    const updated = await tx
+      .update(aiSettings)
+      .set({ keyCiphertext: null, keyIv: null, keyTag: null, keyLast4: null, updatedAt: new Date(), updatedBy: actor.userId })
+      .where(and(eq(aiSettings.tenantId, DEFAULT_TENANT_ID), isNotNull(aiSettings.keyCiphertext)))
+      .returning({ tenantId: aiSettings.tenantId });
+    if (updated.length > 0) await recordSettingsAction(tx, actor, "settings.ai_key_remove");
+  });
+}
+
+// The settings' subject is the tenant, whose one ai_settings row was written.
+async function recordSettingsAction(tx: Tx, actor: Actor, action: "settings.ai_update" | "settings.ai_key_remove"): Promise<void> {
+  await record(tx, { actorId: actor.userId, action, subjectType: "settings", subjectId: DEFAULT_TENANT_ID, label: "AI settings" });
 }

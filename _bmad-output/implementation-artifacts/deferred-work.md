@@ -166,3 +166,27 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-4-contacts-browse-my-images-and-find-images.md`
   summary: A filter click on Find images before React has hydrated is lost for real users too: only the native checkbox changes, and the filter never applies.
   evidence: The header search is a plain GET form, so it loads a whole new page. The e2e test failed 2 times in 10 for this reason in the bmad-loop run (D-109); fix/find-images-filter-hydration makes the test retry the tick, which hides the race rather than fixing it. Fix options: make the filters a GET form that works without JavaScript, or disable them until hydrated.
+
+### DW-1: No test shows that the image.upload entry rolls back when storing the files fails after record.
+origin: spec-deferred 4564b1580db7
+location: src/modules/images/uploads.ts
+source_spec: `spec-6-1-every-important-action-is-recorded.md`
+severity: medium
+reason: completeUpload records before storeStagedFiles inside one transaction (correct), but no test injects a storage failure; passing db instead of tx would go unnoticed.
+status: open
+
+### DW-2: The listActions default limit of 50 is asserted only as "at most 50".
+origin: spec-deferred 5f367f666598
+location: src/modules/activity/activity.test.ts
+source_spec: `spec-6-1-every-important-action-is-recorded.md`
+severity: low
+reason: activity.test.ts checks length <= 50 on a shared database; dropping the default limit would still pass. Tighten when Story 6.4 adds a consumer.
+status: open
+
+### DW-3: README SC-12 bullet still lists draft discarding as not built.
+origin: spec-deferred 3bf0e02fb971
+location: README.md
+source_spec: `spec-6-1-every-important-action-is-recorded.md`
+severity: low
+reason: Story 3.12 built discarding before this story; the bullet was not updated then.
+status: resolved (fixed when landing 6.1 on main, D-111)

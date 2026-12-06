@@ -31,6 +31,7 @@ import {
 } from "./batch-settings";
 import { altFor } from "./display";
 import { generateMetadata } from "./generation";
+import { recordImageAction } from "./record-action";
 
 // Why an upload was not added. Each reason has one NFR-7 message, `upload.rejected.<reason>`.
 export type UploadRejectionReason = MediaRejectionReason | "duplicate";
@@ -215,7 +216,8 @@ async function findImageByHash(hash: string): Promise<ExistingImage | null> {
 // to there deletes the row and the files. A rejected file throws UploadRejected; a byte-identical file
 // already stored is `duplicate`, with the stored image it matches. After the commit, generation runs
 // inline for an AI image (AD-12) and the image ends `ready` or `failed`; a failed generation never fails
-// the upload. A manual image is never sent to the AI and keeps its embedded text.
+// the upload. A manual image is never sent to the AI and keeps its embedded text. The upload is recorded in the
+// action log in the stored transaction, labelled with the filename.
 export async function completeUpload(
   actor: Actor,
   imageId: string,
@@ -225,7 +227,7 @@ export async function completeUpload(
   assertStaff(actor);
   const db = getDb();
   const [row] = await db
-    .select({ uploadedBy: images.uploadedBy, processingState: images.processingState, aiEnabled: images.aiEnabled })
+    .select({ uploadedBy: images.uploadedBy, processingState: images.processingState, aiEnabled: images.aiEnabled, filename: images.filename })
     .from(images)
     .where(eq(images.id, imageId));
   if (!row) throw new NotFound();
@@ -279,6 +281,7 @@ export async function completeUpload(
           .values(keywords.map((keyword) => ({ imageId, keyword, source: "embedded" as const })))
           .onConflictDoNothing();
       }
+      await recordImageAction(tx, actor, "image.upload", imageId, { title: null, filename: row.filename });
       await storeStagedFiles(staged, version.id);
     });
   } catch (error) {
