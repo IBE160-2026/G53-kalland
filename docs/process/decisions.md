@@ -1159,3 +1159,13 @@ Template:
 - **Rationale:** Overriding field by field keeps "environment variables stay the defaults" literal and lets staff change only the provider while the key stays in `.env`. A select list removes typos that would make every image fail. The local default lets an examiner save a key without editing `.env`. The 8-character minimum keeps the 4 characters shown from being most of a short key, and a non-ASCII key would fail in the HTTP header. An empty field never wipes a key by accident, and the plaintext never makes a round trip to the browser.
 - **Consequences:** `.env.example` lists 12 variables again (re-adds `APP_ENCRYPTION_KEY`, removed in PR #109). Changing `APP_ENCRYPTION_KEY` makes a saved key unreadable until it is entered again. No action-log entry for settings changes until Story 6.1.
 - **Trace:** story S-6.3, PR #122, [session log](sessions/2026-12-05-ai-settings.md), spec `_bmad-output/implementation-artifacts/spec-6-3-staff-choose-the-ai-provider-and-key-in-the-app.md`
+
+## D-108: Discard draft is offered only in the Library menu and is a hard delete
+- **Date:** 2026-12-06
+- **Status:** Accepted
+- **Context:** Story 3.12 (FR-20) lets staff permanently discard a draft that was never published, but does not say where the action sits, whether archived drafts can be discarded, or whether a trace is kept.
+- **Alternatives:** Discard on the Upload page as well; allow discarding archived images that were never published; a soft delete or an audit log line for each discard.
+- **Decision:** "Discard draft" is offered only in the Library Details panel's More actions menu (panel and full page), for a `draft` with `publishedAt` null that is ready or failed. Archived images are refused; staff restore them first. The image row is hard-deleted, the foreign-key cascades remove its file version, keywords, client list and generation records, and media then deletes its files. No audit log line is written.
+- **Rationale:** The UX direction mockup puts "archive, discard draft" in the details panel's more-actions menu, next to Archive. Keeping the rule to "a draft" matches the story's acceptance criteria. Freeing the hash for a re-upload (SC-12) needs the file version row gone. No other staff action writes an audit log in v1.
+- **Consequences:** A discard cannot be undone or traced afterwards. Staff who find a bad draft on the Upload page open it in the Library to discard it. An empty batch stays after its last image is discarded.
+- **Trace:** Story 3.12, PR #124, [spec](../../_bmad-output/implementation-artifacts/spec-3-12-staff-discard-a-draft-that-was-never-published.md), [session log](sessions/2026-12-06-discard-draft.md)
