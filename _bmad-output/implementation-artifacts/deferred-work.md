@@ -228,7 +228,9 @@ origin: code review of spec-5-8-contacts-download-several-images-as-one-zip.md, 
 location: src/app/(client)/checkout/confirmation/page.tsx:26
 severity: high
 reason: zipImageIds keeps every non-revoked licence, but the ZIP route refuses images the client may no longer see (archived, or visibility changed), so one such image fails the whole ZIP. Filter the ids the same way the Licences tab does before showing the button. Found by the review session after the loop run; the story landed without the fix (D-114).
-status: open
+status: done 2026-12-06
+resolution: resolved by sweep bundle dw-checkout-zip-visible-images
+resolution-undo: 90edb118a7d573def3004c7b79605ea92be61d9f76c43f7bf6842f92155d441c 2026-12-06 7374617475733a206f70656e
 
 ### DW-9: Staff can deactivate the last active staff user and themselves, and an unchanged status still writes an action-log entry.
 origin: code review of spec-2-6-staff-manage-staff-accounts.md, 2026-12-06
@@ -252,3 +254,10 @@ severity: low
 reason: Story 3.12 is merged, so the row must leave the "What v1 does not include" table, and the feature belongs in "What v1 does".
 status: open
 
+### DW-12: The checkout confirmation shows a Download button on every licence row, including a revoked licence's image, which the single-copy download may refuse.
+origin: spec-deferred 41db672b73c0
+location: src/app/(client)/checkout/confirmation/page.tsx:51
+source_spec: `spec-dw-8-checkout-zip-visible-images.md`
+severity: low
+reason: Pre-existing, not caused by this change: page.tsx renders ClientDownloadButton for every licence, while the ZIP selection now and before skipped revoked licences. A revoked licence on a fresh confirmation is rare (staff must revoke between checkout and reload). Found by the blind-hunter layer.
+status: open
