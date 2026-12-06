@@ -646,6 +646,19 @@
     "edit": "Edit client",
     "setInactive": "Set inactive",
     "setActive": "Set active",
+    "images": {
+      "title": "Visible images",
+      "count": "{n, plural, one {# image visible} other {# images visible}}",
+      "list": "Images visible to this client",
+      "own": "Client's own",
+      "truncated": "Showing the newest {shown} of {total}.",
+      "empty": "No images are visible to this client yet."
+    },
+    "licences": {
+      "title": "Licences",
+      "caption": "Licences of this client, newest first",
+      "empty": "This client has no licences yet."
+    },
     "form": {
       "addTitle": "Add client",
       "editTitle": "Edit {name}",

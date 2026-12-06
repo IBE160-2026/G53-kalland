@@ -25,3 +25,18 @@ export async function breakSavedAiKey() {
     await client.end();
   }
 }
+
+// How many licences the named client holds, revoked ones included: what its client card must list.
+export async function countClientLicences(clientName: string): Promise<number> {
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    const { rows } = await client.query<{ n: number }>(
+      "select count(*)::int as n from licences l join clients c on c.id = l.client_id where c.name = $1",
+      [clientName],
+    );
+    return rows[0].n;
+  } finally {
+    await client.end();
+  }
+}

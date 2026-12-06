@@ -7,6 +7,7 @@ export {
   getActiveImageLicence,
   getClientLicence,
   listClientLicences,
+  listClientLicencesForStaff,
   listLicences,
   type ActiveImageLicence,
   type ClientLicence,

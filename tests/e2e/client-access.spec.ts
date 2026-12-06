@@ -13,6 +13,7 @@ import {
   type FixtureImageKey,
 } from "../../src/db/seed/fixture.ts";
 import { IDENTIFYING_TAG, LOCATION_TAG } from "../../src/modules/media/location-check.ts";
+import { countClientLicences } from "./db.ts";
 import { get, loginAs, post } from "./helpers.ts";
 
 // The access table through the real routes (AD-7, Stories 1.8 and 4.6): every row, as a contact of each
@@ -224,6 +225,47 @@ for (const user of CONTACTS) {
     });
   });
 }
+
+// Story 2.5: the staff client card shows exactly the images the client sees (the same count as its Find
+// images) and all its licences; a contact gets 403 and no data for the card's address.
+test("Ida's card of Fjordkaffe AS shows its contacts, exactly its visible images and all its licences", async ({ page, browser }) => {
+  await loginAs(page, fixtureUsers.ida);
+  await page.goto("/clients");
+  await page.getByRole("complementary", { name: "Client list" }).getByRole("link", { name: /Fjordkaffe AS/ }).click();
+  await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
+  const clientPath = new URL(page.url()).pathname;
+  const main = page.getByRole("main");
+
+  const contacts = main.getByRole("region", { name: "Contacts" });
+  for (const contact of [fixtureUsers.jonas, fixtureUsers.kari]) await expect(contacts.getByText(contact.name, { exact: true })).toBeVisible();
+
+  const count = expectedCount("fjordkaffe");
+  await expect(main.getByText(`${count} images visible`, { exact: true })).toBeVisible();
+  const grid = main.getByRole("list", { name: "Images visible to this client" });
+  await expect(grid.getByRole("listitem")).toHaveCount(Math.min(count, 48));
+  for (const key of ROWS) {
+    const shown = visibleTo(fixtureImages[key], "fjordkaffe");
+    await expect(grid.getByRole("link").filter({ hasText: TITLES[key] }), `${fixtureImages[key].row}`).toHaveCount(shown ? 1 : 0);
+    if (shown) {
+      const link = grid.getByRole("link").filter({ hasText: TITLES[key] });
+      await expect(link).toHaveAttribute("href", `/library/${ids.get(key)}`);
+      await expect(link.getByText("Client's own", { exact: true }), `${fixtureImages[key].row} own tag`).toHaveCount(
+        ownedBy(fixtureImages[key], "fjordkaffe") ? 1 : 0,
+      );
+    }
+  }
+
+  const licences = main.getByRole("table", { name: "Licences of this client, newest first" });
+  await expect(licences.locator("tbody tr")).toHaveCount(await countClientLicences(fixtureClients.fjordkaffe.name));
+
+  // As Jonas, the card's address is forbidden and holds none of its data.
+  const jonas = await browser.newPage();
+  await loginAs(jonas, fixtureUsers.jonas);
+  const response = await get(jonas.request, clientPath);
+  expect(response.status()).toBe(403);
+  expect(await response.text()).not.toContain(fixtureClients.fjordkaffe.staffNotes);
+  await jonas.close();
+});
 
 // Where location and identity hide in a file (metadata research § C): the same patterns media's client-copy
 // check uses, so a checklist change reaches this test too.
