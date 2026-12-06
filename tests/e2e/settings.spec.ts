@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fixtureUsers } from "../../src/db/seed/fixture.ts";
 import { breakSavedAiKey } from "./db.ts";
 import { firstName, get, loginAs } from "./helpers.ts";
@@ -12,6 +12,19 @@ const KEY = `sk-ant-e2e-${crypto.randomUUID()}-QRST`;
 
 // Each Settings section has its own status line.
 const aiStatus = (page: Page) => page.getByRole("region", { name: message("settings.ai.title") }).getByRole("status");
+
+// The ids in a control's aria-describedby, sorted, so a repeated id shows up as a second entry.
+async function describedBy(control: Locator): Promise<string[]> {
+  return ((await control.getAttribute("aria-describedby")) ?? "").split(/\s+/).filter(Boolean).sort();
+}
+
+// Designsystemet's <ds-field> writes aria-describedby in the browser only, after the DOM changes, so it is
+// polled: the control is described by exactly these elements (its hint, and its error if refused), each once.
+async function expectDescribedBy(control: Locator, ...descriptions: Locator[]) {
+  for (const description of descriptions) await expect(description).toHaveAttribute("id", /\S/);
+  const ids = await Promise.all(descriptions.map(async (description) => (await description.getAttribute("id")) ?? ""));
+  await expect.poll(() => describedBy(control)).toEqual(ids.sort());
+}
 
 test("staff save a key from the account menu, and the page and the save response hold only its last 4 characters", async ({ page }) => {
   await loginAs(page, fixtureUsers.ida);
@@ -89,6 +102,34 @@ test("staff save a model and an effort, which are still chosen after a reload, t
   await expect(effort).toHaveValue("");
 });
 
+// A refused key gets an inline error that the key input is described by, next to its hint (DW-4). The key
+// is 1 character too long, so nothing is saved.
+test("staff who save a key of 501 characters see an inline error, the key input is described by its hint and the error, and nothing is saved", async ({ page }) => {
+  await loginAs(page, fixtureUsers.ida);
+  await page.goto("/settings");
+  const section = page.getByRole("region", { name: message("settings.ai.title") });
+  const key = section.getByLabel(message("settings.ai.key.label"));
+  const hint = section.getByText(message("settings.ai.key.hint"));
+  await expectDescribedBy(key, hint);
+  await expect(key).not.toHaveAttribute("aria-invalid");
+
+  const tooLong = `${"k".repeat(497)}WXYZ`;
+  expect(tooLong).toHaveLength(501);
+  await key.fill(tooLong);
+  await section.getByRole("button", { name: message("settings.ai.save") }).click();
+  const error = section.getByText(message("settings.ai.errors.apiKey", { max: 500 }));
+  await expect(error).toBeVisible();
+  await expect(key).toHaveAttribute("aria-invalid", "true");
+  await expectDescribedBy(key, hint, error);
+  await expect(key).toHaveValue(tooLong);
+  await expect(aiStatus(page)).toHaveText("");
+
+  await page.reload();
+  // The reloaded form has rendered, so the absence below is checked against the real page.
+  await expect(key).toBeVisible();
+  await expect(page.getByText(message("settings.ai.key.saved", { last4: "WXYZ" }))).toHaveCount(0);
+});
+
 // Settings → Licence (Story 6.2, FR-40): a refused price and a refused text each get an inline error, and
 // nothing is saved. No test here saves a licence price: the other e2e tests assume 90 USD.
 test("staff who save a price of 0 and an empty licence text see both inline errors, and nothing changes", async ({ page }) => {
@@ -100,15 +141,26 @@ test("staff who save a price of 0 and an empty licence text see both inline erro
   await expect(price).toHaveValue("90");
   const savedText = await text.inputValue();
   expect(savedText.length).toBeGreaterThan(0);
-  await expect(section.getByText(message("settings.licence.note"))).toBeVisible();
+  const priceHint = section.getByText(message("settings.licence.price.hint"));
+  const note = section.getByText(message("settings.licence.note"));
+  await expect(note).toBeVisible();
+  // Before a save, each field is described by its hint only.
+  await expectDescribedBy(price, priceHint);
+  await expectDescribedBy(text, note);
+  await expect(price).not.toHaveAttribute("aria-invalid");
 
   await price.fill("0");
   await text.fill("   ");
   await section.getByRole("button", { name: message("settings.licence.save") }).click();
-  await expect(section.getByText(message("settings.licence.errors.price", { max: "1000000" }))).toBeVisible();
-  await expect(section.getByText(message("settings.licence.errors.text", { max: "20,000" }))).toBeVisible();
+  const priceError = section.getByText(message("settings.licence.errors.price", { max: "1000000" }));
+  const textError = section.getByText(message("settings.licence.errors.text", { max: "20,000" }));
+  await expect(priceError).toBeVisible();
+  await expect(textError).toBeVisible();
   await expect(price).toHaveAttribute("aria-invalid", "true");
   await expect(text).toHaveAttribute("aria-invalid", "true");
+  // A screen reader hears the hint and the error once each (DW-4).
+  await expectDescribedBy(price, priceHint, priceError);
+  await expectDescribedBy(text, note, textError);
   await expect(price).toBeFocused();
   await expect(section.getByRole("status")).toHaveText("");
 

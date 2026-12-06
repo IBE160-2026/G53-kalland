@@ -227,7 +227,9 @@ origin: spec-deferred a63e3d657c5d
 location: src/app/(staff)/settings/licence-settings-form.tsx
 source_spec: `spec-6-2-staff-set-the-licence-price-and-text.md`
 reason: errorProps sets aria-describedby to the error id only (pattern copied from ai-settings-form.tsx). Unverified: settle by rendering a refused field and reading the input's aria-describedby in the browser; if the hint id is missing, screen-reader users lose the price format hint when it matters most. Pre-existing pattern, shared with the AI form.
-status: open
+status: done 2026-12-06
+resolution: resolved by sweep bundle dw-settings-form-error-describedby
+resolution-undo: 149f347b0579fea82015901b85f775514b8312e6d3d59f3419e3594dee1dc5e2 2026-12-06 7374617475733a206f70656e
 
 ### DW-8: The checkout confirmation's ZIP button includes images the client can no longer see, so the download always fails.
 origin: code review of spec-5-8-contacts-download-several-images-as-one-zip.md, 2026-12-06
@@ -274,4 +276,12 @@ location: src/modules/downloads/zip-names.ts:31
 source_spec: `spec-dw-5-zip-entry-name-normalisation.md`
 severity: low
 reason: Pre-existing, not caused by this change: cleanEntryName only trims leading and trailing spaces of the whole name, never a trailing dot, and never a space before the extension. Windows Explorer drops a trailing dot or space when extracting, so "photo." lands as "photo" next to a real "photo", and "_aux." (from "aux.") lands as "_aux". The case-insensitive dedupe cannot see this. Needs an uploaded file name ending in a dot, which is rare. Found by the blind-hunter and intent-alignment layers.
+status: open
+
+### DW-14: Other forms still hand-set the error id in aria-describedby inside a Designsystemet Field, so a refused field there is described as "error hint error".
+origin: spec-deferred 5417df139dc5
+location: src/app/(staff)/clients/client-form.tsx:50
+source_spec: `spec-dw-4-settings-form-error-describedby.md`
+severity: low
+reason: Same pattern as DW-4, not touched by this bundle (the intent names only the two Settings forms). node_modules/@digdir/designsystemet-web/dist/esm/field/field.js appends author ids not in its previous list after its own, so a refused field with a Field.Description (e.g. the client org number) repeats the error id. Sites: src/app/(staff)/clients/client-form.tsx:50, src/app/(staff)/clients/contact-form.tsx:76, src/app/(staff)/library/metadata-fields.tsx:81, src/app/(staff)/upload/draft-editor.tsx:205, src/app/setup/[token]/set-password-form.tsx:28, src/app/(staff)/licences/licence-filters.tsx:69. Found by the blind-hunter and verification-gap layers.
 status: open

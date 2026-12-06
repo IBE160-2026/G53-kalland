@@ -43,8 +43,9 @@ export function LicenceSettingsForm({
   }
 
   const errorId = (field: LicenceSettingsField) => `${id}-${field}-error`;
+  // <Field> links its Field.Description and ValidationMessage to the control's aria-describedby itself.
   function errorProps(field: LicenceSettingsField) {
-    return errors[field] ? { "aria-invalid": true as const, "aria-describedby": errorId(field) } : {};
+    return errors[field] ? { "aria-invalid": true as const } : {};
   }
   function error(field: LicenceSettingsField) {
     const message = errors[field];
