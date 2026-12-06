@@ -262,7 +262,8 @@ origin: landing of the loop stories on main, 2026-12-06
 location: README.md:235
 severity: low
 reason: Story 3.12 is merged, so the row must leave the "What v1 does not include" table, and the feature belongs in "What v1 does".
-status: open
+status: done 2026-12-07
+resolution: the FR-20 row left the cut table; rank 12 is listed as built, and discarding is in "What v1 does".
 
 ### DW-12: The checkout confirmation shows a Download button on every licence row, including a revoked licence's image, which the single-copy download may refuse.
 origin: spec-deferred 41db672b73c0
