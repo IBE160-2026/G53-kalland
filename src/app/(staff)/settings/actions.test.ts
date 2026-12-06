@@ -2,14 +2,14 @@ import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
-import { aiSettings, tenants } from "@/db/schema";
+import { aiSettings, licenceTexts, licenceTypes, tenants } from "@/db/schema";
 import { fixtureUsers, type FixtureUser } from "@/db/seed/fixture";
 import { SESSION_COOKIE } from "@/modules/auth/cookies";
 import { loginAs } from "@/test/login-as";
-import { removeAiKeyAction, saveAiSettingsAction } from "./actions";
+import { removeAiKeyAction, saveAiSettingsAction, saveLicenceSettingsAction } from "./actions";
 
 // A tenant of its own, so a row saved here never reaches the generations of other test files (as in
-// src/modules/ai/settings.test.ts).
+// src/modules/ai/settings.test.ts), and a licence price saved here never reaches their prices.
 const tenant = vi.hoisted(() => ({ id: "019ab0c0-0000-7000-8000-00000000e604" }));
 vi.mock("@/db/tenant", () => ({ DEFAULT_TENANT_ID: tenant.id }));
 
@@ -50,8 +50,23 @@ async function row() {
   return found;
 }
 
+let licenceTypeId: string;
+
+async function licenceState() {
+  const [type] = await getDb().select({ priceMinor: licenceTypes.priceMinor }).from(licenceTypes).where(eq(licenceTypes.id, licenceTypeId));
+  const texts = await getDb().select({ body: licenceTexts.body }).from(licenceTexts).where(eq(licenceTexts.licenceTypeId, licenceTypeId));
+  return { priceMinor: type.priceMinor, texts: texts.map((text) => text.body).sort() };
+}
+
 beforeAll(async () => {
   await getDb().insert(tenants).values({ id: tenant.id, name: "Settings action test tenant" }).onConflictDoNothing();
+  // This tenant's licence type, as the seed makes it for the default tenant.
+  const [type] = await getDb()
+    .insert(licenceTypes)
+    .values({ tenantId: tenant.id, name: "Standard commercial use", priceMinor: 9000, currency: "USD" })
+    .returning({ id: licenceTypes.id });
+  licenceTypeId = type.id;
+  await getDb().insert(licenceTexts).values({ licenceTypeId, version: 1, body: "Action test terms." });
 });
 
 beforeEach(async () => {
@@ -122,5 +137,37 @@ describe("removeAiKeyAction", () => {
     await signIn(fixtureUsers.jonas);
     await expect(removeAiKeyAction()).rejects.toThrow("forbidden");
     expect((await row()).keyLast4).toBe("WXYZ");
+  });
+});
+
+describe("saveLicenceSettingsAction", () => {
+  function licenceForm(price: string, text: string): FormData {
+    const data = new FormData();
+    data.set("price", price);
+    data.set("text", text);
+    return data;
+  }
+
+  it("shows a price of 0 and an empty text as both fields' inline errors, and saves nothing", async () => {
+    const before = await licenceState();
+    expect(await saveLicenceSettingsAction({}, licenceForm("0", ""))).toEqual({
+      fieldErrors: { price: "settings.licence.errors.price", text: "settings.licence.errors.text" },
+    });
+    expect(await licenceState()).toEqual(before);
+  });
+
+  it("saves a valid price and text and answers saved", async () => {
+    const text = `New action terms ${crypto.randomUUID()}.`;
+    expect(await saveLicenceSettingsAction({}, licenceForm("95.50", text))).toEqual({ saved: true });
+    const after = await licenceState();
+    expect(after.priceMinor).toBe(9550);
+    expect(after.texts).toContain(text);
+  });
+
+  it("is forbidden for a contact, who saves nothing", async () => {
+    const before = await licenceState();
+    await signIn(fixtureUsers.jonas);
+    await expect(saveLicenceSettingsAction({}, licenceForm("120", "Contact terms."))).rejects.toThrow("forbidden");
+    expect(await licenceState()).toEqual(before);
   });
 });

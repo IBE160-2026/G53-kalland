@@ -214,3 +214,10 @@ source_spec: `spec-5-8-contacts-download-several-images-as-one-zip.md`
 severity: low
 reason: The selection count comes from the form's onChange, so boxes the browser restores on Back stay ticked while the button says 0 selected until a box changes. Fix by reading the form once on mount; deferred by the 2026-12-06 spec decision.
 status: open
+
+### DW-4: Inline error props may replace Designsystemet's own aria-describedby link to the field description.
+origin: spec-deferred a63e3d657c5d
+location: src/app/(staff)/settings/licence-settings-form.tsx
+source_spec: `spec-6-2-staff-set-the-licence-price-and-text.md`
+reason: errorProps sets aria-describedby to the error id only (pattern copied from ai-settings-form.tsx). Unverified: settle by rendering a refused field and reading the input's aria-describedby in the browser; if the hint id is missing, screen-reader users lose the price format hint when it matters most. Pre-existing pattern, shared with the AI form.
+status: open

@@ -108,6 +108,8 @@ const STAFF_ONLY: Lists = {
     listActiveImageLicences: (_tx, actor) => licences.listActiveImageLicences(actor, none()),
     revokeLicences: (_tx, actor) => licences.revokeLicences(actor, { imageId: none(), licenceIds: [none()], reason: "Role test" }),
     listClientLicencesForStaff: (_tx, actor) => licences.listClientLicencesForStaff(actor, nordlysId),
+    getLicenceSettingsView: (_tx, actor) => licences.getLicenceSettingsView(actor),
+    saveLicenceSettings: (_tx, actor) => licences.saveLicenceSettings(actor, { price: "", text: "" }),
   },
   activity: {
     listActions: (_tx, actor) => activity.listActions(actor),
@@ -226,6 +228,7 @@ const EXEMPT: Record<string, Record<string, string>> = {
     currentLicenceType: "display read of the one licence type, for either role after a guard",
     currentLicenceText: "display read of the licence terms, for either role after a guard",
     ensureStandardLicenceType: "seed only; never imported under src/app (checked below)",
+    validateLicenceSettings: "pure input check of the licence settings form",
   },
   media: {
     makeAiInput: "file work for images; media owns no tables and is called only from images",

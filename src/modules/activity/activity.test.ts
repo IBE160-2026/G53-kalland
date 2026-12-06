@@ -43,7 +43,8 @@ import { ACTIONS, listActions, type ActionType } from ".";
 // Story 6.1 (FR-42a, SC-8): every recorded action, through its module write function, leaves exactly one
 // entry with the right actor, subject and time; a failed, rolled-back or no-op action leaves none; and
 // nobody can change the log. The AI settings actions are tested in ai/settings.test.ts, which has a tenant
-// of its own so a saved settings row never reaches other test files' generations.
+// of its own so a saved settings row never reaches other test files' generations; the licence settings
+// action likewise in licences/licence-settings.test.ts, so no other test file sees a changed price.
 
 // Lets a test make record throw, to show that the action rolls back with it.
 const recordFailure = vi.hoisted(() => ({ on: false }));

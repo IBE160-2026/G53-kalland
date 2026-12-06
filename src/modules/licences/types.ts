@@ -8,8 +8,9 @@ export type LicenceType = { id: string; name: string; priceMinor: number; curren
 // One immutable version of a licence type's text; a licence records its id (AD-18).
 export type LicenceText = { id: string; body: string };
 
-// Serialises concurrent calls of ensureStandardLicenceType, so it creates the type once.
-const LICENCE_TYPE_LOCK_ID = 53_000_106;
+// Serialises concurrent calls of ensureStandardLicenceType, so it creates the type once, and the saves of the
+// licence settings, so two saves never pick the same text version.
+export const LICENCE_TYPE_LOCK_ID = 53_000_106;
 
 const STANDARD_LICENCE_TYPE = { name: "Standard commercial use", priceMinor: 9000, currency: "USD" } as const;
 

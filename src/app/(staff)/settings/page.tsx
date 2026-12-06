@@ -6,21 +6,24 @@ import { StatusTag } from "@/app/_components/status-tag";
 import { listStaffUsers } from "@/modules/accounts";
 import { AI_KEY_MAX, getAiSettingsView } from "@/modules/ai";
 import { requireStaff } from "@/modules/auth";
+import { getLicenceSettingsView, LICENCE_PRICE_MAX_MAJOR, LICENCE_TEXT_MAX } from "@/modules/licences";
 import { ContactRow } from "../clients/contact-row";
 import { ContactStatusForm } from "../clients/contact-status-form";
-import { removeAiKeyAction, saveAiSettingsAction } from "./actions";
+import { removeAiKeyAction, saveAiSettingsAction, saveLicenceSettingsAction } from "./actions";
 import { AiSettingsForm } from "./ai-settings-form";
+import { LicenceSettingsForm } from "./licence-settings-form";
 import { newStaffSetupLinkAction, setStaffStatusAction } from "./staff-actions";
 
 // Settings (FR-39, Story 6.3), reached from the account menu. No context sidebar. The AI section's view
-// holds no key material besides the last 4 characters of a saved key. Staff users (FR-3, FR-5, Story 2.6)
-// are managed like contacts: Add, Edit, New setup link, Deactivate or Reactivate, never delete. The last
+// holds no key material besides the last 4 characters of a saved key. The Licence section (FR-40, Story 6.2)
+// sets the price and text of the one licence type, with no version number shown. Staff users (FR-3, FR-5,
+// Story 2.6) are managed like contacts: Add, Edit, New setup link, Deactivate or Reactivate, never delete. The last
 // active staff user's Deactivate carries a note, and the module refuses it with a plain message (S9).
 export default async function SettingsPage() {
   const actor = await requireStaff();
   const t = await getTranslations("settings");
   const tStaff = await getTranslations("staffUsers");
-  const [view, staff] = await Promise.all([getAiSettingsView(actor), listStaffUsers(actor)]);
+  const [view, licence, staff] = await Promise.all([getAiSettingsView(actor), getLicenceSettingsView(actor), listStaffUsers(actor)]);
   const activeCount = staff.filter((user) => user.status === "active").length;
   return (
     <PageMain>
@@ -32,6 +35,12 @@ export default async function SettingsPage() {
           {t("ai.title")}
         </Heading>
         <AiSettingsForm view={view} keyMax={AI_KEY_MAX} saveAction={saveAiSettingsAction} removeKeyAction={removeAiKeyAction} />
+      </section>
+      <section className="client-section" aria-labelledby="settings-licence">
+        <Heading level={2} data-size="sm" id="settings-licence">
+          {t("licence.title")}
+        </Heading>
+        <LicenceSettingsForm view={licence} priceMax={LICENCE_PRICE_MAX_MAJOR} textMax={LICENCE_TEXT_MAX} saveAction={saveLicenceSettingsAction} />
       </section>
       <section className="client-section staff-users" aria-labelledby="settings-staff">
         <div className="section-head">

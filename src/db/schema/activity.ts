@@ -25,6 +25,7 @@ export const ACTION_TYPES = [
   "setup_link.create",
   "settings.ai_update",
   "settings.ai_key_remove",
+  "settings.licence_update",
 ] as const;
 
 // Owned by the activity module (AD-3, Story 6.1). Append-only: activity.record is the only writer, and a

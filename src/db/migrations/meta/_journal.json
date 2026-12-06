@@ -134,6 +134,13 @@
       "when": 1796559807014,
       "tag": "0018_staff-actions",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796563010498,
+      "tag": "0019_licence-settings",
+      "breakpoints": true
     }
   ]
 }
