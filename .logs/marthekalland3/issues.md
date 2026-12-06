@@ -139,7 +139,7 @@
 - [x] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — flaky e2e: `a11y.spec.ts:205` (axe `document-title`, Upload with a file row) failed once in CI on PR #92 (løst 2026-12-05, PR #106)
 - [ ] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — flaky e2e: `walls.spec.ts:70` (tile opens with Enter, closes with Space at 1024 px) failed once in CI on PR #92
 - [ ] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — Library Archive/Restore refreshes on a Conflict outside the transition (same race as the stale-tab save); not changed
-- [ ] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — flaky e2e: find-images "filters apply at once" (from 4.5) still unexplained
+- [x] 2026-11-30 [fix-flaky-stale-tab-save](949-2026-11-30-20-11-44-fix-flaky-stale-tab-save.md) — flaky e2e: find-images "filters apply at once" (from 4.5) still unexplained (løst 2026-12-06, #126)
 - [x] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — check story 5.4 by hand with `docker compose up`: Jonas opens Licences, sees the seeded licences, opens the terms; check the table at 360 px (løst 2026-12-05: [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md))
 - [ ] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — client licence history has no paging; adopt Story 5.5's table pager
 - [ ] 2026-12-01 [5-4-licence-history](948-2026-12-01-07-16-43-5-4-licence-history.md) — no page test renders a non-visible licence row as plain text or "Given by the agency"; add with 5.7's revoke / a staff-grant flow
@@ -201,10 +201,16 @@
 - [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — check in a browser whether a discard from the full image page flashes Not found before the Library (deferred-work.md, unverified)
 - [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — no test that `discardDraft` survives a failed file deletion (deferred-work.md)
 - [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — no test that a discard from Library page 2 returns to page 2 (deferred-work.md)
-- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — review `chore/auto-loop` (code review, README tests, manual browser tests of 2.7, 6.1, 2.5, 5.8, 2.6, 6.2) before any story goes to `main`
-- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 2.7 changed the flaky `find-images` "filters apply at once" test outside its scope (retry until hydrated); check the fix, which may close the 2026-11-30 item
-- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — remove the stray `user_skill_level` line 2.7 added to `_bmad/config.toml`
+- [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — review `chore/auto-loop` (code review, README tests, manual browser tests of 2.7, 6.1, 2.5, 5.8, 2.6, 6.2) before any story goes to `main` (løst 2026-12-06)
+- [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 2.7 changed the flaky `find-images` "filters apply at once" test outside its scope (retry until hydrated); check the fix, which may close the 2026-11-30 item (løst 2026-12-06, #126)
+- [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — remove the stray `user_skill_level` line 2.7 added to `_bmad/config.toml` (løst 2026-12-06, left out of #127)
 - [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — reword the loop's commit messages (`[S-2-7-repeated-…]`) to `[S-x.y]` in the PRs
 - [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — migrations 0016–0019 and `auth/sessions.ts` (2.7, 2.6) depend on build order; take stories to `main` in that order or regenerate migrations
-- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 6.1 adds an action log, which D-108 assumed did not exist; decide whether a discard is logged
-- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — review the change 2.5 made to `access/client-images.ts` (visibility × price)
+- [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 6.1 adds an action log, which D-108 assumed did not exist; decide whether a discard is logged (løst 2026-12-06, D-111)
+- [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — review the change 2.5 made to `access/client-images.ts` (visibility × price) (løst 2026-12-06)
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — take 6.1 to `main` with the `details` column (uncommitted on `chore/auto-loop`), then 2.5, 2.6, 6.2, 5.8 in that order
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 5.8: the checkout confirmation's ZIP includes images the client can no longer see, so it always fails; filter like the Licences tab
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 2.6: hide Deactivate for the last active staff user, refuse or confirm self-deactivation, no log entry for an unchanged status
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 6.2: "Licence settings saved." stays after later edits; clear it on change
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — add to deferred-work.md: ZIP holds the client lock during the build, old `login_attempts` rows never cleaned, Windows-safe ZIP names, licence-settings stale save, client card 48-image cap
+- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — decide whether `image.access_change` gets details (old/new visibility and price)
