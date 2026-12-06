@@ -206,7 +206,9 @@ location: src/app/(client)/licence-history/licence-zip-selection.tsx
 source_spec: `spec-5-8-contacts-download-several-images-as-one-zip.md`
 severity: low
 reason: The route refuses more than 200 ids with 422 errors.zipSelection, which the button shows only as the generic zipFailed message. Needs a client with over 200 active licences on one page; deferred by the 2026-12-06 spec decision.
-status: open
+status: done 2026-12-06
+resolution: resolved by sweep bundle dw-licence-zip-selection-hardening
+resolution-undo: 2ec6ca393a92e0be2d5968d8c8b6618f796826f1581c1760870f944dc8b51121 2026-12-06 7374617475733a206f70656e
 
 ### DW-7: Ticked ZIP checkboxes restored by the browser after back navigation are not counted.
 origin: spec-deferred d9a844fcd010
@@ -214,7 +216,9 @@ location: src/app/(client)/licence-history/licence-zip-selection.tsx
 source_spec: `spec-5-8-contacts-download-several-images-as-one-zip.md`
 severity: low
 reason: The selection count comes from the form's onChange, so boxes the browser restores on Back stay ticked while the button says 0 selected until a box changes. Fix by reading the form once on mount; deferred by the 2026-12-06 spec decision.
-status: open
+status: done 2026-12-06
+resolution: resolved by sweep bundle dw-licence-zip-selection-hardening
+resolution-undo: 2ec6ca393a92e0be2d5968d8c8b6618f796826f1581c1760870f944dc8b51121 2026-12-06 7374617475733a206f70656e
 
 ### DW-4: Inline error props may replace Designsystemet's own aria-describedby link to the field description.
 origin: spec-deferred a63e3d657c5d

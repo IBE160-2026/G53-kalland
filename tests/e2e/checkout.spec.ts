@@ -296,6 +296,16 @@ test("a contact downloads both bought images as one ZIP, and ticked ones from th
   // A changed selection clears the status line, which described the earlier selection.
   await own.getByRole("checkbox", { name: `Select ${second.title} for the ZIP` }).uncheck();
   await expect(own.getByRole("status").filter({ hasText: "as one ZIP." })).toHaveCount(0);
+
+  // Ticks the browser restores after Back are counted without any box changing (DW-7).
+  await own.getByRole("checkbox", { name: `Select ${second.title} for the ZIP` }).check();
+  await expect(own.getByRole("button", { name: "Download 2 selected as ZIP" })).toBeEnabled();
+  await own.goto("/find-images");
+  await own.goBack();
+  await expect(own).toHaveURL(/\/licence-history$/);
+  await expect(own.getByRole("checkbox", { name: `Select ${first.title} for the ZIP` })).toBeChecked();
+  await expect(own.getByRole("checkbox", { name: `Select ${second.title} for the ZIP` })).toBeChecked();
+  await expect(own.getByRole("button", { name: "Download 2 selected as ZIP" })).toBeEnabled();
 });
 
 test("staff see the seeded licences in Licences, newest first", async ({ page }) => {
