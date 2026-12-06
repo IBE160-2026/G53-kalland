@@ -2,8 +2,10 @@ import { eq, sql } from "drizzle-orm";
 import { getDb, type Tx } from "@/db/client";
 import { clients, credentials, sessions, users } from "@/db/schema";
 import { normaliseEmail } from "@/modules/shared/email";
-import { Forbidden, Validation } from "@/modules/shared/errors";
+import { Forbidden, Locked, Validation } from "@/modules/shared/errors";
+import { log } from "@/modules/shared/log";
 import type { Actor } from "./actor";
+import { clearLoginAttempts, releaseLoginAttempt, reserveLoginAttempt } from "./login-attempts";
 import { getDummyHash, hashPassword, verifyPassword } from "./password";
 import { hashToken, newToken } from "./tokens";
 
@@ -49,7 +51,22 @@ export const accountColumns = {
 
 // Checks email and password and starts a session. Unknown emails and wrong passwords cost the same
 // argon2 work and give the same error; the inactive message is shown only after a correct password.
+// The login delay (NFR-2b) is checked first, before any lookup or argon2 work, alike for every email:
+// a reserved attempt stays as the failure record only for a wrong password. It is released for an
+// inactive account and for any error that is not a wrong password (a database or argon2 failure), and a
+// successful login clears all of the email's failures with the new session.
 export async function login(email: string, password: string, now = new Date()): Promise<{ token: string; actor: Actor }> {
+  const attemptId = await reserveLoginAttempt(email, now);
+  if (!attemptId) throw new Locked("login.tooMany");
+  try {
+    return await checkAndStartSession(email, password, now);
+  } catch (error) {
+    if (!(error instanceof Validation)) await releaseAfterError(attemptId);
+    throw error;
+  }
+}
+
+async function checkAndStartSession(email: string, password: string, now: Date): Promise<{ token: string; actor: Actor }> {
   const db = getDb();
   const [row] = await db
     .select({ ...accountColumns, passwordHash: credentials.passwordHash })
@@ -63,8 +80,21 @@ export async function login(email: string, password: string, now = new Date()): 
   if (!row?.passwordHash || !passwordOk) throw new Validation("login.incorrect");
   if (!isActive(row)) throw new Forbidden("login.inactive");
 
-  const token = await db.transaction((tx) => startSession(tx, row.userId, now));
+  const token = await db.transaction(async (tx) => {
+    await clearLoginAttempts(tx, email);
+    return startSession(tx, row.userId, now);
+  });
   return { token, actor: toActor(row) };
+}
+
+// The login's own error is the one to throw; if the release fails too, the attempt stays counted as a
+// failure, which errs on the safe side, and the release error is logged.
+async function releaseAfterError(attemptId: string): Promise<void> {
+  try {
+    await releaseLoginAttempt(attemptId);
+  } catch (error) {
+    log.error({ err: error }, "A reserved login attempt could not be released.");
+  }
 }
 
 // Starts a session for a user whose password was just checked or set, and records the login time.

@@ -5,6 +5,7 @@ import { message } from "./messages.ts";
 
 const INCORRECT = message("login.incorrect");
 const INACTIVE = message("login.inactive");
+const TOO_MANY = message("login.tooMany");
 
 test("a staff user logs in to the staff landing page and logs out again", async ({ page, context }) => {
   await loginAs(page, fixtureUsers.ida);
@@ -38,6 +39,27 @@ test("an unknown email and a wrong password get the same message", async ({ page
   await fillLogin(page, fixtureUsers.per.email, "wrong password");
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(INCORRECT);
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test("after 10 failed logins for one email the 11th is refused with the delay message and no cookie", async ({ page, context }) => {
+  // A fresh unknown email, so no other test's attempts count towards this one's limit.
+  const email = `nobody-${crypto.randomUUID()}@unknown.example`;
+  await page.goto("/login");
+  const alert = page.getByRole("main").getByRole("alert");
+  for (let i = 0; i < 10; i++) {
+    const posted = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname === "/login");
+    await fillLogin(page, email, "wrong password");
+    await posted;
+    await expect(alert).toHaveText(INCORRECT);
+    // React resets the form once the action's result is shown; filling before that would lose the password.
+    await expect(page.getByLabel("Password")).toHaveValue("");
+    await expect(page.getByRole("button", { name: "Log in" })).toBeEnabled();
+  }
+  await fillLogin(page, email, DEMO_PASSWORD);
+  await expect(alert).toHaveText(TOO_MANY);
+  await expect(page).toHaveURL(/\/login$/);
+  // The auth module's SESSION_COOKIE (src/modules/auth/cookies.ts).
+  expect((await context.cookies()).map((cookie) => cookie.name)).not.toContain("crm_dam_session");
 });
 
 test("the contact of an inactive client is refused", async ({ page }) => {
