@@ -10,7 +10,8 @@ import type { LicenceSettingsFormState } from "./actions";
 // Settings → Licence (Story 6.2, FR-40): the price of the one licence type, in its currency (shown, never
 // edited), and its text. Both fields are controlled and the form is submitted from onSubmit, so a refused
 // save keeps what was typed. No version number is shown: a changed text is a new version, which only new
-// licences get, as the note says.
+// licences get, as the note says. The saved message hides once a field is edited after the submit, even if
+// the edit is undone, and stays hidden until the next save, so it never claims unsaved edits are saved.
 export function LicenceSettingsForm({
   view,
   priceMax,
@@ -28,6 +29,7 @@ export function LicenceSettingsForm({
   const id = useId();
   const [state, formAction, pending] = useActionState(saveAction, {});
   const [values, setValues] = useState<Record<LicenceSettingsField, string>>({ price: view.price, text: view.text });
+  const [edited, setEdited] = useState(false);
   const errors: Partial<Record<LicenceSettingsField, string>> = state.fieldErrors ?? {};
   const formRef = useFocusFirstError(state);
   const max: Record<LicenceSettingsField, number> = { price: priceMax, text: textMax };
@@ -35,11 +37,15 @@ export function LicenceSettingsForm({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    setEdited(false);
     startTransition(() => formAction(data));
   }
 
   function set(field: LicenceSettingsField) {
-    return (event: { target: { value: string } }) => setValues((current) => ({ ...current, [field]: event.target.value }));
+    return (event: { target: { value: string } }) => {
+      setValues((current) => ({ ...current, [field]: event.target.value }));
+      setEdited(true);
+    };
   }
 
   const errorId = (field: LicenceSettingsField) => `${id}-${field}-error`;
@@ -86,7 +92,7 @@ export function LicenceSettingsForm({
         </Button>
       </div>
       <Paragraph data-size="sm" role="status">
-        {!pending && state.saved ? t("saved") : null}
+        {!pending && state.saved && !edited ? t("saved") : null}
       </Paragraph>
     </form>
   );
