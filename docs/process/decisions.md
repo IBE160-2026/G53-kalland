@@ -1282,3 +1282,13 @@ Template:
 - **Rationale:** Small PRs are easy to review and to trace to a DW item; the human gate before commit keeps D-114's CI-only merging from repeating. Sequential runs gave clean results (284/284) where the parallel ones failed in unrelated tests.
 - **Consequences:** PRs that change the README's test count conflict with each other and must be rebased in merge order. Running e2e stacks side by side needs distinct image tags first (open item).
 - **Trace:** PRs #146–#152; [session log](sessions/2026-12-07-dw-fixes-subagents.md); deferred-work DW-1, DW-2, DW-12–DW-16; D-016, D-109, D-114
+
+## D-120: The mock's hold and release hook replaces the slow delay in the e2e tests
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** Two e2e tests need an image that is still generating when a second tab opens. They relied on the mock waiting 9 s longer for a `slow` file name, and failed now and then on slow runners (DW-16).
+- **Alternatives:** A longer delay (makes the failure rarer, not gone, and slows the suite); a test-only HTTP route or environment flag to release the mock (more surface in the app, must be kept out of production); a hold released by a second upload, inside the mock only.
+- **Decision:** A file name starting with `hold-<token>` stays generating until the mock generates a file starting with `release-<token>`, capped at 30 s after the mock delay (half the 60 s generation lease). The `slow` hook is removed. The tests' second tab reloads until the server shows the row as Generating. The third flaky test, `walls.spec.ts:99`, is split off as DW-17 (Marthe's choice).
+- **Rationale:** The test decides when generation ends, so no timing window is left; the hook stays in the mock (AD-22) with no new route or flag.
+- **Consequences:** Uploads in dev and demo whose names start with `hold-` or `release-` behave specially with the mock (documented in the README). Each test run leaves one extra `release-…` draft per held test.
+- **Trace:** PR #154, `spec-dw-16-flaky-e2e.md`, [session log](sessions/2026-12-07-dw-16-flaky-e2e.md)
