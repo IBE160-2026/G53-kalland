@@ -324,3 +324,24 @@ location: tests/e2e/checkout.spec.ts:308 ("a contact downloads both bought image
 severity: low
 reason: "Download 2 selected as ZIP" was not found within 5 s after the browser restored the ticked checkboxes on Back (the DW-7 behaviour); the same code passed in the full run before and on the rerun of 2026-12-07. Pre-existing, not caused by DW-16. Run it with --repeat-each and --trace retain-on-failure to find the window.
 status: open
+
+### DW-19: An image stays generating after a restart that comes within its 60 s lease.
+origin: pre-freeze code review, 2026-12-07 (docs/pre-freeze-review.md, L1)
+location: src/modules/images/generation.ts:204-210
+severity: medium
+reason: failInterruptedGenerations runs only at startup and fails a `generating` row only when its lease has run out. A restart less than 60 s after a claim (for example `docker compose restart` during an upload) leaves the image generating until a later restart, and no edit, publish, retry or discard path accepts that state. The app runs as one process (no FR-15 worker), so every `generating` row at startup was interrupted and can be failed regardless of its lease.
+status: open
+
+### DW-20: The staff copy keeps some of the original's date and place tags.
+origin: pre-freeze code review, 2026-12-07 (docs/pre-freeze-review.md, L2)
+location: src/modules/media/copy-metadata.ts:76, :94, :117-131
+severity: low
+reason: buildStaffCopy writes the row's tags on top of the original's without `-all=`, so EXIF:ModifyDate, OffsetTime*, SubSecTime*, XMP-exif:DateTimeDigitized, IPTC:DigitalCreationDate, IPTC:City/Country and XMP-photoshop:City survive, and the comment at :94 ("no original date survives") is wrong. A staff copy can then show a date or place that disagrees with the row. Staff only: the client copy starts from `-all=` (:64), so nothing reaches a client.
+status: open
+
+### DW-21: Test gaps found by the pre-freeze review on the boundaries between stories.
+origin: pre-freeze code review, 2026-12-07 (docs/pre-freeze-review.md, L3; verification-gap layer)
+location: src/app/(client)/licence-history/page.tsx:60, src/app/login/actions.ts:30-32, src/modules/media/embedded.ts, src/modules/images/publish.ts (discardDraft)
+severity: low
+reason: Each guard is in the code, but removing it fails no test. (1) The Licences tab's `!row.revoked` check is only tested on an image that the revoke also hid, so the page should use the tested `downloadable()` from checkout/confirmation/zip-selection.ts, with an e2e step on a revoked public paid image. (2) The Login Server Action has no unit test: ending the browser's earlier session (:30) and its own return-to check (:32) are unpinned. (3) readEmbeddedMetadata's coordinate-pair and impossible-date checks have no test. (4) discardDraft resolving when deleting the files fails has no test (also listed under spec-3-12 above).
+status: open

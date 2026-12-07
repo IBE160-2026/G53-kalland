@@ -233,4 +233,9 @@
 - [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — hand-test Settings → AI end to end (Story 6.3)
 - [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — fix epics.md:416 provenance (6.3 and 3.12 not built by the loop) and drop WORKER_CONCURRENCY from epics.md and ARCHITECTURE-SPINE.md
 - [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — after the freeze: restore the queued cases in publish.test.ts, discard.test.ts and upload/actions.test.ts
-- [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — run the narrow code review (access rules, checkout/licences/ZIP, auth, upload path) at high effort before the 12-10 freeze
+- [x] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — run the narrow code review (access rules, checkout/licences/ZIP, auth, upload path) at high effort before the 12-10 freeze (løst 2026-12-07)
+- [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — decide A1–A4 and the R3 addition in `docs/pre-freeze-review.md` (accepted risk, D-entries)
+- [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — DW-19: an image stays `generating` after a restart within the 60 s lease
+- [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — DW-21: test gaps from the pre-freeze review (Licences tab revoked check, Login action, readEmbeddedMetadata guards, discardDraft file error)
+- [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — R7: move `MAX_ZIP_IMAGES` into the downloads module
+- [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — DW-20: the staff copy keeps the original's leftover date and place tags (after the freeze)
