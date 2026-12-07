@@ -182,7 +182,8 @@ location: src/modules/activity/activity.test.ts
 source_spec: `spec-6-1-every-important-action-is-recorded.md`
 severity: low
 reason: activity.test.ts checks length <= 50 on a shared database; dropping the default limit would still pass. Tighten when Story 6.4 adds a consumer.
-status: open
+status: done 2026-12-07
+resolution: activity.test.ts inserts 55 entries for an actor of its own and asserts listActions returns exactly the newest 50
 
 ### DW-3: README SC-12 bullet still lists draft discarding as not built.
 origin: spec-deferred 3bf0e02fb971
