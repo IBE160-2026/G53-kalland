@@ -154,7 +154,7 @@ action_items:
       do not), record it in a D-entry and in the record() contract comment, and fix
       the divergent write functions if the rule changes"
     owner: "Marthe (decision), Claude/dev loop (code)"
-    status: open  # rule decided (D-129): no change, no entry; fix/ branch pending
+    status: done  # rule decided (D-129): no change, no entry; fixed in PR #163
     ref: "/Users/marthekalland/Dev/g53-kalland-retro-epics-3-6/_bmad-output/implementation-artifacts/epic-6-retro-2026-12-07.md"
   - id: "epic-6-retro-item-3-add-a-manual-test-plan-row-for-story-6-3"
     epic: 6
