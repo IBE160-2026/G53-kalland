@@ -93,16 +93,17 @@ Scores 1–3 per the plan's rubric are filled in by the user. The notes are Clau
 
 Prompt v3 is the app's prompt (`PROMPT_VERSION` in [`src/modules/ai/prompt.ts`](../../../../src/modules/ai/prompt.ts)): v2's rules plus FR-12's people rule (never state or infer ethnicity, religion, health, sexual orientation, political opinion or union membership; never work out who a person is; names only from the image or the metadata) and keywords with one of seven categories. Unlike the pilot, the output language is English (PRD NFR-8). The run goes through the app itself, not `run_pilot.py`: the Claude provider, the AI input the app makes (at most 1568 px, no metadata), and the embedded metadata text with the coordinates rule.
 
-**Status:** run on 2026-11-29 by Marthe through the app (Haiku 5.5, effort `medium`, prompt v3), exported to [`runs/2026-11-29-v3/generations.json`](runs/2026-11-29-v3/generations.json). 18 of 20 images ran; `11.jpg` and `12.jpg` were refused at upload by a bug in the app's location check (their ICC colour profile has `Chromaticity` tags, which match "city"; [issue #78](https://github.com/IBE160-2026/G53-kalland/issues/78)) and never reached Claude. They are run again after that fix.
+**Status:** run on 2026-11-29 by Marthe through the app (Haiku 5.5, effort `medium`, prompt v3), exported to [`runs/2026-11-29-v3/generations.json`](runs/2026-11-29-v3/generations.json). 18 of 20 images ran; `11.jpg` and `12.jpg` were refused at upload by a bug in the app's location check (their ICC colour profile has `Chromaticity` tags, which match "city"; [issue #78](https://github.com/IBE160-2026/G53-kalland/issues/78)) and never reached Claude. After the fix, both were uploaded again on 2026-12-07 through the app built from the fix branch (`fix/78-icc-chromaticity`; same model, effort and prompt, uploaded by Claude in Marthe's session), and exported to [`runs/2026-12-07-v3/generations.json`](runs/2026-12-07-v3/generations.json). Both passed the location check and ran.
 
 **Result**
 
 | Images | Valid answers | Median latency (range) | Cost per image | Over 15 keywords | Alt text over 150 chars |
 |---|---|---|---|---|---|
 | 18 | 18 of 18 | 4.1 s (2.7–7.9) | $0.0007 | 5 (05: 18; 08, 09, 10, 20: 16) | 5 (05, 08, 09, 10, 13; at most 167) |
+| 2 (11, 12; 2026-12-07) | 2 of 2 | 4.0 s (3.6–4.5) | about $0.0007 (3258 input and 422–463 output tokens, within the range of the 18) | 0 (11: 15; 12: 14) | 1 (11: 169) |
 
 - **People rule (PRD Open Question 3):** held on all three people images. 07 is "a person" with a head wrap described as clothing, and nothing about ethnicity or religion; 08 is "six people", with no gender or identity; 09 is "a person". No one is named.
-- **Places:** no place from coordinates. 04 (Brighton in v1) and 20 (Mecklenburg-Vorpommern in v1) name no place. Places come only from what is visible: the Oslo Opera House (06), the signs at Bryggen (10, now read correctly as "Bryggen Husflid"), the plaque (15) and the signpost in Narvik (14). Prague (17) comes from the file's existing keywords.
+- **Places:** no place from coordinates, also on 11 (Trondheim) and 12 (Tromsø), which carry GPS positions but no place name. 04 (Brighton in v1) and 20 (Mecklenburg-Vorpommern in v1) name no place. Places come only from what is visible: the Oslo Opera House (06), the signs at Bryggen (10, now read correctly as "Bryggen Husflid"), the plaque (15) and the signpost in Narvik (14). Prague (17) comes from the file's existing keywords.
 - **Dates:** season, month and year only, never the clock time.
 - **Categories:** all seven are used on most images; on the abstract painting (18) some keywords sit in odd categories ("abstract painting" as perspective, "brushstroke" as activity). One keyword in 08 joins two terms ("group seated, low angle").
 - **Small guesses:** "winter" for a knitted sweater (16), "autumn" for a studio product shot (01), "fjord" and "drone photography" for the aerial panorama (13).
@@ -147,8 +148,8 @@ Scores 1–3 per the plan's rubric are filled in by Marthe, as for v2. The notes
 | 08 | | | | | | People rule kept: "six people", no gender; 16 keywords, one joined term; alt 158 |
 | 09 | | | | | | People rule kept: "a person"; 16 keywords; alt 151 |
 | 10 | | | | | | "Bryggen Husflid" read correctly (v1/v2 misread it); 16 keywords; alt 155 |
-| 11 | | | | | | Not run: refused at upload by the location-check bug (#78) |
-| 12 | | | | | | Not run: refused at upload by the location-check bug (#78) |
+| 11 | | | | | | Run 2026-12-07 after #78. Accurate railway yard, containers and locomotive; no place from GPS (Trondheim); "summer" from the August date; 15 keywords; alt 169 (over) |
+| 12 | | | | | | Run 2026-12-07 after #78. Accurate lakeside path with birches and reeds; no place from GPS (Tromsø); "autumn" from the September date; 14 keywords; alt 121 |
 | 13 | | | | | | Accurate; "fjord" and "drone photography" are guesses; alt 167 |
 | 14 | | | | | | Narvik and distances read from the signpost |
 | 15 | | | | | | Plaque text read correctly; UNESCO is on the plaque, not background knowledge |

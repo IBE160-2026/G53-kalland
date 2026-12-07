@@ -1,0 +1,28 @@
+[
+    {
+        "model": "claude-haiku-5-5",
+        "outcome": "success",
+        "filename": "11.jpg",
+        "provider": "claude",
+        "created_at": "2026-12-07T18:04:17.897777+00:00",
+        "latency_ms": 4492,
+        "raw_output": "{\"title\":\"Railway yard and electrified tracks behind a road barrier\",\"description\":\"A summer daytime view from a road bridge across a railway yard with overhead catenary wires, stacked coloured containers, a diesel shunting locomotive and a grey office building beside the tracks. A yellow building and scaffolded structure stand in the background under a partly cloudy blue sky, giving an industrial, orderly mood.\",\"altText\":\"View across a railway yard with overhead electric wires, coloured containers and a grey office building, seen from a road with a metal guardrail under a blue summer sky.\",\"keywords\":[{\"term\":\"railway yard\",\"category\":\"place\"},{\"term\":\"rail tracks\",\"category\":\"place\"},{\"term\":\"industrial area\",\"category\":\"place\"},{\"term\":\"road bridge\",\"category\":\"place\"},{\"term\":\"summer\",\"category\":\"weather_season\"},{\"term\":\"partly cloudy sky\",\"category\":\"weather_season\"},{\"term\":\"blue sky\",\"category\":\"colour_adjective\"},{\"term\":\"yellow building\",\"category\":\"colour_adjective\"},{\"term\":\"overhead wires\",\"category\":\"object\"},{\"term\":\"shipping containers\",\"category\":\"object\"},{\"term\":\"guardrail\",\"category\":\"object\"},{\"term\":\"locomotive\",\"category\":\"object\"},{\"term\":\"office building\",\"category\":\"object\"},{\"term\":\"road markings\",\"category\":\"object\"},{\"term\":\"wide view from road\",\"category\":\"perspective_composition\"}]}",
+        "input_tokens": 3258,
+        "output_tokens": 463,
+        "error_category": null,
+        "prompt_version": "v3"
+    },
+    {
+        "model": "claude-haiku-5-5",
+        "outcome": "success",
+        "filename": "12.jpg",
+        "provider": "claude",
+        "created_at": "2026-12-07T18:04:21.773106+00:00",
+        "latency_ms": 3607,
+        "raw_output": "{\"title\":\"Narrow grassy path beside birch trees and a calm lake\",\"description\":\"A mossy footpath runs between silver birch trees on the left and a still lake on the right, with reed beds along the far shore and a conifer and birch forest behind. The overcast light and muted greens and browns give a quiet, autumnal mood, suited to outdoor, nature or travel themes.\",\"altText\":\"Grassy footpath beside birch trees on the left and a calm lake on the right, with reeds and forest under an overcast sky.\",\"keywords\":[{\"term\":\"birch trees\",\"category\":\"object\"},{\"term\":\"lake\",\"category\":\"object\"},{\"term\":\"footpath\",\"category\":\"object\"},{\"term\":\"reeds\",\"category\":\"object\"},{\"term\":\"autumn\",\"category\":\"weather_season\"},{\"term\":\"overcast sky\",\"category\":\"weather_season\"},{\"term\":\"quiet\",\"category\":\"emotion\"},{\"term\":\"calm\",\"category\":\"emotion\"},{\"term\":\"green\",\"category\":\"colour_adjective\"},{\"term\":\"muted brown\",\"category\":\"colour_adjective\"},{\"term\":\"hiking trail\",\"category\":\"activity\"},{\"term\":\"walking\",\"category\":\"activity\"},{\"term\":\"landscape\",\"category\":\"perspective_composition\"},{\"term\":\"wide angle\",\"category\":\"perspective_composition\"}]}",
+        "input_tokens": 3258,
+        "output_tokens": 422,
+        "error_category": null,
+        "prompt_version": "v3"
+    }
+]
