@@ -1,12 +1,13 @@
 import { rm } from "node:fs/promises";
 import { eq } from "drizzle-orm";
 import { exiftool } from "exiftool-vendored";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
 import { fileVersions, imageClients, imageKeywords, images, metadataGenerations } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
 import type { Actor } from "@/modules/auth";
 import { Conflict, Forbidden, NotFound, Validation } from "@/modules/shared/errors";
+import { log } from "@/modules/shared/log";
 import { createTestClient } from "@/test/factories";
 import { chunksOf, listFiles, makeJpeg, useTempFileStore } from "@/test/images";
 import { createLibraryImage, imageRow } from "@/test/library-images";
@@ -14,6 +15,17 @@ import { loginAs } from "@/test/login-as";
 import { archiveImage, completeUpload, createUploadRows, discardDraft, publishImage } from ".";
 
 // Story 3.12 (FR-20, SC-12): discarding a draft that was never published, at the module seam.
+
+// Makes deleting the stored files fail on demand, without touching the real delete otherwise.
+const failDelete = vi.hoisted(() => ({ on: false }));
+vi.mock("@/modules/media", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/modules/media")>();
+  return {
+    ...original,
+    deleteStoredFiles: (...args: Parameters<typeof original.deleteStoredFiles>) =>
+      failDelete.on ? Promise.reject(new Error("Planted delete failure")) : original.deleteStoredFiles(...args),
+  };
+});
 
 const db = getDb();
 let storeDir: string;
@@ -72,6 +84,28 @@ describe("discardDraft", () => {
     expect(await imageRow(imageId)).toBeUndefined();
     expect(await rowsOf(imageId)).toEqual({ files: [], keywords: [], clients: [], runs: [] });
     expect((await listFiles(storeDir)).filter((file) => file.includes(fileVersionId))).toEqual([]);
+  });
+
+  it("still resolves when deleting the stored files fails: the rows are gone, the files stay, and the error is logged", async () => {
+    const imageId = await upload(await makeJpeg());
+    const [file] = (await rowsOf(imageId)).files;
+    const stored = (await listFiles(storeDir)).filter((name) => name.includes(file.id));
+    expect(stored.length).toBeGreaterThan(0);
+    const logged = vi.spyOn(log, "error").mockImplementation(() => undefined);
+    failDelete.on = true;
+    try {
+      await expect(discardDraft(ida, imageId)).resolves.toBeUndefined();
+      expect(await imageRow(imageId)).toBeUndefined();
+      expect(await rowsOf(imageId)).toEqual({ files: [], keywords: [], clients: [], runs: [] });
+      expect((await listFiles(storeDir)).filter((name) => name.includes(file.id))).toEqual(stored);
+      expect(logged).toHaveBeenCalledWith(
+        expect.objectContaining({ imageId, fileVersionId: file.id, err: expect.objectContaining({ message: "Planted delete failure" }) }),
+        expect.any(String),
+      );
+    } finally {
+      failDelete.on = false;
+      logged.mockRestore();
+    }
   });
 
   it("deletes a draft whose generation failed", async () => {

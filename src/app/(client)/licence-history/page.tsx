@@ -6,6 +6,7 @@ import { visibleImageIds } from "@/modules/access";
 import { requireContact } from "@/modules/auth";
 import { formatPrice, listClientLicences } from "@/modules/licences";
 import { formatOsloDateTime } from "@/modules/shared/time";
+import { downloadable } from "../checkout/confirmation/zip-selection";
 import { LicenceTermsDialog } from "../find-images/licence-terms-dialog";
 import { LicenceZipSelection } from "./licence-zip-selection";
 
@@ -57,7 +58,7 @@ export default async function LicenceHistoryPage() {
                 {rows.map((row) => (
                   <TableRow key={row.id}>
                     <TableCell>
-                      {!row.revoked && visible.has(row.imageId) && (
+                      {downloadable(row, visible) && (
                         <Checkbox name="image" value={row.imageId} aria-label={t("selectImage", { title: row.imageTitle })} />
                       )}
                     </TableCell>

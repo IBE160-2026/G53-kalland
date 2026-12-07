@@ -385,6 +385,58 @@ describe("readEmbeddedMetadata", () => {
       longitude: null,
     });
   });
+
+  it("keeps no coordinates from a latitude without a longitude", async () => {
+    const bytes = await withTags(await makeJpeg(), "jpg", { GPSLatitude: 59.9 });
+    expect(await readEmbeddedMetadata(await fileOf("latitude-only.jpg", bytes))).toMatchObject({ latitude: null, longitude: null });
+  });
+
+  it("keeps no coordinates from a longitude without a latitude", async () => {
+    const bytes = await withTags(await makeJpeg(), "jpg", { GPSLongitude: 10.7 });
+    expect(await readEmbeddedMetadata(await fileOf("longitude-only.jpg", bytes))).toMatchObject({ latitude: null, longitude: null });
+  });
+
+  it("keeps no coordinates from a latitude above 90", async () => {
+    const bytes = await withTags(await makeJpeg(), "jpg", { GPSLatitude: 95, GPSLongitude: 10.7 });
+    expect(await readEmbeddedMetadata(await fileOf("latitude-high.jpg", bytes))).toMatchObject({ latitude: null, longitude: null });
+  });
+
+  it("keeps no coordinates from a longitude above 180", async () => {
+    const bytes = await withTags(await makeJpeg(), "jpg", { GPSLatitude: 59.9, GPSLongitude: 190 });
+    expect(await readEmbeddedMetadata(await fileOf("longitude-high.jpg", bytes))).toMatchObject({ latitude: null, longitude: null });
+  });
+
+  it("keeps no coordinates from a latitude south of -90", async () => {
+    const bytes = await withTags(await makeJpeg(), "jpg", { GPSLatitude: -95, GPSLongitude: 10.7 });
+    expect(await readEmbeddedMetadata(await fileOf("latitude-low.jpg", bytes))).toMatchObject({ latitude: null, longitude: null });
+  });
+
+  it("keeps no coordinates from a longitude west of -180", async () => {
+    const bytes = await withTags(await makeJpeg(), "jpg", { GPSLatitude: 59.9, GPSLongitude: -190 });
+    expect(await readEmbeddedMetadata(await fileOf("longitude-low.jpg", bytes))).toMatchObject({ latitude: null, longitude: null });
+  });
+
+  it("keeps coordinates exactly on the bounds", async () => {
+    const bytes = await withTags(await makeJpeg(), "jpg", { GPSLatitude: 90, GPSLongitude: -180 });
+    expect(await readEmbeddedMetadata(await fileOf("bounds.jpg", bytes))).toMatchObject({ latitude: 90, longitude: -180 });
+  });
+
+  it("falls back to CreateDate, without the offset, when DateTimeOriginal is an impossible date", async () => {
+    const bytes = await withTags(await makeJpeg(), "jpg", {
+      DateTimeOriginal: "2024:02:30 12:00:00",
+      OffsetTimeOriginal: "+01:00",
+      CreateDate: "2024:03:01 09:00:00",
+    });
+    expect(await readEmbeddedMetadata(await fileOf("impossible-original.jpg", bytes))).toMatchObject({
+      dateTaken: "2024-03-01 09:00:00",
+      dateTakenOffset: null,
+    });
+  });
+
+  it("gives no date taken when CreateDate alone is an impossible date", async () => {
+    const bytes = await withTags(await makeJpeg(), "jpg", { CreateDate: "2024:02:30 12:00:00" });
+    expect(await readEmbeddedMetadata(await fileOf("impossible-create.jpg", bytes))).toMatchObject({ dateTaken: null, dateTakenOffset: null });
+  });
 });
 
 describe("clearTempFiles", () => {
