@@ -8,9 +8,8 @@ import type { FormState } from "@/modules/shared/errors";
 import type { PersonNamespace } from "./contact-form";
 
 // Deactivate / Reactivate a contact or a staff user (FR-5), without a confirm step: it is reversible.
-// There is no delete. `action` gets the person's id in the hidden field `idName` and the new status.
-// `describedBy` names a note about the button (the last active staff user, S9); the button stays usable,
-// and the action's refusal shows in the error alert.
+// There is no delete. `action` gets the person's id in the hidden field `idName` and the new status; its
+// refusal shows in the error alert.
 export function ContactStatusForm({
   personId,
   idName,
@@ -18,7 +17,6 @@ export function ContactStatusForm({
   status,
   action,
   namespace,
-  describedBy,
 }: {
   personId: string;
   idName: string;
@@ -26,7 +24,6 @@ export function ContactStatusForm({
   status: Status;
   action: (previous: FormState, formData: FormData) => Promise<FormState>;
   namespace: PersonNamespace;
-  describedBy?: string;
 }) {
   const t = useTranslations(namespace);
   const tRoot = useTranslations();
@@ -42,7 +39,6 @@ export function ContactStatusForm({
         data-size="sm"
         loading={pending}
         disabled={pending}
-        aria-describedby={describedBy}
         aria-label={next === "inactive" ? t("deactivateLabel", { name }) : t("reactivateLabel", { name })}
       >
         {next === "inactive" ? t("deactivate") : t("reactivate")}

@@ -17,8 +17,9 @@ import { newStaffSetupLinkAction, setStaffStatusAction } from "./staff-actions";
 // Settings (FR-39, Story 6.3), reached from the account menu. No context sidebar. The AI section's view
 // holds no key material besides the last 4 characters of a saved key. The Licence section (FR-40, Story 6.2)
 // sets the price and text of the one licence type, with no version number shown. Staff users (FR-3, FR-5,
-// Story 2.6) are managed like contacts: Add, Edit, New setup link, Deactivate or Reactivate, never delete. The last
-// active staff user's Deactivate carries a note, and the module refuses it with a plain message (S9).
+// Story 2.6) are managed like contacts: Add, Edit, New setup link, Deactivate or Reactivate, never delete. No
+// Deactivate is offered on the viewer's own row or on the last active staff user's row, which carries a note
+// instead (S9); the module refuses both with a plain message too.
 export default async function SettingsPage() {
   const actor = await requireStaff();
   const t = await getTranslations("settings");
@@ -55,7 +56,7 @@ export default async function SettingsPage() {
         <ul className="contact-list">
           {staff.map((user) => {
             const last = user.status === "active" && activeCount === 1;
-            const noteId = `staff-last-${user.id}`;
+            const self = user.id === actor.userId;
             return (
               <ContactRow
                 key={user.id}
@@ -66,33 +67,30 @@ export default async function SettingsPage() {
                 namespace="staffUsers"
                 who={
                   <span className="contact-who">
-                    <span className="contact-name">{user.id === actor.userId ? tStaff("you", { name: user.name }) : user.name}</span>
+                    <span className="contact-name">{self ? tStaff("you", { name: user.name }) : user.name}</span>
                     <span className="contact-details">{user.phone ? `${user.email}, ${user.phone}` : user.email}</span>
                   </span>
                 }
                 actions={
                   <>
-                    {last && (
-                      <span id={noteId} className="staff-users-note">
-                        {tStaff("lastActiveNote")}
-                      </span>
-                    )}
+                    {last && <span className="staff-users-note">{tStaff("lastActiveNote")}</span>}
                     <StatusTag state={user.status}>{tStaff(`status.${user.status}`)}</StatusTag>
                     <Button asChild variant="tertiary" data-size="sm">
                       <NextLink href={`/settings/staff/${user.id}/edit`} aria-label={tStaff("editLabel", { name: user.name })}>
                         {tStaff("edit")}
                       </NextLink>
                     </Button>
-                    <ContactStatusForm
-                      key={`${user.status}-${last}`}
-                      personId={user.id}
-                      idName="userId"
-                      name={user.name}
-                      status={user.status}
-                      action={setStaffStatusAction}
-                      namespace="staffUsers"
-                      describedBy={last ? noteId : undefined}
-                    />
+                    {!last && !self && (
+                      <ContactStatusForm
+                        key={user.status}
+                        personId={user.id}
+                        idName="userId"
+                        name={user.name}
+                        status={user.status}
+                        action={setStaffStatusAction}
+                        namespace="staffUsers"
+                      />
+                    )}
                   </>
                 }
               />

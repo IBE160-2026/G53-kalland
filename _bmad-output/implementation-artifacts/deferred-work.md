@@ -245,8 +245,8 @@ origin: code review of spec-2-6-staff-manage-staff-accounts.md, 2026-12-06
 location: src/app/(staff)/settings/staff-actions.ts
 severity: medium
 reason: Hide Deactivate for the last active staff user and refuse it on the server too; refuse self-deactivation with an understandable message; record no log entry when the status does not change. Found by the review session after the loop run; the story landed without the fix (D-114).
-status: done 2026-12-06
-resolution: kept the 2.6 decision. The last-active-staff refusal is already enforced (src/modules/accounts/staff.ts:106); self-deactivation and no-change log entries were rejected on purpose in the Story 2.6 review (spec-2-6, lines 108 and 169).
+status: done 2026-12-07
+resolution: first closed on 2026-12-06 by the unattended sweep as "kept the 2.6 decision". Reopened by Marthe on 2026-12-07 after the review of the loop PRs (docs/loop-pr-review.md, R1 and F6) and fixed on fix/staff-status-guards: setStaffStatus refuses deactivating yourself with a plain message, a status the user already has changes and records nothing, and Settings offers no Deactivate on your own row or on the last active staff user's row. The server still refuses both.
 
 ### DW-10: "Licence settings saved." stays visible after later edits to the form.
 origin: code review of spec-6-2-staff-set-the-licence-price-and-text.md, 2026-12-06

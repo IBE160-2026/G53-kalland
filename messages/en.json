@@ -765,7 +765,8 @@
       "email": "Enter a valid email address, for example name@example.com.",
       "emailTaken": "This email is already used by another user.",
       "phone": "Enter a valid phone number: 5 to 30 characters, using only digits, spaces, +, -, ( and ).",
-      "lastActive": "You cannot deactivate the last active staff user. Add or reactivate another staff user first."
+      "lastActive": "You cannot deactivate the last active staff user. Add or reactivate another staff user first.",
+      "self": "You cannot deactivate yourself. Ask another staff user to do it."
     },
     "newSetupLink": "New setup link",
     "newSetupLinkLabel": "New setup link for {name}",

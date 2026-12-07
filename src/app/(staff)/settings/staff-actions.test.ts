@@ -145,6 +145,11 @@ describe("setStaffStatusAction", () => {
     expect((await getUser(b.id)).status).toBe("active");
   });
 
+  it("answers deactivating yourself with the plain message and changes nothing", async () => {
+    expect(await setStaffStatusAction({}, form({ userId: ida.userId, status: "inactive" }))).toEqual({ error: "staffUsers.errors.self" });
+    expect((await getUser(ida.userId)).status).toBe("active");
+  });
+
   it("refuses an unknown status, and a contact's id is not found", async () => {
     const contact = await createTestContact();
     const userId = await createTestStaff();
