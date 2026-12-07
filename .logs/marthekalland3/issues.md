@@ -209,12 +209,16 @@
 - [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 6.1 adds an action log, which D-108 assumed did not exist; decide whether a discard is logged (løst 2026-12-06, D-111)
 - [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — review the change 2.5 made to `access/client-images.ts` (visibility × price) (løst 2026-12-06)
 - [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — take 6.1 to `main` with the `details` column (uncommitted on `chore/auto-loop`), then 2.5, 2.6, 6.2, 5.8 in that order — landed without the `details` column, see new item (løst 2026-12-06)
-- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 5.8: the checkout confirmation's ZIP includes images the client can no longer see, so it always fails; filter like the Licences tab
-- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 2.6: hide Deactivate for the last active staff user, refuse or confirm self-deactivation, no log entry for an unchanged status
-- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 6.2: "Licence settings saved." stays after later edits; clear it on change
+- [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 5.8: the checkout confirmation's ZIP includes images the client can no longer see, so it always fails; filter like the Licences tab (løst 2026-12-07)
+- [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 2.6: hide Deactivate for the last active staff user, refuse or confirm self-deactivation, no log entry for an unchanged status (løst 2026-12-07)
+- [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 6.2: "Licence settings saved." stays after later edits; clear it on change (løst 2026-12-07)
 - [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — add to deferred-work.md: ZIP holds the client lock during the build, old `login_attempts` rows never cleaned, Windows-safe ZIP names, licence-settings stale save, client card 48-image cap
-- [ ] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — decide whether `image.access_change` gets details (old/new visibility and price)
-- [ ] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — `details` column (D-112) is not on `main`: 0017 merged without it; decide on a new migration 0020 or dropping it (uncommitted in `../g53-kalland-auto-loop`)
-- [ ] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — README cut table still lists rank 12 FR-20 Discarding drafts as not built, though 3.12 is merged
-- [ ] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — `deferred-work.md` DW-3 status says "D-111"; the right ID is D-114
+- [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — decide whether `image.access_change` gets details (old/new visibility and price) (løst 2026-12-07)
+- [x] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — `details` column (D-112) is not on `main`: 0017 merged without it; decide on a new migration 0020 or dropping it (uncommitted in `../g53-kalland-auto-loop`) (løst 2026-12-07)
+- [x] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — README cut table still lists rank 12 FR-20 Discarding drafts as not built, though 3.12 is merged (løst 2026-12-07)
+- [x] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — `deferred-work.md` DW-3 status says "D-111"; the right ID is D-114 (løst 2026-12-07)
 - [ ] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — flaky unit race: `failInterruptedGenerations` can hit any test that creates a `queued` image; check other tests for it (fixed in `upload/actions.test.ts`, #131)
+- [ ] 2026-12-07 [auto-sweep](932-2026-12-07-07-52-50-auto-sweep.md) — DW-1 and DW-2 (action-log tests) still open in deferred-work.md; over the sweep's 5-bundle limit
+- [ ] 2026-12-07 [auto-sweep](932-2026-12-07-07-52-50-auto-sweep.md) — DW-12 to DW-15 (review deferrals from the sweep) open in deferred-work.md
+- [ ] 2026-12-07 [auto-sweep](932-2026-12-07-07-52-50-auto-sweep.md) — `user_skill_level` missing from `_bmad/config.toml` on `main`; a future bmad-loop run needs it
+- [ ] 2026-12-07 [auto-sweep](932-2026-12-07-07-52-50-auto-sweep.md) — remove the `../g53-kalland-auto-sweep` worktree (branch-only commits must not reach `main`)
