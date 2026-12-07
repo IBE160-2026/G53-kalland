@@ -257,6 +257,8 @@ The success criteria that test these shrink with them:
 - **SC-13** AI input and output: output checks (at most 15 unique lower-case keywords, Story 3.8) and batch settings (Story 3.7) are delivered; the place-name part is moot without place names.
 - NFR-7's message 7 ("locked") has no route without edit locks, so it is not shown or tested ([D-091](docs/process/decisions.md#d-091-nfr-7-message-7-locked-is-cut-with-story-313)).
 
+**Security limits of v1.** Every staff user is fully trusted: there is one staff role and no admin, so a staff user can change a colleague's email and make a setup link for them ([D-124](docs/process/decisions.md#d-124-v1-accepts-four-account-risks-that-follow-from-one-trusted-staff-role)). An email change keeps the account's sessions and password, so to hand an account to someone else, deactivate it and add a new one. After 10 wrong passwords for one email in 15 minutes, every login for that email is refused, the right password included, until the 15 minutes have passed; setting a new password from a setup link does not lift it ([D-125](docs/process/decisions.md#d-125-the-per-email-login-limit-and-its-lockout-are-accepted-for-v1)).
+
 ## Process tool tests
 
 The process logging tools (`.claude/hooks/`, `.claude/scripts/`) have tests that need Python 3.10 or newer and git 2.31 or newer:
