@@ -1,5 +1,5 @@
-import { and, type AnyColumn, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
-import { getDb } from "@/db/client";
+import { and, type AnyColumn, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { getDb, type Tx } from "@/db/client";
 import { fileVersions, imageKeywords, images } from "@/db/schema";
 import { generate, type AiErrorCategory, type AiResult } from "@/modules/ai";
 import { assertStaff, type Actor } from "@/modules/auth";
@@ -8,7 +8,8 @@ import { Conflict } from "@/modules/shared/errors";
 import { log } from "@/modules/shared/log";
 import { stripControlCharacters } from "@/modules/shared/text";
 
-// Twice the provider timeout (30 s), so a live call never outlives its lease (AD-12).
+// Twice the provider timeout (30 s), so a live call never outlives its lease (AD-12). Only the FR-15
+// worker would read the lease to reclaim an image; without it, app start fails every `generating` image.
 export const LEASE_MS = 60_000;
 
 export const COORDINATES_RULE = "Never turn coordinates into a place name.";
@@ -199,13 +200,14 @@ export async function retryFailedImages(actor: Actor, target: RetryTarget): Prom
   return moved.length;
 }
 
-// At app start (AD-12, without the FR-15 worker): every `queued` image, and every `generating` image
-// whose lease has run out, becomes `failed` with the reason "interrupted". Returns how many.
-export async function failInterruptedGenerations(now: Date): Promise<number> {
-  const failed = await getDb()
+// At app start (AD-12, without the FR-15 worker): every `queued` and every `generating` image becomes
+// `failed` with the reason "interrupted", whatever its lease. The app is one process, so no generation
+// from before the start can still be running (DW-19). Returns how many.
+export async function failInterruptedGenerations(tx: Tx, now: Date): Promise<number> {
+  const failed = await tx
     .update(images)
     .set({ processingState: "failed", failureReason: "interrupted", generationToken: null, leaseUntil: null, updatedAt: now })
-    .where(or(eq(images.processingState, "queued"), and(eq(images.processingState, "generating"), lt(images.leaseUntil, sql`now()`))))
+    .where(or(eq(images.processingState, "queued"), eq(images.processingState, "generating")))
     .returning({ id: images.id });
   return failed.length;
 }
