@@ -59,6 +59,19 @@ vi.mock("@/modules/activity/record", async (importOriginal) => {
   };
 });
 
+// Lets a test make storing an upload's files fail, after completeUpload recorded image.upload in its transaction.
+const storeFailure = vi.hoisted(() => ({ on: false }));
+vi.mock("@/modules/media/files", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/modules/media/files")>();
+  return {
+    ...actual,
+    storeStagedFiles: async (...args: Parameters<typeof actual.storeStagedFiles>) => {
+      if (storeFailure.on) throw new Error("store failed");
+      return actual.storeStagedFiles(...args);
+    },
+  };
+});
+
 const db = getDb();
 const pool = testPool();
 let storeDir: string;
@@ -335,6 +348,22 @@ describe("when record fails", () => {
     expect(granted).toEqual([]);
     expect(await entriesFor(imageId, "image.download")).toEqual([]);
     await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
+  });
+});
+
+describe("when storing the files fails", () => {
+  it("rolls back the upload's entry with the transaction, and leaves no image row", async () => {
+    const bytes = await makeJpeg();
+    const { images: rows } = await createUploadRows(db, staff, { filenames: [`activity-store-${crypto.randomUUID()}.jpg`] });
+    const imageId = rows[0].id;
+    storeFailure.on = true;
+    try {
+      await expect(completeUpload(staff, imageId, chunksOf(bytes), bytes.length)).rejects.toThrow("store failed");
+    } finally {
+      storeFailure.on = false;
+    }
+    expect(await entriesFor(imageId, "image.upload")).toEqual([]);
+    expect(await db.select().from(images).where(eq(images.id, imageId))).toEqual([]);
   });
 });
 

@@ -173,7 +173,8 @@ location: src/modules/images/uploads.ts
 source_spec: `spec-6-1-every-important-action-is-recorded.md`
 severity: medium
 reason: completeUpload records before storeStagedFiles inside one transaction (correct), but no test injects a storage failure; passing db instead of tx would go unnoticed.
-status: open
+status: done 2026-12-07
+resolution: activity.test.ts makes storeStagedFiles fail via vi.mock and asserts no image.upload entry or image row remains; fails if record gets db instead of tx
 
 ### DW-2: The listActions default limit of 50 is asserted only as "at most 50".
 origin: spec-deferred 5f367f666598
