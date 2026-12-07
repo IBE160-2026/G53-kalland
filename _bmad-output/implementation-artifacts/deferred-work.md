@@ -345,3 +345,10 @@ location: src/app/(client)/licence-history/page.tsx:60, src/app/login/actions.ts
 severity: low
 reason: Each guard is in the code, but removing it fails no test. (1) The Licences tab's `!row.revoked` check is only tested on an image that the revoke also hid, so the page should use the tested `downloadable()` from checkout/confirmation/zip-selection.ts, with an e2e step on a revoked public paid image. (2) The Login Server Action has no unit test: ending the browser's earlier session (:30) and its own return-to check (:32) are unpinned. (3) readEmbeddedMetadata's coordinate-pair and impossible-date checks have no test. (4) discardDraft resolving when deleting the files fails has no test (also listed under spec-3-12 above).
 status: open
+
+### DW-22: A Library save whose only change is a keyword the image already has still bumps the version and records a metadata entry.
+origin: spec-d-129-action-log-no-op.md, 2026-12-07 (Design Notes)
+location: src/modules/images/edit.ts (saveImageEdits)
+severity: low
+reason: D-129 says a write that changes nothing records nothing, and the spec left saveImageEdits and saveAccess out of scope: the Library panel sends only changed fields and access, and saveAccess serves only the seed and the tests. The one remaining no-op path is a panel save whose only change is an added keyword the image already has in any letter case: the insert skips it, but the conditional UPDATE has already bumped `version` and an image.metadata_edit entry is recorded. Fix with the pattern updateDraftField now uses: lock the row on the editable condition (an insert first would fail on the foreign key for an unknown image id), write the keywords, then bump `version` and record only if a keyword was inserted or removed, or other fields or access were sent.
+status: open
