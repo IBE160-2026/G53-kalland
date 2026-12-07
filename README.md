@@ -40,7 +40,7 @@ v1 does not include everything the PRD planned; see [What v1 does not include](#
 docker compose up --build
 ```
 
-Open <http://localhost:3000> and log in as one of the [demo users](#test-data). The first start on an empty database takes about 40 seconds longer, while the app seeds the [sample images](#sample-images) (`MOCK_DELAY_MS`, 1.5 s, per image); `docker compose up` reports the app healthy once that is done. Compose starts `db` (PostgreSQL), then `migrate` (applies the database migrations and exits), then `app`. `GET /api/health` returns `{"status":"ok"}` once the database answers.
+Open <http://localhost:3000> and log in as one of the [demo users](#test-data). The app is reachable from this machine only (`127.0.0.1` in `docker-compose.yml`); to open it from another device, change the published address there. The first start on an empty database takes about 40 seconds longer, while the app seeds the [sample images](#sample-images) (`MOCK_DELAY_MS`, 1.5 s, per image); `docker compose up` reports the app healthy once that is done. Compose starts `db` (PostgreSQL), then `migrate` (applies the database migrations and exits), then `app`. `GET /api/health` returns `{"status":"ok"}` once the database answers.
 
 Stop with `Ctrl+C`, or `docker compose down`. Add `-v` to also delete the database and the stored files.
 

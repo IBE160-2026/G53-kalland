@@ -52,8 +52,11 @@ services:
   app:
     <<: *app
     environment: *app-env
+    # Published on this machine only (security review S6): the demo users and their password are public in
+    # the README, so other machines on the network must not reach the app. The e2e service reaches app-test
+    # inside the Compose network and is not affected.
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - files:/var/lib/crm-dam/files
     depends_on:
