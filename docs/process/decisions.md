@@ -1322,3 +1322,73 @@ Template:
 - **Rationale:** Whole words remove the whole class of substring false positives (Chromaticity, WebStatement), not just the one found. The review pass showed that pure word splitting lost `GPSDOP`, hence the `gps` prefix rule.
 - **Consequences:** A location word glued to another word in all lower case (a hypothetical `gpslatitude`) is no longer caught. ExifTool names its tags in CamelCase, derived files keep only the ICC profile and client copies keep only the FR-35 whitelist, so the fail-closed check still covers every tag those files can carry. `ExifIFD:SubjectLocation` still matches "location", as before.
 - **Trace:** commit `7129a0d`, PR #160, issue #78, [spec](../../_bmad-output/implementation-artifacts/spec-gh-78-location-check-chromaticity.md), [session log](sessions/2026-12-07-location-check-chromaticity.md), AD-17
+
+## D-124: v1 accepts four account risks that follow from one trusted staff role
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** The review of the loop PRs (R2 in `docs/loop-pr-review.md`) and the pre-freeze review (A2, A3, A4 in `docs/pre-freeze-review.md`) found four account behaviours that no D-entry covered: (R2) any staff user can take over another staff account by changing its email and making a setup link; (A2) deactivating a contact or client ends no sessions and cancels no setup links, so both work again if staff reactivate the account; (A3) changing an email keeps the account's sessions and password; (A4) a deactivated account manager blocks edits of their clients until another manager is chosen.
+- **Alternatives:** For each, a small `fix/` branch before the freeze: refuse email changes and setup links on colleagues (R2), delete sessions and open setup links at deactivation (A2), end sessions on an email change (A3), allow saving with the unchanged inactive manager (A4).
+- **Decision:** Accept all four for v1 (Marthe's choice of Claude's recommendation in the decision session). The README says that every staff user is fully trusted in v1 and that an admin role comes later. An email change is for the same person (FR-2); to hand an account over, staff deactivate it and add a new one. Reactivating an account is a deliberate staff act that also restores its earlier sessions and unused links. The A4 refusal says what to do.
+- **Rationale:** Every case needs a staff user acting on purpose. Deactivation is already enforced on every request and at every redeem, so a deactivated account can do nothing. Each fix touches auth or accounts code three days before the freeze, for a risk that v1's single staff role makes inherent.
+- **Consequences:** The README's "What v1 does not include" gets a security note. The Decision cells for R2, A2, A3 and A4 are filled in. An admin role, ending sessions at deactivation and reassigning clients belong to a later version.
+- **Trace:** [docs/loop-pr-review.md](../loop-pr-review.md) R2, [docs/pre-freeze-review.md](../pre-freeze-review.md) A2–A4, D-121, FR-2, Story 2.6
+
+## D-125: The per-email login limit and its lockout are accepted for v1
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** Story 2.7 (NFR-2b) refuses every login for an email after 10 failures in 15 minutes, including the right password. Anyone who knows a user's email can keep them out (R3), and setting a new password from a setup link does not clear the limit (R3+, pre-freeze review), so the user is refused again after logging out.
+- **Alternatives:** Clear the limit when a password is set from a setup link (small `fix/` branch); count per email and IP address.
+- **Decision:** Accept both for v1 (Marthe's choice of Claude's recommendation) and note it in the README.
+- **Rationale:** This is the usual trade-off of a per-email limit: it stops guessing one password from many addresses, at the price of a lockout that ends on its own after 15 minutes. A per-IP count needs trusted proxy headers, which v1 does not configure.
+- **Consequences:** The README's security note names the lockout. The Decision cells for R3 and R3+ are filled in.
+- **Trace:** [docs/loop-pr-review.md](../loop-pr-review.md) R3, [docs/pre-freeze-review.md](../pre-freeze-review.md) R3+, NFR-2b, Story 2.7, D-121
+
+## D-126: Three lock windows in licences and downloads are accepted for v1
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** (A1) Revoke does not take the client's advisory lock, so a ZIP or copy whose access check ran just before the revoke committed may still finish. (R6) Checkout does not take the licence-type lock, so a price or text saved within the same milliseconds can grant a licence at the old price or with a newer text than the contact read. (R4) A ZIP holds the client's lock and one transaction while it builds up to 200 copies, so the same client's checkouts and downloads wait until it is written.
+- **Alternatives:** Revoke takes the client lock, and checkout takes the licence-type lock and compares the text version (about 1–2 h plus tests); build ZIP copies outside the transaction.
+- **Decision:** Accept all three for v1 (Marthe's choice of Claude's recommendation). R4 also gets a deferred-work entry (DW-22) for after v1.
+- **Rationale:** A revoke or a price change governs later access and checkouts. The A1 and R6 windows are milliseconds wide, and the licence record is correct either way. The 200-image cap bounds the R4 wait, and only the same client waits. Each fix changes a core write path of the all-or-nothing ZIP or checkout just before the freeze.
+- **Consequences:** The Decision cells for A1, R4 and R6 are filled in; DW-22 is open in `deferred-work.md`.
+- **Trace:** [docs/pre-freeze-review.md](../pre-freeze-review.md) A1, [docs/loop-pr-review.md](../loop-pr-review.md) R4, R6, Stories 5.3, 5.6, 5.7, 5.8, 6.2, D-121
+
+## D-127: SC-8 is shown with a database query, since the action log has no page
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** Story 6.1 records every important action, but the log's page (FR-42b, Story 6.4) is cut (D-117), so SC-8 can only be shown from the database (R9).
+- **Alternatives:** A ready-to-run `psql` query in the README for the examiner.
+- **Decision:** Accept (Marthe's choice of Claude's recommendation). Part 7 of the manual test plan checks the log with `psql`, and the reflection report says so.
+- **Rationale:** The recording is delivered and tested; only the view is cut, and the README already says SC-8 has no page to read it.
+- **Consequences:** The R9 Decision cell is filled in. The reflection report mentions it.
+- **Trace:** [docs/loop-pr-review.md](../loop-pr-review.md) R9, SC-8, FR-42b, D-117
+
+## D-128: Log out asks first while files upload (Story 3.1 gap)
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** Story 3.1's AC "leaving the app while files upload asks first" does not cover Log out. Log out is a Server Action form outside the upload provider, so the queue is dropped without asking. The gap was deferred to Story 3.11, which D-117 cut, so it had no home (epic-3 retro S3, action 5).
+- **Alternatives:** Record it as an accepted v1 deviation, with no code change.
+- **Decision:** Fix it before the freeze on a `fix/` branch: Log out asks first while files upload, like the other ways of leaving, with an e2e test (Marthe's choice of Claude's recommendation).
+- **Rationale:** It is a user-facing miss of a declared acceptance criterion, and the fix is expected to be small (about 1 h with its test).
+- **Consequences:** A `fix/` branch is added to the pre-freeze work after the no-op rule (D-129). The epic-3 retro's open item S3 closes with it.
+- **Trace:** Story 3.1 AC 3, [epic-3 retro](../../_bmad-output/implementation-artifacts/epic-3-retro-2026-12-07.md) S3 and action 5, D-117, D-121
+
+## D-129: A write that changes nothing records nothing in the action log
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** Write functions disagreed on whether a save that changes nothing is an action (epic-6 retro P1). `setStaffStatus` (D-118), the licence settings and `removeAiKey` with no key write and record nothing. `setContactStatus`, `setClientStatus` and identical re-saves of AI settings, clients and contacts record an entry, and so do `updateDraftField` for a duplicate keyword add or an empty remove, and `applyBatchSettings` for unchanged drafts, including drafts still uploading that are later deleted (pre-freeze review). FR-42a does not say which is right.
+- **Alternatives:** Every accepted save records an entry (would undo part of D-118); write the current mixed behaviour down with no code change.
+- **Decision:** One rule (Marthe's choice of Claude's recommendation): a write that changes nothing writes nothing and records nothing. The rule goes into the contract comment of `record()` (`src/modules/activity/record.ts`), and the functions above that record a no-op are fixed on a `fix/` branch with tests.
+- **Rationale:** It matches the newest decisions (D-118, licence settings) and keeps the log a list of changes, which is what SC-8 asks for. A version bump with no change would also refuse a parallel save for nothing.
+- **Consequences:** FR-42a is read as "every important change". The fix is item 3 of the D-121 order.
+- **Trace:** [epic-6 retro](../../_bmad-output/implementation-artifacts/epic-6-retro-2026-12-07.md) P1 and action 2, [docs/pre-freeze-review.md](../pre-freeze-review.md), D-118, FR-42a, Story 6.1
+
+## D-130: Epics 3 and 6 are accepted for v1 with open items, over the retros' verdicts
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** The epic 3 and 6 retrospectives rejected both epics because stories were unfinished (3.10, 3.11, 3.13–3.15; 6.4, 6.5). Every one of them was cut for v1 by D-117, and each retro left the override to Marthe.
+- **Alternatives:** Keep both verdicts as rejected, with the cut stories listed as open.
+- **Decision:** Override both to "accepted with open items" on the grounds of D-117 (Marthe's choice of Claude's recommendation). The open items are the retros' remaining actions: the hand tests (epic-3 action 9, epic-6 action 3), the planning-docs reconciliation (epic-3 action 10), the test isolation after the freeze (epic-3 action 12) and the two process lessons (epic-6 actions 4 and 5).
+- **Rationale:** The verdicts measured the epics against their full story lists; v1's scope is the list after D-117, and every story in it is done with CI green.
+- **Consequences:** The override is noted in both retros and in `sprint-status.yaml`. Epics 3, 6 and 7 stay `in-progress` there, since the cut stories stay in the backlog for a later version.
+- **Trace:** [epic-3 retro](../../_bmad-output/implementation-artifacts/epic-3-retro-2026-12-07.md), [epic-6 retro](../../_bmad-output/implementation-artifacts/epic-6-retro-2026-12-07.md), D-117
