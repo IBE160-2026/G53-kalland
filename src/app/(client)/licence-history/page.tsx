@@ -4,8 +4,10 @@ import { getTranslations } from "next-intl/server";
 import { EmptyState, PageMain } from "@/app/_components/shell/shell";
 import { visibleImageIds } from "@/modules/access";
 import { requireContact } from "@/modules/auth";
+import { MAX_ZIP_IMAGES } from "@/modules/downloads";
 import { formatPrice, listClientLicences } from "@/modules/licences";
 import { formatOsloDateTime } from "@/modules/shared/time";
+import { downloadable } from "../checkout/confirmation/zip-selection";
 import { LicenceTermsDialog } from "../find-images/licence-terms-dialog";
 import { LicenceZipSelection } from "./licence-zip-selection";
 
@@ -38,7 +40,7 @@ export default async function LicenceHistoryPage() {
           }
         />
       ) : (
-        <LicenceZipSelection>
+        <LicenceZipSelection maxImages={MAX_ZIP_IMAGES}>
           <div className="licence-table-scroll">
             <Table className="licence-table" zebra>
               <caption className="visually-hidden">{t("caption")}</caption>
@@ -57,7 +59,7 @@ export default async function LicenceHistoryPage() {
                 {rows.map((row) => (
                   <TableRow key={row.id}>
                     <TableCell>
-                      {!row.revoked && visible.has(row.imageId) && (
+                      {downloadable(row, visible) && (
                         <Checkbox name="image" value={row.imageId} aria-label={t("selectImage", { title: row.imageTitle })} />
                       )}
                     </TableCell>

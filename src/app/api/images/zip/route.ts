@@ -1,9 +1,8 @@
 import { Readable } from "node:stream";
 import { z } from "zod";
 import { assertSameOrigin, requireContact } from "@/modules/auth";
-import { clientZip } from "@/modules/downloads";
+import { clientZip, MAX_ZIP_IMAGES } from "@/modules/downloads";
 import { toErrorResponse, Validation } from "@/modules/shared/errors";
-import { MAX_ZIP_IMAGES } from "@/app/(client)/find-images/client-download";
 import { attachmentDisposition } from "../attachment";
 
 export const dynamic = "force-dynamic";

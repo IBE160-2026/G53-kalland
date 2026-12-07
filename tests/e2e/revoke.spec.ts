@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureUsers } from "../../src/db/seed/fixture.ts";
 import { zipEntries } from "../../src/test/zip-entries.ts";
-import { addToCart, buyThroughCart, createClientWithContact, get, loginAs, post, publishImage } from "./helpers.ts";
+import { addToCart, buyThroughCart, createClientWithContact, get, loginAs, post, publishImage, publishPaidImage } from "./helpers.ts";
 
 // Staff revoke a licence (Story 5.7, FR-25, SC-1 S11–S13). A fresh client buys an image restricted to it and
 // published here, so the seeded access rows and licences stay as the other tests expect them.
@@ -146,6 +146,32 @@ async function revokeAll(page: Page, imageId: string) {
   await dialog.getByRole("button", { name: "Revoke licences" }).click();
   await expect(details.getByRole("status")).toHaveText("1 licence revoked");
 }
+
+// A Public image stays visible after its licence is revoked, so only the revoked check keeps its checkbox away.
+test("a revoked licence of a Public image keeps its title link on the Licences tab but cannot be ticked for a ZIP (Story 5.8)", async ({ browser, page }) => {
+  test.setTimeout(120_000);
+  const contact = await createClientWithContact(browser, "Revoke public");
+  const own = contact.page;
+  const title = `Revoke public ${crypto.randomUUID()}`;
+  const imageId = await publishPaidImage(browser, "fail-revoke-public.png", title);
+  await buyThroughCart(own, imageId);
+
+  // Before the revoke, the active licence of a visible image can be ticked.
+  await own.goto("/licence-history");
+  const history = own.getByRole("table").getByRole("row").filter({ hasText: title });
+  await expect(history).toHaveCount(1);
+  await expect(history.getByRole("checkbox")).toHaveCount(1);
+
+  await loginAs(page, fixtureUsers.ida);
+  await revokeAll(page, imageId);
+
+  await own.goto("/licence-history");
+  await expect(history).toHaveCount(1);
+  await expect(history.getByRole("cell").nth(1)).toContainText("Removed by the agency");
+  await expect(history.getByRole("link", { name: title })).toBeVisible();
+  await expect(history.getByRole("checkbox")).toHaveCount(0);
+  await contact.context.close();
+});
 
 test("the checkout confirmation's ZIP and Download buttons leave out revoked licences, and the ZIP goes when fewer than two remain (Story 5.8)", async ({ browser, page }) => {
   test.setTimeout(180_000);

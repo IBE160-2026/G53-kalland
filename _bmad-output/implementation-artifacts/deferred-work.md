@@ -345,7 +345,8 @@ origin: pre-freeze code review, 2026-12-07 (docs/pre-freeze-review.md, L3; verif
 location: src/app/(client)/licence-history/page.tsx:60, src/app/login/actions.ts:30-32, src/modules/media/embedded.ts, src/modules/images/publish.ts (discardDraft)
 severity: low
 reason: Each guard is in the code, but removing it fails no test. (1) The Licences tab's `!row.revoked` check is only tested on an image that the revoke also hid, so the page should use the tested `downloadable()` from checkout/confirmation/zip-selection.ts, with an e2e step on a revoked public paid image. (2) The Login Server Action has no unit test: ending the browser's earlier session (:30) and its own return-to check (:32) are unpinned. (3) readEmbeddedMetadata's coordinate-pair and impossible-date checks have no test. (4) discardDraft resolving when deleting the files fails has no test (also listed under spec-3-12 above).
-status: open
+status: done 2026-12-07
+resolution: fixed on fix/dw-21-test-gaps (spec-dw-21-test-gaps.md): (1) the Licences tab uses `downloadable()`, and revoke.spec.ts checks that a revoked licence of a Public image, which stays visible, keeps its title link but loses its checkbox; (2) src/app/login/actions.test.ts pins the ending of the earlier session, that a wrong password leaves it alone, and the return-to check; (3) media.test.ts covers a missing latitude or longitude, out-of-range and on-the-bound coordinates, and impossible dates in DateTimeOriginal and CreateDate; (4) discard.test.ts makes deleteStoredFiles reject and checks that discardDraft resolves, the rows are gone, the files stay and the error is logged. Removing each guard fails its test. This also resolves the legacy spec-3-12 item "Test that discardDraft still resolves…".
 
 ### DW-22: A ZIP holds the client's lock and one transaction while it builds up to 200 copies.
 origin: review of the loop PRs, 2026-12-07 (docs/loop-pr-review.md, R4); accepted for v1 by D-126
@@ -366,7 +367,8 @@ origin: spec-dw-19-stuck-generating.md, 2026-12-07 (Implementation Notes)
 location: src/app/(staff)/upload/actions.test.ts:157, src/modules/images/publish.test.ts:61, :115, src/modules/images/discard.test.ts:118
 severity: low
 reason: Their comments say `queued` is left out because failInterruptedGenerations, run by other test files in parallel, turns every queued image into failed. Since DW-19 the only test that runs it for real does so in a transaction it rolls back, and instrumentation.test.ts mocks it, so no test file changes another's queued rows any more. Put `queued` back in those `it.each` lists and delete the comments.
-status: open
+status: done 2026-12-07
+resolution: fixed on fix/dw-21-test-gaps (spec-dw-21-test-gaps.md): `queued` is back in the four lists, the "left out" comments are gone, and the full Vitest run passes.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-d-128-logout-upload-guard.md`
   summary: No test confirms "Log out anyway" while the `startUpload` Server Action is still pending sends no file.

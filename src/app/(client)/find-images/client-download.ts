@@ -1,9 +1,6 @@
 // Fetching a client copy for the panel's Download (Story 5.2), or a ZIP of several (Story 5.8). Kept apart
 // from the buttons so the outcome of each answer can be tested without a browser.
 
-// The most images one ZIP may hold: the ZIP route rejects more, and the Licences tab blocks a larger selection.
-export const MAX_ZIP_IMAGES = 200;
-
 export type ClientDownload = { ok: true; blob: Blob; filename: string } | { ok: false; error: "notFound" | "failed" };
 
 // The file name of a Content-Disposition header (RFC 6266): the UTF-8 `filename*` when present, else the

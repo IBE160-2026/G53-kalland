@@ -4,6 +4,9 @@ import { buildZip, type BuiltCopy } from "@/modules/media";
 import { copyInTx, lockClient, type ClientCopy } from "./client-copy";
 import { zipEntryNames } from "./zip-names";
 
+// The most images one ZIP may hold: the ZIP route rejects more, and the Licences tab blocks a larger selection.
+export const MAX_ZIP_IMAGES = 200;
+
 // One ZIP of client copies (FR-37, AD-17, AD-19, SC-12): several images the client may download, in one
 // file. Contact only. In one transaction under the client's advisory lock, each image goes through the same
 // step as a single download (access, the built and location-checked copy, the free licence on a first
