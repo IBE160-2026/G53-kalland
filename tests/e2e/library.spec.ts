@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureUsers } from "../../src/db/seed/fixture.ts";
-import { buyThroughCart, chooseOption as choose, createClientWithContact, expectDescribedBy, loginAs, publishPaidImage } from "./helpers.ts";
+import { buyThroughCart, chooseOption as choose, createClientWithContact, expectDescribedBy, holdToken, loginAs, publishPaidImage, releaseHold } from "./helpers.ts";
 import { message } from "./messages.ts";
 import { makePng } from "./png.ts";
 
@@ -416,17 +416,23 @@ test("reload or close with changes asks the browser's leave-page question; Cance
 
 test("a generating image: access is editable, the metadata read-only; a ready one shows how its metadata was made", async ({ page }) => {
   await loginAs(page, fixtureUsers.ida);
-  // The mock waits a few seconds longer for a file name containing "slow". The Upload page stays open
+  // The mock holds a hold- file in generating until the test releases it. The Upload page stays open
   // while the file generates; a second tab opens the batch, reads the image id from the server-rendered
   // row, and opens it in the Library.
+  const token = holdToken();
+  const name = `hold-${token}-library-edit.png`;
   await page.goto("/upload");
-  await page.getByLabel("Choose files").setInputFiles({ name: "slow-library-edit.png", mimeType: "image/png", buffer: makePng() });
-  const fileRow = (tab: Page) =>
-    tab.getByRole("list", { name: "Files in this batch" }).getByRole("listitem").filter({ hasText: "slow-library-edit.png" });
+  await page.getByLabel("Choose files").setInputFiles({ name, mimeType: "image/png", buffer: makePng() });
+  const fileRow = (tab: Page) => tab.getByRole("list", { name: "Files in this batch" }).getByRole("listitem").filter({ hasText: name });
   await expect(fileRow(page).getByText("Generating", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/upload\?batch=[0-9a-f-]{36}$/);
+  // The Upload page shows Generating once the file is sent; the server stores it (and its thumbnail) a
+  // moment later, so the second tab reloads until its server-rendered row is generating too (DW-16).
   const library = await page.context().newPage();
-  await library.goto(page.url());
+  await expect(async () => {
+    await library.goto(page.url());
+    await expect(fileRow(library).getByText("Generating", { exact: true })).toBeVisible({ timeout: 1_000 });
+  }).toPass();
   const src = (await fileRow(library).locator("img").getAttribute("src")) ?? "";
   const imageId = /\/api\/images\/([0-9a-f-]{36})\/thumbnail/.exec(src)?.[1];
   await library.goto(`/library?image=${imageId}`);
@@ -439,8 +445,9 @@ test("a generating image: access is editable, the metadata read-only; a ready on
   await expect(panel.getByRole("button", { name: "Add keyword" })).toHaveCount(0);
   await panel.getByRole("button", { name: "Cancel" }).click();
 
-  // Once ready, the mock's run is shown.
-  await expect(fileRow(page).getByText("Ready", { exact: true })).toBeVisible({ timeout: 15_000 });
+  // Once released and ready, the mock's run is shown.
+  await releaseHold(page, token);
+  await expect(fileRow(page).getByText("Ready", { exact: true })).toBeVisible();
   await library.reload();
   const made = details(library).locator("section", { has: library.getByRole("heading", { name: "How the metadata was made" }) });
   await expect(made).toContainText("Written by");
