@@ -93,3 +93,42 @@ export function withMakerNote(jpeg: Buffer, make: string, note: string): Buffer 
   app1.writeUInt16BE(app1.length - 2, 2);
   return Buffer.concat([jpeg.subarray(0, 2), app1, jpeg.subarray(2)]);
 }
+
+// A JPEG whose ICC profile has a chromaticity (`chrm`) tag, like many camera and editor profiles: ExifTool
+// reads it as ICC-chrm:ChromaticityChannels, ChromaticityColorant and ChromaticityChannel1–3 (#78). sharp's
+// built-in profiles have no `chrm` and ExifTool cannot write ICC tags, so the tag is added to the P3 profile
+// by hand: the tag table grows by one entry, every tag's data moves 12 bytes, and `chrm` goes last.
+export async function makeJpegWithChromaticity(): Promise<Buffer> {
+  const jpeg = await makeJpeg({ icc: true });
+  const icc = (await sharp(jpeg).metadata()).icc!;
+  const count = icc.readUInt32BE(128);
+  const data = icc.subarray(132 + count * 12);
+  // Signature, reserved, three channels, colorant type 1 (ITU-R BT.709), then x, y per channel (u16Fixed16).
+  const chrm = Buffer.alloc(12 + 3 * 8);
+  chrm.write("chrm", 0, "latin1");
+  chrm.writeUInt16BE(3, 8);
+  chrm.writeUInt16BE(1, 10);
+  [0.64, 0.33, 0.3, 0.6, 0.15, 0.06].forEach((value, i) => chrm.writeUInt32BE(Math.round(value * 65536), 12 + i * 4));
+  const table = Buffer.alloc(4 + (count + 1) * 12);
+  table.writeUInt32BE(count + 1, 0);
+  for (let i = 0; i < count; i++) {
+    icc.copy(table, 4 + i * 12, 132 + i * 12, 136 + i * 12);
+    table.writeUInt32BE(icc.readUInt32BE(136 + i * 12) + 12, 8 + i * 12);
+    table.writeUInt32BE(icc.readUInt32BE(140 + i * 12), 12 + i * 12);
+  }
+  const padding = Buffer.alloc((4 - (data.length % 4)) % 4);
+  table.write("chrm", 4 + count * 12, "latin1");
+  table.writeUInt32BE(128 + table.length + data.length + padding.length, 8 + count * 12);
+  table.writeUInt32BE(chrm.length, 12 + count * 12);
+  const profile = Buffer.concat([icc.subarray(0, 128), table, data, padding, chrm]);
+  profile.writeUInt32BE(profile.length, 0);
+  profile.fill(0, 84, 100); // The profile ID (an MD5 of the old profile) no longer applies; zero means unset.
+  const dir = await mkdtemp(path.join(tmpdir(), "icc-"));
+  try {
+    const file = path.join(dir, "chrm.icc");
+    await writeFile(file, profile);
+    return await sharp(jpeg).withIccProfile(file).jpeg().toBuffer();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
