@@ -225,7 +225,7 @@ Arrows are the only allowed call directions between modules (no cycles). `media`
 - **Prevents:** partial checkouts; licences without a deliverable file; a cart that fails the same way twice.
 - **Rule:**
   - Cart lines store `licenceTypeId`, the seen price and currency.
-  - One client's checkouts and free first downloads run one at a time (`pg_advisory_xact_lock` on the client id).
+  - One client's checkouts, client copies and ZIPs never run at the same time; a second one is refused as busy (`pg_try_advisory_xact_lock` on the client id; `Conflict`, 409). It never waits for the lock while it holds a pooled connection (security review S1, D-133).
   - Checkout is one transaction that re-checks every line through access (still buyable, not already held, same price). If anything changed, no licence is recorded; in its own transaction the cart drops unavailable, now-free and already-held lines and stores new prices, then the NFR-7 messages are returned. Otherwise every licence is granted and the cart emptied. The single-image fallback is the same code with one line.
   - A free first download (POST) builds and checks the client copy, then grants the licence, then streams. The `downloads` module orchestrates this.
 

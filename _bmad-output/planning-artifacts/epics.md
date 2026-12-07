@@ -205,7 +205,7 @@ From the architecture spine (status final, 2026-11-23). Cited by AD ID in storie
 **Licences and checkout**
 
 - AD-18: `licences.grantLicence(tx, actor, …)` is the only creator, returns `{ licence, created }`; S5 via partial unique index `(clientId, imageId) where revokedAt is null` + on-conflict-do-nothing. Licence stores client, contact (nullable), `source` (purchase | free_download | staff_grant), image, title at the time, licence type, `licence_texts` version id, price in minor units, currency, timestamp. Licence texts are immutable versions. Images store only `priceTier` (free | paid); a paid image's price is its licence type's current price. The licences table is the transaction log. Revoke sets `revokedAt`, `revokedBy`, reason, credit flag; never deletes; removes the client from the restricted list in the same transaction (bumping image `version`).
-- AD-19: cart lines store `licenceTypeId`, seen price and currency. One client's checkouts and free first downloads serialise on `pg_advisory_xact_lock(clientId)`. Checkout is one transaction re-checking every line through access; if anything changed, no licence is recorded — in its own transaction the cart drops unavailable/now-free/already-held lines and stores new prices, then returns NFR-7 messages; otherwise every licence is granted and the cart emptied. The single-image fallback is the same code with one line. A free first download (POST) builds and checks the client copy, then grants, then streams; `downloads` orchestrates.
+- AD-19: cart lines store `licenceTypeId`, seen price and currency. One client's checkouts and free first downloads never run at the same time: `pg_try_advisory_xact_lock(clientId)`, and a second one is refused as busy (S1, D-133). Checkout is one transaction re-checking every line through access; if anything changed, no licence is recorded — in its own transaction the cart drops unavailable/now-free/already-held lines and stores new prices, then returns NFR-7 messages; otherwise every licence is granted and the cart emptied. The single-image fallback is the same code with one line. A free first download (POST) builds and checks the client copy, then grants, then streams; `downloads` orchestrates.
 
 **Conventions**
 
@@ -790,7 +790,7 @@ So that it becomes my client's own image, and the agency sees the licence in its
 
 **Given** the terms are accepted
 **When** the contact checks out
-**Then** one transaction, under `pg_advisory_xact_lock` on the client id, re-checks the line through access (still buyable, not already held, same price) and calls `licences.grantLicence` (source `purchase`), which stores client, contact, image, the image's title at the time, licence type, licence text version, price in minor units, currency and timestamp
+**Then** one transaction, under `pg_try_advisory_xact_lock` on the client id (a second checkout or download of the client at the same time is refused as busy; S1, D-133), re-checks the line through access (still buyable, not already held, same price) and calls `licences.grantLicence` (source `purchase`), which stores client, contact, image, the image's title at the time, licence type, licence text version, price in minor units, currency and timestamp
 **And** the confirmation page lists the licensed image.
 
 **Given** the price changed since the contact saw it
