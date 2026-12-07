@@ -23,7 +23,7 @@ describe("module errors", () => {
 
   it("every default message key and the generic message exist in messages/en.json", () => {
     const keys = [new NotFound(), new Forbidden(), new Conflict(), new Validation(), new Locked()].map((e) => e.messageKey);
-    for (const key of [...keys, UNEXPECTED_KEY, "login.incorrect", "login.inactive", "accounts.emailTaken"]) {
+    for (const key of [...keys, UNEXPECTED_KEY, "login.incorrect", "login.inactive", "accounts.emailTaken", "errors.downloadBusy", "errors.checkoutBusy"]) {
       expect(lookup(key), key).toEqual(expect.any(String));
     }
   });

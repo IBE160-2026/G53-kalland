@@ -3,14 +3,18 @@ import path from "node:path";
 import { and, eq } from "drizzle-orm";
 import { exiftool } from "exiftool-vendored";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { getDb } from "@/db/client";
+import { getDb, getPool } from "@/db/client";
 import { actionLog, fileVersions, imageClients, imageKeywords, images, licences } from "@/db/schema";
 import { fixtureUsers, type FixtureUser } from "@/db/seed/fixture";
 import { PLACEHOLDER_OUTPUT } from "@/modules/ai/providers/mock";
 import { clientCopy as downloadClientCopy } from "@/modules/downloads";
 import { createUploadRows } from "@/modules/images";
+import { login } from "@/modules/auth";
+import { Conflict } from "@/modules/shared/errors";
 import { currentLicenceText, currentLicenceType, grantLicence } from "@/modules/licences";
 import { SESSION_COOKIE } from "@/modules/auth/cookies";
+import { withClientLockHeld } from "@/test/client-lock";
+import { createTestContact, FACTORY_PASSWORD } from "@/test/factories";
 import { listFiles, makeJpeg, makePng, useTempFileStore, withTags } from "@/test/images";
 import { loginAs } from "@/test/login-as";
 import { zipEntries } from "@/test/zip-entries";
@@ -521,16 +525,27 @@ describe("POST /api/images/[id]/client-copy", () => {
       expect(await licenceRows(imageId)).toMatchObject([{ source: "free_download", priceMinor: 0 }]);
     });
 
-    it("records exactly one active licence when two contacts of one client download at the same moment (S5)", async () => {
+    it("records exactly one active licence when two contacts of one client download at the same moment (S5, S1)", async () => {
       const imageId = await uploadedImage(FREE_PUBLIC);
       const { actor: jonas } = await loginAs(fixtureUsers.jonas);
       const { actor: kari } = await loginAs(fixtureUsers.kari);
       expect(kari.clientId).toBe(jonas.clientId);
       // At the downloads module, with one actor each: the route test's cookie jar holds one session at a time.
-      const copies = await Promise.all([downloadClientCopy(jonas, imageId), downloadClientCopy(kari, imageId)]);
+      const results = await Promise.allSettled([downloadClientCopy(jonas, imageId), downloadClientCopy(kari, imageId)]);
+      const copies = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
       for (const copy of copies) copy.stream.destroy();
       await Promise.all(copies.map((copy) => copy.cleanup()));
+      // However the two interleave, at least one is served and any other is refused as busy; the busy answer
+      // itself is tested with the lock held, below.
+      expect(copies.length).toBeGreaterThanOrEqual(1);
+      for (const result of results) {
+        if (result.status === "rejected") {
+          expect(result.reason).toBeInstanceOf(Conflict);
+          expect((result.reason as Conflict).messageKey).toBe("errors.downloadBusy");
+        }
+      }
       expect(await licenceRows(imageId)).toHaveLength(1);
+      await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
     });
 
     it("keeps a downloaded free image own after staff unlist the client or make it paid (S15)", async () => {
@@ -802,6 +817,52 @@ describe("POST /api/images/zip (Story 5.8)", () => {
     const response = await zip({ imageIds: [imageId] });
     expect(response.status).toBe(200);
     await response.body?.cancel();
+    await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
+  });
+});
+
+describe("a copy or ZIP while another copy, ZIP or checkout of the client runs (AD-19, security review S1)", () => {
+  // A fresh client, so the lock this test holds never meets another test's download.
+  async function freshContact() {
+    const { email, clientId } = await createTestContact();
+    const session = await login(email, FACTORY_PASSWORD);
+    request.cookies.set(SESSION_COOKIE, session.token);
+    return { clientId, userId: session.actor.userId };
+  }
+
+  function post(imageId: string, kind: "copy" | "zip") {
+    const headers = new Headers({ origin: APP_ORIGIN, "content-type": "application/json" });
+    return kind === "copy"
+      ? postClientCopy(new Request(`${APP_ORIGIN}/api/images/${imageId}/client-copy`, { method: "POST", headers }), context(imageId))
+      : postZip(new Request(`${APP_ORIGIN}/api/images/zip`, { method: "POST", headers, body: JSON.stringify({ imageIds: [imageId] }) }));
+  }
+
+  it("answers 10 parallel copies and ZIPs 409 busy without waiting for the lock, frees their connections and records nothing", async () => {
+    const free = await uploadedImage({ status: "published", publishedAt: new Date(), visibility: "public", priceTier: "free" });
+    const contact = await freshContact();
+    // Before S1 every request queued for the lock this transaction holds until it ends, so this never returned.
+    await withClientLockHeld(contact.clientId, async () => {
+      const responses = await Promise.all(Array.from({ length: 10 }, (_, n) => post(free, n % 2 === 0 ? "copy" : "zip")));
+      for (const response of responses) {
+        expect(response.status).toBe(409);
+        expect(response.headers.get("cache-control")).toBe("private, no-store");
+        expect(response.headers.get("content-disposition")).toBeNull();
+        expect(await response.json()).toEqual({ error: "errors.downloadBusy" });
+      }
+      // While the lock is still held, only the test's own transaction holds a pool connection.
+      const pool = getPool();
+      await vi.waitFor(() => expect(pool.totalCount - pool.idleCount).toBe(1));
+      expect(pool.waitingCount).toBe(0);
+    });
+    expect(await licenceRows(free)).toEqual([]);
+    expect(await getDb().select().from(actionLog).where(and(eq(actionLog.imageId, free), eq(actionLog.action, "image.download")))).toEqual([]);
+    expect(await tmpFiles()).toEqual([]);
+
+    // Once the lock is free, the same download works and records the free licence.
+    const response = await post(free, "copy");
+    expect(response.status).toBe(200);
+    await response.arrayBuffer();
+    expect(await licenceRows(free)).toMatchObject([{ clientId: contact.clientId, contactId: contact.userId, source: "free_download" }]);
     await vi.waitFor(async () => expect(await tmpFiles()).toEqual([]));
   });
 });

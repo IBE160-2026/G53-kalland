@@ -262,10 +262,12 @@ test("a contact downloads both bought images as one ZIP, and ticked ones from th
   await expect(own.getByRole("status").filter({ hasText: "Downloading 2 images as one ZIP." })).toBeVisible();
   await expect(own.getByRole("main").getByRole("alert")).toHaveCount(0);
 
-  // A failed ZIP saves nothing and shows its plain message: Not found, then any other failure.
+  // A failed ZIP saves nothing and shows its plain message: Not found, busy (another download or checkout of
+  // the client is running, AD-19), then any other failure.
   const confirmation = own.url();
   for (const [status, key] of [
     [404, "findImages.download.zipNotFound"],
+    [409, "findImages.download.zipBusy"],
     [500, "findImages.download.zipFailed"],
   ] as const) {
     await own.route("**/api/images/zip", (route) => route.fulfill({ status, contentType: "application/json", body: "{}" }));

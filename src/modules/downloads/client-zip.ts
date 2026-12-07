@@ -13,8 +13,9 @@ export const MAX_ZIP_IMAGES = 200;
 // download, the action log entry), in the order given. Then every copy is written into one ZIP, named by
 // zipEntryNames, and the transaction commits only after the ZIP is complete. All or nothing: an image the
 // client may not download is NotFound, and any failure rolls back every licence and log entry, deletes every
-// copy and the ZIP, and returns nothing. `imageIds` are distinct (the route collapses duplicates). The
-// caller streams the ZIP and then calls cleanup.
+// copy and the ZIP, and returns nothing. While another copy, ZIP or checkout of the client holds the lock,
+// the ZIP is refused as busy (Conflict) before any copy is built. `imageIds` are distinct (the route
+// collapses duplicates). The caller streams the ZIP and then calls cleanup.
 export async function clientZip(actor: Actor, imageIds: string[]): Promise<BuiltCopy> {
   assertContact(actor);
   const copies: ClientCopy[] = [];

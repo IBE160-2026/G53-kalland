@@ -148,6 +148,15 @@ async function titleOf(imageId: string): Promise<string> {
   return row.title ?? "";
 }
 
+function fulfilled<T>(results: PromiseSettledResult<T>[]): T[] {
+  return results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+}
+
+// The message key of each Conflict a settled call threw, and any other error as it is.
+function refused<T>(results: PromiseSettledResult<T>[]): unknown[] {
+  return results.flatMap((result) => (result.status === "rejected" ? [result.reason instanceof Conflict ? result.reason.messageKey : result.reason] : []));
+}
+
 // Buys one image the way a contact does: adds it to their (empty) cart and checks out; gives the licence id.
 async function buy(contact: Actor, imageId: string): Promise<string> {
   await addToCart(contact, imageId);
@@ -423,28 +432,29 @@ describe("checkOutCart", () => {
     expect(await licenceRows(contact.clientId, nowFree)).toHaveLength(0);
   });
 
-  it("records exactly one licence per image when two checkouts of one cart run in parallel; the second sees an empty cart (S5)", async () => {
+  // However the two interleave, one goes through, the other is refused as busy or finds nothing left to buy
+  // (S5, S1); the busy answer itself is tested with the lock held (checkout/actions.test.ts).
+  it("records exactly one licence per image when two checkouts of one cart run in parallel (S5, S1)", async () => {
     const contact = await newContact();
     const first = await newImage();
     const second = await newImage();
     await addToCart(contact, first);
     await addToCart(contact, second);
-    const results = await Promise.all([checkOutCart(contact), checkOutCart(contact)]);
-    expect(results.filter((result) => "ok" in result)).toHaveLength(1);
-    expect(results.filter((result) => "empty" in result)).toHaveLength(1);
+    const results = await Promise.allSettled([checkOutCart(contact), checkOutCart(contact)]);
+    expect(fulfilled(results).filter((result) => "ok" in result)).toHaveLength(1);
+    for (const reason of refused(results)) expect(reason).toBe("errors.checkoutBusy");
     for (const imageId of [first, second]) expect(await licenceRows(contact.clientId, imageId)).toHaveLength(1);
   });
 
-  it("records exactly one licence when two contacts of one client check out the same image in parallel (S5)", async () => {
+  it("records exactly one licence when two contacts of one client check out the same image in parallel (S5, S1)", async () => {
     const contact = await newContact();
     const colleague = await newContact(contact.clientId);
     const imageId = await newImage();
-    const title = await titleOf(imageId);
     await addToCart(contact, imageId);
     await addToCart(colleague, imageId);
-    const results = await Promise.all([checkOutCart(contact), checkOutCart(colleague)]);
-    expect(results.filter((result) => "ok" in result)).toHaveLength(1);
-    expect(results.filter((result) => "changes" in result)).toEqual([{ changes: [{ removed: true, title }] }]);
+    const results = await Promise.allSettled([checkOutCart(contact), checkOutCart(colleague)]);
+    expect(fulfilled(results).filter((result) => "ok" in result)).toHaveLength(1);
+    for (const reason of refused(results)) expect(reason).toBe("errors.checkoutBusy");
     expect(await licenceRows(contact.clientId, imageId)).toHaveLength(1);
   });
 

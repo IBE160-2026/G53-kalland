@@ -4,7 +4,10 @@ import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button } from "@digdir/designsystemet-react";
 import { DownloadIcon } from "@/app/_components/shell/icons";
-import { fetchClientZip, saveBlob } from "./client-download";
+import { fetchClientZip, saveBlob, type DownloadError } from "./client-download";
+
+// The message key of each ZIP failure.
+const ZIP_ERRORS = { notFound: "zipNotFound", busy: "zipBusy", failed: "zipFailed" } as const satisfies Record<DownloadError, string>;
 
 // Download several images as one ZIP (Story 5.8, FR-37, UX-DR-37): a secondary button that fetches the ZIP
 // of client copies and saves it. A status line announces the download; on a failure nothing is saved and a
@@ -15,7 +18,7 @@ export function ZipDownloadButton({ imageIds, label, disabledReason }: { imageId
   const t = useTranslations("findImages.download");
   const reasonId = useId();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<"notFound" | "failed" | null>(null);
+  const [error, setError] = useState<DownloadError | null>(null);
   const [started, setStarted] = useState<number | null>(null);
   // A changed selection clears the last download's status or error, so it never describes other images.
   const selection = imageIds.join(",");
@@ -67,7 +70,7 @@ export function ZipDownloadButton({ imageIds, label, disabledReason }: { imageId
       </p>
       {error && (
         <Alert role="alert" data-color="danger" data-size="sm">
-          {t(error === "notFound" ? "zipNotFound" : "zipFailed")}
+          {t(ZIP_ERRORS[error])}
         </Alert>
       )}
     </div>

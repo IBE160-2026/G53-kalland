@@ -6,6 +6,7 @@ import { fixtureUsers } from "@/db/seed/fixture";
 import { login, type Actor } from "@/modules/auth";
 import { SESSION_COOKIE } from "@/modules/auth/cookies";
 import { addToCart, listCart } from "@/modules/licences";
+import { withClientLockHeld } from "@/test/client-lock";
 import { createTestContact, FACTORY_PASSWORD } from "@/test/factories";
 import { createLibraryImage } from "@/test/library-images";
 import { loginAs } from "@/test/login-as";
@@ -105,6 +106,19 @@ describe("checkOutAction", () => {
     const rows = await db.select().from(licences).where(eq(licences.imageId, imageId));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ clientId: contact.clientId, contactId: contact.userId });
+  });
+
+  it("returns the busy message at once while another download or checkout of the client runs, and records nothing (AD-19, S1)", async () => {
+    const contact = await signIn();
+    const imageId = await paidImage();
+    await addToCart(contact, imageId);
+    // Before S1 the checkout queued for the lock this transaction holds until it ends, so this never returned.
+    expect(await withClientLockHeld(contact.clientId, () => checkOutAction({}, accepted()))).toEqual({ error: "errors.checkoutBusy" });
+    expect(await licencesOf(contact.clientId)).toEqual([]);
+    expect((await listCart(contact)).map((line) => line.imageId)).toEqual([imageId]);
+    // Once the lock is free, the same checkout goes through.
+    await expect(checkOutAction({}, accepted())).rejects.toThrow(/^redirect:\/checkout\/confirmation/);
+    expect(await licencesOf(contact.clientId)).toHaveLength(1);
   });
 
   it("returns the NFR-7 messages with the old and new amounts and the title seen, and records nothing", async () => {

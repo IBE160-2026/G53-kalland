@@ -3,6 +3,7 @@ import { getDb, type Tx } from "@/db/client";
 import { cartItems } from "@/db/schema";
 import { getClientImage } from "@/modules/access";
 import { assertContact, type Actor } from "@/modules/auth";
+import { Conflict } from "@/modules/shared/errors";
 import { grantLicence } from "./grant";
 
 // What changed on a cart line since the contact added it (NFR-7). The title is the one the line stored, so
@@ -23,19 +24,24 @@ class AlreadyHeld extends Error {
   }
 }
 
-function serialise(tx: Tx, clientId: string) {
-  return tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${clientId}::text, 0))`);
+// Takes the client's advisory lock for the rest of the transaction (AD-19), the one client copies and ZIPs
+// take too. It never waits, so a checkout never holds a pooled connection while it queues (security review
+// S1): when the lock is taken, it throws Conflict("errors.checkoutBusy") and the transaction rolls back.
+async function serialise(tx: Tx, clientId: string): Promise<void> {
+  const result = await tx.execute<{ locked: boolean }>(sql`select pg_try_advisory_xact_lock(hashtextextended(${clientId}::text, 0)) as locked`);
+  if (!result.rows[0]?.locked) throw new Conflict("errors.checkoutBusy");
 }
 
 // Checks out the contact's cart (FR-32, AD-19, AD-20). One transaction, under the advisory lock on the
-// client that free first downloads also take, so one client's grants run one at a time (S5). It re-checks
-// every line through access:
+// client that free first downloads also take, so one client's grants never run at the same time (S5): while
+// another checkout, copy or ZIP of the client holds it, the checkout is refused as busy (Conflict), nothing
+// is granted and the cart is unchanged. It re-checks every line through access:
 // - not visible, now free, own or held (canBuy false, which also covers S7): the line is removed;
 // - another licence type or price than the line stored: the price changed.
 // Only when every line holds does it grant one licence per line (source "purchase") and empty those lines.
 // Otherwise nothing is granted; a second transaction drops the removed lines and moves the changed ones to
 // the new type and price, and the changes come back for the contact to confirm again. An empty cart (also
-// the second of two parallel checkouts) records nothing.
+// a checkout that ran after another emptied it) records nothing.
 export async function checkOutCart(actor: Actor): Promise<CheckoutResult> {
   assertContact(actor);
   const db = getDb();

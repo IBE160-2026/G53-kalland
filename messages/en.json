@@ -512,7 +512,9 @@
       "notFound": "This image is no longer available to download. Reload the page to see what you can download.",
       "zipStarted": "Downloading {count} images as one ZIP.",
       "zipNotFound": "One of these images is no longer available to download, so no ZIP was made. Reload the page to see what you can download.",
-      "zipFailed": "The ZIP could not be made, so nothing was downloaded. Try again, and contact the agency if it keeps happening."
+      "zipFailed": "The ZIP could not be made, so nothing was downloaded. Try again, and contact the agency if it keeps happening.",
+      "busy": "Another download or checkout for your organisation is in progress. Try again in a moment.",
+      "zipBusy": "Another download or checkout for your organisation is in progress, so no ZIP was made. Try again in a moment."
     }
   },
   "client": {
@@ -895,6 +897,8 @@
     "lngRange": "Longitude must be between -180 and 180.",
     "batchClientInactive": "A client you chose is no longer active. Remove it or choose another client, and try again.",
     "revokeReasonRequired": "Enter a reason for revoking, at most 1000 characters.",
-    "zipSelection": "Choose between 1 and 200 images to download as one ZIP."
+    "zipSelection": "Choose between 1 and 200 images to download as one ZIP.",
+    "downloadBusy": "Another download or checkout for your organisation is in progress. Try again in a moment.",
+    "checkoutBusy": "Another download or checkout for your organisation is in progress, so nothing was bought. Try again in a moment."
   }
 }

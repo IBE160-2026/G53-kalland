@@ -35,8 +35,9 @@ describe("fetchClientCopy", () => {
     expect(result.ok && (await result.blob.text())).toBe("bytes");
   });
 
-  it("gives notFound for 404, failed for any other error status or a network error, and saves nothing", async () => {
+  it("gives notFound for 404, busy for 409, failed for any other error status or a network error, and saves nothing", async () => {
     expect(await fetchClientCopy("abc", answer(404, JSON.stringify({ error: "errors.notFound" })))).toEqual({ ok: false, error: "notFound" });
+    expect(await fetchClientCopy("abc", answer(409, JSON.stringify({ error: "errors.downloadBusy" })))).toEqual({ ok: false, error: "busy" });
     for (const status of [403, 500]) {
       expect(await fetchClientCopy("abc", answer(status, JSON.stringify({ error: "errors.unexpected" })))).toEqual({ ok: false, error: "failed" });
     }
@@ -86,8 +87,9 @@ describe("fetchClientZip (Story 5.8)", () => {
     expect(result.ok && result.filename).toBe("images.zip");
   });
 
-  it("gives notFound for 404, failed for any other error status or a network error", async () => {
+  it("gives notFound for 404, busy for 409, failed for any other error status or a network error", async () => {
     expect(await fetchClientZip(["a", "b"], answer(404, JSON.stringify({ error: "errors.notFound" })))).toEqual({ ok: false, error: "notFound" });
+    expect(await fetchClientZip(["a", "b"], answer(409, JSON.stringify({ error: "errors.downloadBusy" })))).toEqual({ ok: false, error: "busy" });
     for (const status of [403, 422, 500]) {
       expect(await fetchClientZip(["a", "b"], answer(status, JSON.stringify({ error: "errors.unexpected" })))).toEqual({ ok: false, error: "failed" });
     }
