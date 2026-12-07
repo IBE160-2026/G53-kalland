@@ -1,5 +1,5 @@
 import { desc, eq } from "drizzle-orm";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
 import { metadataGenerations } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
@@ -11,7 +11,7 @@ import { generate, latestSuccessfulRun } from "./generate";
 import { AiError, KEYWORD_CATEGORIES, type AiInput, type AiOutput } from "./port";
 import { OUTPUT_SCHEMA, parseOutput, PROMPT_VERSION, SYSTEM_PROMPT } from "./prompt";
 import { mockProvider } from "./providers";
-import { createMockProvider, PLACEHOLDER_OUTPUT, SLOW_EXTRA_MS } from "./providers/mock";
+import { createMockProvider, HOLD_MAX_MS, PLACEHOLDER_OUTPUT } from "./providers/mock";
 
 const FIXTURE: AiOutput = {
   title: "Fishing boats in the harbour",
@@ -134,22 +134,109 @@ describe("the mock provider", () => {
     expect(performance.now() - started).toBeGreaterThanOrEqual(110);
   });
 
-  it("waits SLOW_EXTRA_MS longer for a file name containing slow, in any letter case", async () => {
-    expect(SLOW_EXTRA_MS).toBe(9_000);
-    vi.useFakeTimers();
-    try {
-      let answered = false;
-      const reply = createMockProvider(options)
-        .generate(input("Harbour-SLOW.png"))
-        .finally(() => (answered = true));
-      await vi.advanceTimersByTimeAsync(SLOW_EXTRA_MS - 1);
-      expect(answered).toBe(false);
+  // Whether a call has answered, without waiting for it.
+  function track<T>(promise: Promise<T>) {
+    const state = { answered: false, reply: promise };
+    promise.then(
+      () => (state.answered = true),
+      () => (state.answered = true),
+    );
+    return state;
+  }
+
+  describe("hold and release (DW-16)", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it("holds a hold- file until a release- file with the same token is generated, which answers at once", async () => {
+      const mock = createMockProvider(options);
+      const held = track(mock.generate(input("hold-ab12.png")));
+      await vi.advanceTimersByTimeAsync(HOLD_MAX_MS - 1);
+      expect(held.answered).toBe(false);
+      const release = track(mock.generate(input("release-ab12.png")));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(release.answered).toBe(true);
+      expect(held.answered).toBe(true);
+      expect(parseOutput((await held.reply).rawOutput)).toEqual(PLACEHOLDER_OUTPUT);
+      expect(parseOutput((await release.reply).rawOutput)).toEqual(PLACEHOLDER_OUTPUT);
+    });
+
+    it("lets a hold pass at once when its release came first, once", async () => {
+      const mock = createMockProvider(options);
+      await mock.generate(input("release-ab12.png"));
+      const held = track(mock.generate(input("hold-ab12.png")));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(held.answered).toBe(true);
+      // The early release is used up: the next hold of the token waits again.
+      const again = track(mock.generate(input("hold-ab12.png")));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(again.answered).toBe(false);
+      await mock.generate(input("release-ab12.png"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(again.answered).toBe(true);
+    });
+
+    it("holds only a name that starts with hold-, and releases only with one that starts with release-", async () => {
+      const mock = createMockProvider(options);
+      const threshold = track(mock.generate(input("threshold-ab12.png")));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(threshold.answered).toBe(true);
+      const held = track(mock.generate(input("hold-ab12.png")));
+      await mock.generate(input("prerelease-ab12.png"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(held.answered).toBe(false);
+      await mock.generate(input("release-ab12.png"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(held.answered).toBe(true);
+    });
+
+    it("answers a hold that is never released after HOLD_MAX_MS, below the generation lease", async () => {
+      // Half the generation lease (LEASE_MS, 60 s).
+      expect(HOLD_MAX_MS).toBe(30_000);
+      const mock = createMockProvider(options);
+      const held = track(mock.generate(input("hold-ab12.png")));
+      await vi.advanceTimersByTimeAsync(HOLD_MAX_MS - 1);
+      expect(held.answered).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
-      expect(answered).toBe(true);
-      expect(parseOutput((await reply).rawOutput)).toEqual(PLACEHOLDER_OUTPUT);
-    } finally {
-      vi.useRealTimers();
-    }
+      expect(held.answered).toBe(true);
+      // The timed-out hold is gone: a later hold of the same token waits again.
+      const again = track(mock.generate(input("hold-ab12.png")));
+      await vi.advanceTimersByTimeAsync(HOLD_MAX_MS - 1);
+      expect(again.answered).toBe(false);
+      await mock.generate(input("release-ab12.png"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(again.answered).toBe(true);
+    });
+
+    it("keeps a hold when another token is released", async () => {
+      const mock = createMockProvider(options);
+      const held = track(mock.generate(input("hold-ab12.png")));
+      await mock.generate(input("release-cd34.png"));
+      await vi.advanceTimersByTimeAsync(HOLD_MAX_MS - 1);
+      expect(held.answered).toBe(false);
+      await mock.generate(input("release-ab12.png"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(held.answered).toBe(true);
+    });
+
+    it("fails a held fail file as unavailable once it is released", async () => {
+      const mock = createMockProvider(options);
+      const held = track(mock.generate(input("hold-ab12-fail.png")));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(held.answered).toBe(false);
+      await mock.generate(input("release-ab12.png"));
+      expect(await categoryOf(held.reply)).toBe("unavailable");
+    });
+
+    it("matches hold and release in any letter case", async () => {
+      const mock = createMockProvider(options);
+      const held = track(mock.generate(input("HOLD-AB12.png")));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(held.answered).toBe(false);
+      await mock.generate(input("Release-ab12.png"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(held.answered).toBe(true);
+    });
   });
 
   it("fails as unavailable when told to, or for a file name containing fail", async () => {

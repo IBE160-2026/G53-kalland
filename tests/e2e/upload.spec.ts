@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { fixtureUsers, type FixtureUser } from "../../src/db/seed/fixture.ts";
-import { chooseOption, expectDescribedBy, loginAs, publishPaidImage } from "./helpers.ts";
+import { chooseOption, expectDescribedBy, holdToken, loginAs, publishPaidImage, releaseHold } from "./helpers.ts";
 import { message } from "./messages.ts";
 import { makeDamagedPng, makePng } from "./png.ts";
 
@@ -731,16 +731,22 @@ test("a save on a stale version says it was not saved, keeps the typed text, and
 });
 
 test("a draft that is still generating is read-only until its metadata is ready", async ({ page }) => {
-  // The mock waits a few seconds longer for a file name containing "slow".
-  await startBatch(page, [png("slow-generating.png")]);
-  await expect(fileRow(page, "slow-generating.png").getByText("Generating", { exact: true })).toBeVisible();
+  // The mock holds a hold- file in generating until the test releases it.
+  const token = holdToken();
+  const name = `hold-${token}-generating.png`;
+  await startBatch(page, [png(name)]);
+  await expect(fileRow(page, name).getByText("Generating", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/upload\?batch=[0-9a-f-]{36}$/);
 
-  // Page B (the same user) opens the batch while the file is generating and selects it.
+  // Page B (the same user) opens the batch while the file is generating and selects it. Page A shows
+  // Generating once the file is sent; the server stores it a moment later, so B reloads until its
+  // server-rendered row is generating too (DW-16).
   const other = await page.context().newPage();
-  await other.goto(page.url());
-  const row = fileRow(other, "slow-generating.png");
-  await expect(row.getByText("Generating", { exact: true })).toBeVisible();
+  const row = fileRow(other, name);
+  await expect(async () => {
+    await other.goto(page.url());
+    await expect(row.getByText("Generating", { exact: true })).toBeVisible({ timeout: 1_000 });
+  }).toPass();
   await row.locator("a.file-row-body").click();
   const panel = details(other);
   await expect(panel.getByText("You can check and correct it when the metadata is ready.", { exact: true })).toBeVisible();
@@ -749,7 +755,8 @@ test("a draft that is still generating is read-only until its metadata is ready"
   await expect(panel.getByRole("button", { name: "Add keyword" })).toHaveCount(0);
   await expect(panel.getByLabel("New keyword")).toHaveCount(0);
   await other.close();
-  await expect(fileRow(page, "slow-generating.png").getByText("Ready", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await releaseHold(page, token);
+  await expect(fileRow(page, name).getByText("Ready", { exact: true })).toBeVisible();
 });
 
 test("Publish right after typing saves the typed title first, so the published image has it", async ({ page }) => {
