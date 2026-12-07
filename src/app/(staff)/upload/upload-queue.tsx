@@ -30,6 +30,10 @@ type UploadQueue = {
   endFreshRun: () => void;
   // "Remove from this list" (Story 3.2): drops a row that was not added.
   remove: (key: string) => void;
+  // Files waiting or sending; while there are any, leaving the app asks first (FR-15, D-128).
+  uploadingCount: number;
+  // "Log out anyway" (D-128): aborts the file sending, drops the waiting files and sends nothing more.
+  cancelUploads: () => void;
 };
 
 const Context = createContext<UploadQueue | null>(null);
@@ -40,16 +44,32 @@ export function useUploadQueue(): UploadQueue {
   return context;
 }
 
+// The files still waiting or sending, or 0 outside the provider (the client shell has none), so the
+// account menu asks before Log out drops them (D-128).
+export function useUploadingCount(): number {
+  return useContext(Context)?.uploadingCount ?? 0;
+}
+
+const noCancel = () => {};
+
+// Stops the uploads before Log out anyway; does nothing outside the provider (D-128).
+export function useCancelUploads(): () => void {
+  return useContext(Context)?.cancelUploads ?? noCancel;
+}
+
 // Sends one file as the raw body of a PUT to the upload Route Handler, reporting the share sent, and
 // turns the answer into the row's new state. A request that never gets an answer is a lost connection.
+// `onStart` hands over the request, so a cancel can abort it.
 function sendFile(
   imageId: string,
   file: File,
   onProgress: (percent: number) => void,
   onSent: () => void,
+  onStart: (request: XMLHttpRequest) => void,
 ): Promise<Partial<LocalRow>> {
   return new Promise((resolve) => {
     const request = new XMLHttpRequest();
+    onStart(request);
     request.open("PUT", `/api/images/${imageId}/file`);
     request.setRequestHeader("Content-Type", "application/octet-stream");
     request.upload.onprogress = (event) => {
@@ -82,7 +102,7 @@ function sendFile(
 // The upload queue (AD-11, Story 3.1). It lives in the staff layout, so leaving Upload does not stop it:
 // the rows are created on the server first (Server Action), then the files upload one at a time, each
 // with its % (browser-local). The page refreshes after each file, so server rows catch up. While a file
-// is waiting or sending, closing or reloading the tab asks first.
+// is waiting or sending, closing or reloading the tab asks first, and so does Log out (D-128).
 export function UploadQueueProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [entries, setEntries] = useState<QueueEntry[]>([]);
@@ -96,6 +116,9 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
   const additions = useRef(new Map<string, Promise<void>>());
   const queue = useRef<{ key: string; imageId: string; file: File }[]>([]);
   const pumping = useRef(false);
+  // The request sending a file now, and whether Log out anyway has stopped the queue for good (D-128).
+  const sending = useRef<XMLHttpRequest | null>(null);
+  const cancelled = useRef(false);
   // Row and run keys. Not crypto.randomUUID(): that needs a secure context. The prefix is unique per mount,
   // so a `?duplicate=<key>` left in the URL from before a reload never matches a newer row.
   const nextKey = useRef(0);
@@ -106,7 +129,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const pump = useCallback(async () => {
-    if (pumping.current) return;
+    if (pumping.current || cancelled.current) return;
     pumping.current = true;
     for (let next = queue.current.shift(); next; next = queue.current.shift()) {
       const { key } = next;
@@ -116,7 +139,10 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         if (percent === shown) return;
         shown = percent;
         update((entry) => entry.key === key, { percent });
-      }, () => update((entry) => entry.key === key, { phase: "processing" }));
+      }, () => update((entry) => entry.key === key, { phase: "processing" }), (request) => (sending.current = request));
+      sending.current = null;
+      // Cancelled for Log out anyway: the session is ending, so no row update and no refresh.
+      if (cancelled.current) break;
       update((entry) => entry.key === key, change);
       router.refresh();
     }
@@ -125,6 +151,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
 
   const add = useCallback(
     async (run: string, files: File[]) => {
+      if (cancelled.current) return;
       const added = files.map((file) => ({ key: `file-${keyPrefix}-${nextKey.current++}`, file, tooLarge: file.size > MAX_FILE_BYTES }));
       const batchId = runBatch.current.get(run) ?? null;
       setEntries((current) => [
@@ -150,6 +177,8 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       }).catch(
         (): StartUploadResult => ({ ok: false, error: "upload.rejected.connectionLost" }),
       );
+      // Log out anyway came while the rows were being created: nothing is queued or sent.
+      if (cancelled.current) return;
       const keys = new Set(toSend.map((entry) => entry.key));
       if (!result.ok) {
         update((entry) => keys.has(entry.key), { phase: "rejected", messageKey: result.error });
@@ -201,8 +230,17 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
     setEntries((current) => removeRow(current, key));
   }, []);
 
-  // Closing or reloading the tab while files upload asks first (FR-15).
-  const uploading = entries.some((entry) => entry.phase === "waiting" || entry.phase === "sending");
+  // Log out anyway (D-128). The rows are left as they are: the logout that follows unmounts the queue, and
+  // on the next login the batch shows these files as not added. The server already handles a dropped PUT.
+  const cancelUploads = useCallback(() => {
+    cancelled.current = true;
+    queue.current = [];
+    sending.current?.abort();
+  }, []);
+
+  // Closing or reloading the tab while files upload asks first (FR-15); so does Log out (D-128).
+  const uploadingCount = entries.filter((entry) => entry.phase === "waiting" || entry.phase === "sending").length;
+  const uploading = uploadingCount > 0;
   useEffect(() => {
     if (!uploading) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -214,8 +252,8 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
   }, [uploading]);
 
   const value = useMemo(
-    () => ({ entries, freshRun, addFiles, endFreshRun, remove }),
-    [entries, freshRun, addFiles, endFreshRun, remove],
+    () => ({ entries, freshRun, addFiles, endFreshRun, remove, uploadingCount, cancelUploads }),
+    [entries, freshRun, addFiles, endFreshRun, remove, uploadingCount, cancelUploads],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

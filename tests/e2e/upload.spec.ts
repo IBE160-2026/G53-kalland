@@ -2,8 +2,18 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { fixtureUsers, type FixtureUser } from "../../src/db/seed/fixture.ts";
-import { chooseOption, expectDescribedBy, holdToken, loginAs, publishPaidImage, releaseHold } from "./helpers.ts";
+import { DEMO_PASSWORD, fixtureUsers, type FixtureUser } from "../../src/db/seed/fixture.ts";
+import {
+  chooseOption,
+  expectDescribedBy,
+  fillLogin,
+  firstName,
+  holdToken,
+  loginAs,
+  logOutVia,
+  publishPaidImage,
+  releaseHold,
+} from "./helpers.ts";
 import { message } from "./messages.ts";
 import { makeDamagedPng, makePng } from "./png.ts";
 
@@ -532,6 +542,105 @@ test("closing or reloading the tab while a file uploads asks first", async ({ pa
   });
   await page.reload();
   expect(await asked).toBe("beforeunload");
+});
+
+test("Log out while files upload asks first: Stay keeps them going, Log out anyway stops them and ends the session (D-128)", async ({ page }) => {
+  let release!: () => void;
+  let held = new Promise<void>((resolve) => (release = resolve));
+  let fileRequests = 0;
+  await page.route("**/api/images/*/file", async (route: Route) => {
+    fileRequests += 1;
+    await held;
+    await route.continue();
+  });
+  const ida = fixtureUsers.ida;
+  const ask = page.getByRole("dialog", { name: message("session.logoutWhileUploading.title") });
+  const stay = ask.getByRole("button", { name: message("session.logoutWhileUploading.stay") });
+  const trigger = page.getByRole("button", { name: firstName(ida), exact: true });
+
+  await startBatch(page, [png("logout-held.png")]);
+  const row = fileRow(page, "logout-held.png");
+  await expect(row.getByText("Uploading", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/upload\?batch=[0-9a-f-]{36}$/);
+  const batchUrl = page.url();
+
+  // Log out opens the dialog instead: still logged in, the safe choice focused.
+  await logOutVia(page, ida);
+  await expect(ask).toBeVisible();
+  const singular = "1 file has not finished uploading. If you log out now, it is not added to the batch.";
+  await expect(ask.getByText(singular, { exact: true })).toBeVisible();
+  await expect(ask).toHaveAccessibleDescription(singular);
+  await expect(stay).toBeFocused();
+  expect(page.url()).toBe(batchUrl);
+
+  // Stay closes it with focus back on the account menu; so does Escape. The upload goes on to Ready.
+  await stay.click();
+  await expect(ask).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await logOutVia(page, ida);
+  await expect(ask).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(ask).toBeHidden();
+  await expect(trigger).toBeFocused();
+  expect(page.url()).toBe(batchUrl);
+  await expect(row.getByText("Uploading", { exact: true })).toBeVisible();
+  release();
+  await expect(row.getByText("Ready", { exact: true })).toBeVisible();
+
+  // Nothing uploading: Log out goes at once.
+  await logOutVia(page, ida);
+  await expect(page).toHaveURL(/\/login$/);
+
+  // A file fully sent and still generating (the mock holds hold- files) is not uploading: no dialog either.
+  const token = holdToken();
+  const generating = `hold-${token}-logout.png`;
+  held = Promise.resolve();
+  await startBatch(page, [png(generating)]);
+  await expect(fileRow(page, generating).getByText("Generating", { exact: true })).toBeVisible();
+  await logOutVia(page, ida);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(ask).toBeHidden();
+  await loginAs(page, ida);
+  await releaseHold(page, token);
+
+  // The last file finishing while the dialog asks closes it as Stay: still logged in, focus on the menu.
+  held = new Promise<void>((resolve) => (release = resolve));
+  await startBatch(page, [png("logout-ends.png")]);
+  const ends = fileRow(page, "logout-ends.png");
+  await expect(ends.getByText("Uploading", { exact: true })).toBeVisible();
+  await logOutVia(page, ida);
+  await expect(ask).toBeVisible();
+  release();
+  await expect(ask).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(ends.getByText("Ready", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/upload\?batch=[0-9a-f-]{36}$/);
+
+  // Two files, one sending and one waiting (held: never answered). Log out anyway aborts the one sending,
+  // drops the other and ends the session.
+  held = new Promise<void>(() => {});
+  const sentBefore = fileRequests;
+  await page.goto("/upload");
+  await page.getByLabel("Choose files").setInputFiles([png("logout-one.png"), png("logout-two.png")]);
+  await expect(page).toHaveURL(/\/upload\?batch=[0-9a-f-]{36}$/);
+  const cancelledBatchUrl = page.url();
+  await expect.poll(() => fileRequests).toBe(sentBefore + 1);
+  await logOutVia(page, ida);
+  await expect(ask.getByText("2 files have not finished uploading. If you log out now, they are not added to the batch.", { exact: true })).toBeVisible();
+  const aborted = page.waitForEvent("requestfailed", (request) => /\/api\/images\/[^/]+\/file$/.test(request.url()));
+  await ask.getByRole("button", { name: message("session.logoutWhileUploading.confirm") }).click();
+  await aborted;
+  await expect(page).toHaveURL(/\/login$/);
+
+  // Logged in again on the same page (a queue still running would now send the waiting file), nothing
+  // more was sent and the batch shows both files as not added.
+  await fillLogin(page, ida.email, DEMO_PASSWORD);
+  await expect(page).toHaveURL(/\/library$/);
+  await page.goto(cancelledBatchUrl);
+  for (const name of ["logout-one.png", "logout-two.png"]) {
+    await expect(fileRow(page, name).getByText("Not added", { exact: true })).toBeVisible();
+  }
+  expect(fileRequests).toBe(sentBefore + 1);
 });
 
 // Story 3.3: staff check and correct drafts with autosave.
