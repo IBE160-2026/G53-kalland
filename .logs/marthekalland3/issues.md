@@ -252,7 +252,8 @@
 - [ ] 2026-12-07 [logout-upload-guard](922-2026-12-07-22-40-25-logout-upload-guard.md) — Library e2e filter-chip test (`library.spec.ts:464`) failed once, passed on rerun; watch in CI
 - [ ] 2026-12-07 [hand-tests-12-07](921-2026-12-07-23-48-45-hand-tests-12-07.md) — M1.3 (batch keeps going while away from Upload) needs a slower batch to be shown, e.g. a higher `MOCK_DELAY_MS`
 - [ ] 2026-12-07 [hand-tests-12-07](921-2026-12-07-23-48-45-hand-tests-12-07.md) — M1.10 expects results to narrow at once, but the header search applies on Enter; change the step or the search
-- [ ] 2026-12-07 [dw-23-keyword-no-op](920-2026-12-07-23-56-58-dw-23-keyword-no-op.md) — fix S1, S2, S3 and S6 from `docs/security-review.md` on `fix/security-hardening` before the 12-10 freeze
+- [x] 2026-12-07 [dw-23-keyword-no-op](920-2026-12-07-23-56-58-dw-23-keyword-no-op.md) — fix S1, S2, S3 and S6 from `docs/security-review.md` on `fix/security-hardening` before the 12-10 freeze (løst 2026-12-08: PR #172)
 - [ ] 2026-12-07 [dw-23-keyword-no-op](920-2026-12-07-23-56-58-dw-23-keyword-no-op.md) — decide the security review's informational note: an explicit sharp `limitInputPixels`/`concurrency` for decoded image size
 - [ ] 2026-12-07 [dw-23-keyword-no-op](920-2026-12-07-23-56-58-dw-23-keyword-no-op.md) — DW-25: the Library panel lets staff add a keyword chip the image already has in another letter case, and it vanishes after Save with no message
 - [ ] 2026-12-07 [dw-23-keyword-no-op](920-2026-12-07-23-56-58-dw-23-keyword-no-op.md) — `sprint-status.yaml`: mark epic-3 retro item 11 done (PR #166) and epic-6 retro item 3 done (PR #170)
+- [ ] 2026-12-08 [security-hardening](919-2026-12-08-00-34-13-security-hardening.md) — after PR #172 merges, update D-126's consequences: R4's same-client downloads and checkouts are now refused as busy, not queued (D-133)
