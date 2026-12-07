@@ -223,3 +223,5 @@
 - [ ] 2026-12-07 [auto-sweep](932-2026-12-07-07-52-50-auto-sweep.md) — `user_skill_level` missing from `_bmad/config.toml` on `main`; a future bmad-loop run needs it
 - [ ] 2026-12-07 [auto-sweep](932-2026-12-07-07-52-50-auto-sweep.md) — remove the `../g53-kalland-auto-sweep` worktree (branch-only commits must not reach `main`)
 - [ ] 2026-12-07 [final-cut-list](931-2026-12-07-08-48-58-final-cut-list.md) — hand-test the stories merged after the 12-05 pass (3.12, 2.7, 6.1, 2.5, 5.8, 2.6, 6.2) in `docs/manual-test-plan.md`, and review the PRs merged without human review (#128–#132, #134–#138), recording what was corrected or rejected (grading check 2026-12-07, action 1)
+- [ ] 2026-12-07 [staff-status-guards](930-2026-12-07-09-41-14-staff-status-guards.md) — decide R2–R4 and R6–R9 in `docs/loop-pr-review.md`, and F7 and F8 in `docs/manual-test-plan.md`
+- [ ] 2026-12-07 [staff-status-guards](930-2026-12-07-09-41-14-staff-status-guards.md) — flaky e2e `checkout.spec.ts:308` (Licences ZIP button after Back, DW-7) failed once locally and passed on the rerun
