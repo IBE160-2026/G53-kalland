@@ -140,6 +140,15 @@ async function rowVersion(table: "clients" | "users" | "images", id: string): Pr
   return rows[0].xmin;
 }
 
+// An image's keyword rows, in a fixed order.
+async function keywordRows(imageId: string) {
+  return db
+    .select({ id: imageKeywords.id, keyword: imageKeywords.keyword, source: imageKeywords.source })
+    .from(imageKeywords)
+    .where(eq(imageKeywords.imageId, imageId))
+    .orderBy(imageKeywords.keyword);
+}
+
 function clientInput(changes: Partial<ClientInput> = {}): ClientInput {
   return {
     name: "Activity Client AS",
@@ -621,6 +630,63 @@ describe("a write that changes nothing (D-129)", () => {
       expect((error as Conflict).messageKey).toBe("errors.saveFailed");
     }
     expect(await entriesFor(imageId)).toEqual([]);
+  });
+
+  it("records nothing for a Library save whose keywords change no row, and returns the current version", async () => {
+    const imageId = await createLibraryImage(staff, { status: "published", publishedAt: new Date(), keywords: ["harbour"] });
+    const other = await createLibraryImage(staff, { keywords: ["fjord"] });
+    const [otherRow] = await keywordRows(other);
+    const { version } = await imageRow(imageId);
+    const before = await rowVersion("images", imageId);
+    const keywordsBefore = await keywordRows(imageId);
+    // A keyword the image has in another letter case, a row id that matches nothing, and another image's row.
+    const noOp = { imageId, version, fields: [], keywords: { added: ["HARBOUR"], removed: [crypto.randomUUID(), otherRow.id] } };
+    expect(await saveImageEdits(staff, noOp)).toEqual({ version });
+    expect(await rowVersion("images", imageId)).toBe(before);
+    expect(await keywordRows(imageId)).toEqual(keywordsBefore);
+    expect(await keywordRows(other)).toEqual([otherRow]);
+    expect(await entriesFor(imageId)).toEqual([]);
+    const stale = await errorOf(saveImageEdits(staff, { ...noOp, version: version + 1 }));
+    expect(stale).toBeInstanceOf(Conflict);
+    expect((stale as Conflict).messageKey).toBe("errors.saveFailed");
+  });
+
+  it("refuses a Library keyword save on an image that is still processing before any keyword is written", async () => {
+    const imageId = await createLibraryImage(staff, { processingState: "generating", keywords: ["harbour"] });
+    const { version } = await imageRow(imageId);
+    const before = await rowVersion("images", imageId);
+    const keywordsBefore = await keywordRows(imageId);
+    const keywords = { added: ["boat"], removed: [keywordsBefore[0].id] };
+    const error = await errorOf(saveImageEdits(staff, { imageId, version, fields: [], keywords }));
+    expect(error).toBeInstanceOf(Conflict);
+    expect((error as Conflict).messageKey).toBe("errors.saveFailed");
+    expect(await rowVersion("images", imageId)).toBe(before);
+    expect(await keywordRows(imageId)).toEqual(keywordsBefore);
+    expect(await entriesFor(imageId)).toEqual([]);
+  });
+
+  it("records a Library save that changes only a keyword's letter case", async () => {
+    const imageId = await createLibraryImage(staff, { keywords: ["harbour"] });
+    const { version } = await imageRow(imageId);
+    const [harbour] = await keywordRows(imageId);
+    const recase = { imageId, version, fields: [], keywords: { added: ["Harbour"], removed: [harbour.id] } };
+    expect(await saveImageEdits(staff, recase)).toEqual({ version: version + 1 });
+    expect((await keywordRows(imageId)).map(({ keyword, source }) => ({ keyword, source }))).toEqual([{ keyword: "Harbour", source: "staff" }]);
+    await onlyEntry(imageId, "image.metadata_edit");
+  });
+
+  it("records a Library save that removes a keyword row, and only the access entry when access comes with a keyword no-op", async () => {
+    const imageId = await createLibraryImage(staff, { keywords: ["harbour", "boat"] });
+    const { version } = await imageRow(imageId);
+    const boat = (await keywordRows(imageId)).find((row) => row.keyword === "boat")!;
+    const removal = { imageId, version, fields: [], keywords: { added: ["Harbour"], removed: [boat.id] } };
+    expect(await saveImageEdits(staff, removal)).toEqual({ version: version + 1 });
+    await onlyEntry(imageId, "image.metadata_edit");
+    const access = { visibility: "public" as const, priceTier: "free" as const, clients: { added: [], removed: [] } };
+    const withAccess = { imageId, version: version + 1, fields: [], keywords: { added: ["harbour"], removed: [] }, access };
+    expect(await saveImageEdits(staff, withAccess)).toEqual({ version: version + 2 });
+    await onlyEntry(imageId, "image.metadata_edit");
+    await onlyEntry(imageId, "image.access_change");
   });
 
   it("records nothing for a batch apply over drafts that already have the settings", async () => {

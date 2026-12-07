@@ -208,12 +208,15 @@ export type ImageEditsInput = {
 // Save changes in the Library Details panel (FR-17, FR-21, AD-8, Story 3.4): the changed metadata fields,
 // the keyword diff and the access settings of an image in any status, in one transaction. Every field is
 // validated as on Upload (validateDraftField); all refused values come back at once in DraftFieldInvalid
-// and nothing is written. One conditional UPDATE on the loaded `version` writes the fields (source
-// `staff`) and bumps `version`; when metadata is sent, processing must also be ready or failed. A stale
-// version, or metadata for an image still processing, throws Conflict with the failed-save message. Then
-// the access settings when sent (applyAccess, as saveAccess), removed keyword rows and added keywords (source
-// `staff`; a duplicate in any letter case is ignored). Editing never changes `status` or `processingState`.
-// The action log gets one metadata entry when metadata was sent and one access entry when access was sent.
+// and nothing is written. The row is locked on the loaded `version`; when metadata is sent, processing must
+// also be ready or failed. A stale version, or metadata for an image still processing, throws Conflict with
+// the failed-save message. Then removed keyword rows and added keywords (source `staff`; a duplicate in any
+// letter case is ignored), one UPDATE that writes the fields (source `staff`) and bumps `version`, and the
+// access settings when sent (applyAccess, as saveAccess). Editing never changes `status` or
+// `processingState`. The action log gets one metadata entry when fields were sent or a keyword row was
+// inserted or deleted, and one access entry when access was sent. A save with no fields and no access whose
+// keywords change no row (a keyword the image already has, a row it no longer has) writes nothing, records
+// nothing and returns the current version (D-129, DW-23).
 export async function saveImageEdits(actor: Actor, input: ImageEditsInput): Promise<{ version: number }> {
   assertStaff(actor);
   const errors: DraftFieldErrors = {};
@@ -237,30 +240,41 @@ export async function saveImageEdits(actor: Actor, input: ImageEditsInput): Prom
 
   const { imageId } = input;
   const removed = [...new Set(input.keywords.removed)];
-  const editsMetadata = input.fields.length > 0 || added.size > 0 || removed.length > 0;
+  const sendsMetadata = input.fields.length > 0 || added.size > 0 || removed.length > 0;
+  const editable = and(
+    eq(images.id, imageId),
+    eq(images.version, input.version),
+    sendsMetadata ? inArray(images.processingState, ["ready", "failed"]) : undefined,
+  );
   return getDb().transaction(async (tx) => {
+    // The editable check comes first and locks the row, so the keyword writes never run for an image that
+    // would be refused, and the version returned for a no-op is the one that stays.
+    const [image] = await tx.select({ version: images.version }).from(images).where(editable).for("update");
+    if (!image) throw new Conflict("errors.saveFailed");
+    const removedRows =
+      removed.length > 0
+        ? await tx
+            .delete(imageKeywords)
+            .where(and(eq(imageKeywords.imageId, imageId), inArray(imageKeywords.id, removed)))
+            .returning({ id: imageKeywords.id })
+        : [];
+    const addedRows =
+      added.size > 0
+        ? await tx
+            .insert(imageKeywords)
+            .values([...added.values()].map((keyword) => ({ imageId, keyword, source: "staff" as const })))
+            .onConflictDoNothing()
+            .returning({ id: imageKeywords.id })
+        : [];
+    const editsMetadata = input.fields.length > 0 || removedRows.length > 0 || addedRows.length > 0;
+    if (!editsMetadata && !input.access) return { version: image.version };
     const [saved] = await tx
       .update(images)
       .set({ ...columns, version: sql`${images.version} + 1`, updatedAt: new Date() })
-      .where(
-        and(
-          eq(images.id, imageId),
-          eq(images.version, input.version),
-          editsMetadata ? inArray(images.processingState, ["ready", "failed"]) : undefined,
-        ),
-      )
+      .where(editable)
       .returning({ version: images.version, ...imageLabel });
     if (!saved) throw new Conflict("errors.saveFailed");
     if (input.access) await applyAccess(tx, imageId, input.access);
-    if (removed.length > 0) {
-      await tx.delete(imageKeywords).where(and(eq(imageKeywords.imageId, imageId), inArray(imageKeywords.id, removed)));
-    }
-    if (added.size > 0) {
-      await tx
-        .insert(imageKeywords)
-        .values([...added.values()].map((keyword) => ({ imageId, keyword, source: "staff" as const })))
-        .onConflictDoNothing();
-    }
     if (editsMetadata) await recordImageAction(tx, actor, "image.metadata_edit", imageId, saved);
     if (input.access) await recordImageAction(tx, actor, "image.access_change", imageId, saved);
     return { version: saved.version };
