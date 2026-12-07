@@ -199,7 +199,7 @@
 - [x] 2026-12-06 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — set Story 6.3 to `done` in `sprint-status.yaml` after PR #122 is merged (løst 2026-12-06)
 - [ ] 2026-12-06 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — flaky e2e `walls.spec.ts:99` (Enter opens, Space closes at 1024 px) failed again in CI on PR #122; same test as the 2026-11-30 item
 - [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — check in a browser whether a discard from the full image page flashes Not found before the Library (deferred-work.md, unverified)
-- [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — no test that `discardDraft` survives a failed file deletion (deferred-work.md)
+- [x] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — no test that `discardDraft` survives a failed file deletion (deferred-work.md) (løst 2026-12-07: dw-21-test-gaps, #167)
 - [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — no test that a discard from Library page 2 returns to page 2 (deferred-work.md)
 - [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — review `chore/auto-loop` (code review, README tests, manual browser tests of 2.7, 6.1, 2.5, 5.8, 2.6, 6.2) before any story goes to `main` (løst 2026-12-06)
 - [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — 2.7 changed the flaky `find-images` "filters apply at once" test outside its scope (retry until hydrated); check the fix, which may close the 2026-11-30 item (løst 2026-12-06, #126)
@@ -232,12 +232,12 @@
 - [x] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — decide one rule for action-log entries when a save changes nothing (staff status and licence settings record none; client, contact and other settings still do) (løst 2026-12-07: D-129, fixed in #163)
 - [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — hand-test Settings → AI end to end (Story 6.3)
 - [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — fix epics.md:416 provenance (6.3 and 3.12 not built by the loop) and drop WORKER_CONCURRENCY from epics.md and ARCHITECTURE-SPINE.md
-- [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — after the freeze: restore the queued cases in publish.test.ts, discard.test.ts and upload/actions.test.ts
+- [x] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — after the freeze: restore the queued cases in publish.test.ts, discard.test.ts and upload/actions.test.ts (løst 2026-12-07: dw-21-test-gaps, #167)
 - [x] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — run the narrow code review (access rules, checkout/licences/ZIP, auth, upload path) at high effort before the 12-10 freeze (løst 2026-12-07)
 - [x] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — decide A1–A4 and the R3 addition in `docs/pre-freeze-review.md` (accepted risk, D-entries) (løst 2026-12-07: D-124–D-126)
 - [x] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — DW-19: an image stays `generating` after a restart within the 60 s lease (løst 2026-12-07: dw-19-stuck-generating, #165)
-- [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — DW-21: test gaps from the pre-freeze review (Licences tab revoked check, Login action, readEmbeddedMetadata guards, discardDraft file error)
-- [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — R7: move `MAX_ZIP_IMAGES` into the downloads module
+- [x] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — DW-21: test gaps from the pre-freeze review (Licences tab revoked check, Login action, readEmbeddedMetadata guards, discardDraft file error) (løst 2026-12-07: dw-21-test-gaps, #167)
+- [x] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — R7: move `MAX_ZIP_IMAGES` into the downloads module (løst 2026-12-07: dw-21-test-gaps, #167)
 - [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — DW-20: the staff copy keeps the original's leftover date and place tags (after the freeze)
 - [ ] 2026-12-07 [npm-audit-fix](926-2026-12-07-18-27-38-npm-audit-fix.md) — remove the npm overrides (esbuild under @esbuild-kit/core-utils, glob under @bundled-es-modules/glob) when upstream no longer needs them (D-122)
 - [ ] 2026-12-07 [npm-audit-fix](926-2026-12-07-18-27-38-npm-audit-fix.md) — run /security-review on the pre-freeze review's fix branch and a whole-app security pass (access rules, auth, upload paths, AI key) before the 12-10 freeze
@@ -248,4 +248,4 @@
 - [ ] 2026-12-07 [pre-freeze-decisions](924-2026-12-07-20-11-11-pre-freeze-decisions.md) — fix/ branch for D-128: Log out asks first while files upload, with an e2e test
 - [ ] 2026-12-07 [pre-freeze-decisions](924-2026-12-07-20-11-11-pre-freeze-decisions.md) — decide F7 and F8 in `docs/manual-test-plan.md`, and the R7 and R8 Decision cells in `docs/loop-pr-review.md`
 - [ ] 2026-12-07 [action-log-no-op](924-2026-12-07-21-18-06-action-log-no-op.md) — DW-23: a Library save whose only change is a keyword the image already has still bumps the version and records an entry
-- [ ] 2026-12-07 [dw-19-stuck-generating](923-2026-12-07-22-04-06-dw-19-stuck-generating.md) — DW-24: put `queued` back in three test lists whose comments DW-19 made wrong
+- [x] 2026-12-07 [dw-19-stuck-generating](923-2026-12-07-22-04-06-dw-19-stuck-generating.md) — DW-24: put `queued` back in three test lists whose comments DW-19 made wrong (løst 2026-12-07: dw-21-test-gaps, #167)
