@@ -1262,3 +1262,13 @@ Template:
 - **Rationale:** The planning documents should show the scope the app has, and nothing is left to build before the freeze. Keeping BMad's own statuses avoids breaking the tools that read the file.
 - **Consequences:** Until the freeze, only fixes and documentation. If a cut story were built after all, this entry would need a successor.
 - **Trace:** `docs/final-cut-list` branch, [grading check 2026-12-07](grading-checks/2026-12-07.md), D-096, D-100, D-109, D-114
+
+## D-118: A staff user cannot deactivate themselves, and Settings hides Deactivate where the server refuses it
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** A staff user could deactivate themselves: their sessions ended at once and they were locked out until a colleague reactivated them. Setting a status the user already had still wrote a `user.status_change` entry. The Story 2.6 review had rejected changing both, and the unattended deferred-work sweep closed DW-9 on that basis. Neither decision was made by a person. Claude's review of the PRs merged without human review (`docs/loop-pr-review.md`, R1) and the Part 7 hand test (M7.11, F6) brought it up again. The Settings page also kept Deactivate enabled for the last active staff user, which the server always refuses.
+- **Alternatives:** Keep the 2.6 behaviour and record it as accepted; refuse only on the server and keep the buttons; hide only the buttons.
+- **Decision:** Marthe chose to fix R1, F6 and R5. `setStaffStatus` refuses self-deactivation with a plain message (`staffUsers.errors.self`). A status the user already has changes nothing, ends no session and records nothing. Settings shows no Deactivate on the viewer's own row or on the last active staff user's row, which keeps its note. The server still refuses both. The unused `setUserStatus` is removed (R5). This reverses the Story 2.6 review's choice and replaces DW-9's sweep resolution.
+- **Rationale:** One click should not lock an agency user out. The log should record changes, not repeated clicks. The UI should not offer an action the server always refuses. A choice made by an unattended AI session needs a human decision before it stands.
+- **Consequences:** Contacts and clients keep their earlier status behaviour; R1 named only staff users. R2–R4, R6–R9, F7 and F8 are still to be decided.
+- **Trace:** `fix/staff-status-guards`, PR #143; `docs/review-loop-prs`, PR #144; [session log](sessions/2026-12-07-staff-status-guards.md); spec-2-6; DW-9
