@@ -52,5 +52,13 @@
     "eslint-config-next": "16.4.6",
     "typescript": "5.9.3",
     "vitest": "5.1.0"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
+    },
+    "@bundled-es-modules/glob": {
+      "glob": "14.0.8"
+    }
   }
 }
