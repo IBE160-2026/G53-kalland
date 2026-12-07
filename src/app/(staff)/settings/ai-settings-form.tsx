@@ -13,7 +13,9 @@ type Choice = "provider" | "model" | "effort";
 // null. The key input is a password field that is never pre-filled: leaving it empty keeps the saved key,
 // and only "Remove saved key" clears it. The view gives only whether a key is saved and its last 4 characters.
 // Submitted from onSubmit, so React does not reset the choices after a save. The key field is cleared only
-// after a successful save, so a refused key stays for the user to correct.
+// after a successful save, so a refused key stays for the user to correct. The saved message hides once a
+// choice or the key field is edited after the submit, even if the edit is undone, and stays hidden until the
+// next save, so it never claims unsaved edits are saved. "Key removed." stays, as edits do not undo it.
 export function AiSettingsForm({
   view,
   keyMax,
@@ -36,6 +38,7 @@ export function AiSettingsForm({
     effort: view.effort.source === "saved" ? view.effort.value : "",
   });
   const [apiKey, setApiKey] = useState("");
+  const [edited, setEdited] = useState(false);
   // Which form was sent last, so the status line speaks of that one.
   const [last, setLast] = useState<"save" | "remove" | null>(null);
   const errors: Partial<Record<AiSettingsField, string>> = state.fieldErrors ?? {};
@@ -53,11 +56,15 @@ export function AiSettingsForm({
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setLast("save");
+    setEdited(false);
     startTransition(() => formAction(data));
   }
 
   function set(field: Choice) {
-    return (event: { target: { value: string } }) => setValues((current) => ({ ...current, [field]: event.target.value }));
+    return (event: { target: { value: string } }) => {
+      setValues((current) => ({ ...current, [field]: event.target.value }));
+      setEdited(true);
+    };
   }
 
   const errorId = (field: AiSettingsField) => `${id}-${field}-error`;
@@ -85,11 +92,11 @@ export function AiSettingsForm({
         ? removeState.saved === "keyRemoved"
           ? t("keyRemoved")
           : null
-        : state.saved === "key" && view.last4
-          ? t("savedKey", { last4: view.last4 })
-          : state.saved
-            ? t("saved")
-            : null;
+        : !state.saved || edited
+          ? null
+          : state.saved === "key" && view.last4
+            ? t("savedKey", { last4: view.last4 })
+            : t("saved");
 
   const label = (group: "provider" | "model" | "effort", value: string) =>
     t.has(`${group}.options.${value}`) ? t(`${group}.options.${value}`) : value;
@@ -162,7 +169,10 @@ export function AiSettingsForm({
             autoComplete="off"
             spellCheck={false}
             value={apiKey}
-            onChange={(event) => setApiKey(event.target.value)}
+            onChange={(event) => {
+              setApiKey(event.target.value);
+              setEdited(true);
+            }}
             {...errorProps("apiKey")}
           />
           {error("apiKey")}
