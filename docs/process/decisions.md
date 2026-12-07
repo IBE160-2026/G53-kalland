@@ -1253,3 +1253,12 @@ Template:
 - **Consequences:** PRs #134–#138 came from the sweep, and #139 (DW-11) was done by hand. `chore/auto-sweep` and its branch-only commits (the ledger move and the `user_skill_level` line in `_bmad/config.toml`) are never merged. DW-1, DW-2 and the review's new entries DW-12 to DW-15 stay open.
 - **Trace:** PRs #134–#139; session log `sessions/2026-12-07-auto-sweep.md`
 
+## D-117: The final cut list for v1 is recorded before the freeze
+- **Date:** 2026-12-07
+- **Status:** Accepted (completes D-096)
+- **Context:** D-096 drew the cut line on 2026-12-01 and asked for the final cut list to be recorded at the freeze (end of 2026-12-10). By 2026-12-07 every committed and if-time story was merged, and no more stories are planned before the freeze. The grading check of 2026-12-07 found `sprint-status.yaml` still showing the cut stories as plain `backlog` and every epic as `in-progress`.
+- **Alternatives:** Wait until the freeze to record it; add a `cut` status to `sprint-status.yaml` (not one of BMad's statuses, so the status view and bmad-loop would not know it).
+- **Decision:** Record it now, on Marthe's request. Built for v1: the spine and ranks 1–6, 8, 9, 11, 12, 13, 14, 17 and 21 (Stories 3.7, 3.8, 3.9, 4.8, 5.6, 5.7, 6.1, 2.5, 2.6, 3.12, 6.2, 6.3, 5.8, 2.7). Cut, with the PRD fallback: ranks 7, 10, 15, 16, 18, 19, 20, 22 (Stories 3.10, 3.11, 3.13, 3.14, 3.15, 6.4, 6.5, 7.4) and FR-43. In `sprint-status.yaml` the cut stories keep `backlog` with a "cut for v1" comment; epics 1, 2, 4 and 5 are `done`, and epics 3, 6 and 7 stay `in-progress`, marked closed for v1. The PRD, `epics.md` and `project-plan.md` get a final note each.
+- **Rationale:** The planning documents should show the scope the app has, and nothing is left to build before the freeze. Keeping BMad's own statuses avoids breaking the tools that read the file.
+- **Consequences:** Until the freeze, only fixes and documentation. If a cut story were built after all, this entry would need a successor.
+- **Trace:** `docs/final-cut-list` branch, [grading check 2026-12-07](grading-checks/2026-12-07.md), D-096, D-100, D-109, D-114
