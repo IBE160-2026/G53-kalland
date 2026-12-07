@@ -367,3 +367,10 @@ location: src/app/(staff)/upload/actions.test.ts:157, src/modules/images/publish
 severity: low
 reason: Their comments say `queued` is left out because failInterruptedGenerations, run by other test files in parallel, turns every queued image into failed. Since DW-19 the only test that runs it for real does so in a transaction it rolls back, and instrumentation.test.ts mocks it, so no test file changes another's queued rows any more. Put `queued` back in those `it.each` lists and delete the comments.
 status: open
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-d-128-logout-upload-guard.md`
+  summary: No test confirms "Log out anyway" while the `startUpload` Server Action is still pending sends no file.
+  evidence: VG2-1 (review pass 2): the only cancel e2e waits for a file to be sending; the `add` and `pump` cancel checks back each other up, so one regression alone ships no bug.
+- source_spec: `_bmad-output/implementation-artifacts/spec-d-128-logout-upload-guard.md`
+  summary: No test observes that an aborted send after "Log out anyway" updates no row and does not call `router.refresh()`.
+  evidence: VG2-2 (review pass 2): removing the `break` in `pump` keeps every assertion green; only a brief state before the redirect would change.

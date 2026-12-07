@@ -24,7 +24,13 @@
     "tooLong": "Use at most 1024 characters."
   },
   "session": {
-    "logout": "Log out"
+    "logout": "Log out",
+    "logoutWhileUploading": {
+      "title": "Files are still uploading",
+      "body": "{n, plural, one {# file has} other {# files have}} not finished uploading. If you log out now, {n, plural, one {it is} other {they are}} not added to the batch.",
+      "confirm": "Log out anyway",
+      "stay": "Stay on this page"
+    }
   },
   "shell": {
     "skipToContent": "Skip to main content",
