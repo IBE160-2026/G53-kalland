@@ -1272,3 +1272,13 @@ Template:
 - **Rationale:** One click should not lock an agency user out. The log should record changes, not repeated clicks. The UI should not offer an action the server always refuses. A choice made by an unattended AI session needs a human decision before it stands.
 - **Consequences:** Contacts and clients keep their earlier status behaviour; R1 named only staff users. R2–R4, R6–R9, F7 and F8 are still to be decided.
 - **Trace:** `fix/staff-status-guards`, PR #143; `docs/review-loop-prs`, PR #144; [session log](sessions/2026-12-07-staff-status-guards.md); spec-2-6; DW-9
+
+## D-119: Open deferred-work items are fixed by one subagent per item, and e2e is verified one branch at a time
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** Six deferred-work items were open three days before the freeze (DW-1, DW-2, DW-12 to DW-15). Marthe asked to do "each one with sub agents". Claude started six subagents at once, each in its own worktree with its own Compose project name. All test stacks still build the same image tags (`crm-dam-app:local`, `crm-dam-e2e:local`), so a parallel build could replace another stack's image, and the load gave 5-second login timeouts. No parallel e2e result could be trusted.
+- **Alternatives:** One session fixing the items in turn; bundling them in one PR; bmad-loop's unattended sweep (D-109), which had left these items over its bundle limit.
+- **Decision:** One worktree, branch, commit and PR per item, built by a subagent that does not commit. Claude reviews the diffs, re-runs unit and e2e one branch at a time, and opens the PRs only after Marthe's ok. Parallel runs are fine for writing the code and for unit tests; e2e verification is sequential until each stack gets its own image tags. Flaky e2e tests found on the way are recorded (DW-16) instead of retried silently.
+- **Rationale:** Small PRs are easy to review and to trace to a DW item; the human gate before commit keeps D-114's CI-only merging from repeating. Sequential runs gave clean results (284/284) where the parallel ones failed in unrelated tests.
+- **Consequences:** PRs that change the README's test count conflict with each other and must be rebased in merge order. Running e2e stacks side by side needs distinct image tags first (open item).
+- **Trace:** PRs #146–#152; [session log](sessions/2026-12-07-dw-fixes-subagents.md); deferred-work DW-1, DW-2, DW-12–DW-16; D-016, D-109, D-114
