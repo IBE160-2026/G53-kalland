@@ -56,7 +56,6 @@ const STAFF_ONLY: Lists = {
     newContactSetupLink: (tx, actor) => accounts.newContactSetupLink(tx, actor, emilId),
     listContactsForStaff: (_tx, actor) => accounts.listContactsForStaff(actor, nordlysId),
     getContactForStaff: (_tx, actor) => accounts.getContactForStaff(actor, emilId),
-    setUserStatus: (tx, actor) => accounts.setUserStatus(tx, actor, emilId, "inactive"),
     createStaffUser: (tx, actor) => accounts.createStaffUser(tx, actor, { ...contactInput, email: "role-staff@role.example" }),
     updateStaffUser: (tx, actor) => accounts.updateStaffUser(tx, actor, idaId, contactInput),
     setStaffStatus: (tx, actor) => accounts.setStaffStatus(tx, actor, idaId, "inactive"),

@@ -19,8 +19,9 @@ import {
   listActiveStaff,
   listClientsForStaff,
   setClientStatus,
+  setContactStatus,
   setShowCaptions,
-  setUserStatus,
+  setStaffStatus,
   updateClient,
   type ClientInput,
 } from ".";
@@ -31,7 +32,7 @@ describe("status changes need a staff Actor", () => {
   it("throw Forbidden for a contact Actor and change nothing", async () => {
     const { actor: contact } = await loginAs(fixtureUsers.jonas);
     const target = await createTestContact();
-    await expect(setUserStatus(db, contact, target.userId, "inactive")).rejects.toBeInstanceOf(Forbidden);
+    await expect(setContactStatus(db, contact, target.userId, "inactive")).rejects.toBeInstanceOf(Forbidden);
     await expect(setClientStatus(db, contact, target.clientId, "inactive")).rejects.toBeInstanceOf(Forbidden);
     expect((await getUser(target.userId)).status).toBe("active");
   });
@@ -39,14 +40,14 @@ describe("status changes need a staff Actor", () => {
   it("succeed for a staff Actor", async () => {
     const { actor: staff } = await loginAs(fixtureUsers.ida);
     const target = await createTestContact();
-    await setUserStatus(db, staff, target.userId, "inactive");
+    await setContactStatus(db, staff, target.userId, "inactive");
     expect((await getUser(target.userId)).status).toBe("inactive");
   });
 
   it("throw NotFound for an unknown id", async () => {
     const { actor: staff } = await loginAs(fixtureUsers.ida);
     const unknown = "019ab0c0-0000-7000-8000-00000000dead";
-    await expect(setUserStatus(db, staff, unknown, "inactive")).rejects.toBeInstanceOf(NotFound);
+    await expect(setContactStatus(db, staff, unknown, "inactive")).rejects.toBeInstanceOf(NotFound);
     await expect(setClientStatus(db, staff, unknown, "inactive")).rejects.toBeInstanceOf(NotFound);
   });
 });
@@ -217,7 +218,7 @@ describe("createClientAsStaff", () => {
   it("refuses an inactive staff user as account manager", async () => {
     const staff = await staffActor();
     const inactive = await createTestStaff();
-    await setUserStatus(db, staff, inactive, "inactive");
+    await setStaffStatus(db, staff, inactive, "inactive");
     const input = await validInput({ accountManagerId: inactive });
     await expect(createClientAsStaff(db, staff, input, crypto.randomUUID())).rejects.toEqual(
       new Validation("clients.errors.accountManager"),
@@ -292,7 +293,7 @@ describe("client reads for staff", () => {
   it("listActiveStaff lists active staff users only", async () => {
     const staff = await staffActor();
     const inactive = await createTestStaff(`Inactive ${crypto.randomUUID()}`);
-    await setUserStatus(db, staff, inactive, "inactive");
+    await setStaffStatus(db, staff, inactive, "inactive");
     const listed = await listActiveStaff();
     const names = listed.map((user) => user.name);
     expect(names).toEqual(expect.arrayContaining([fixtureUsers.ida.name, fixtureUsers.per.name]));

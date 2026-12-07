@@ -11,7 +11,7 @@ import {
   newContactSetupLink,
   setClientStatus,
   setContactStatus,
-  setUserStatus,
+  setStaffStatus,
   updateClient,
   updateContact,
   type ClientInput,
@@ -462,9 +462,9 @@ describe("client, contact and user actions", () => {
     expect(await entriesFor(contact.userId)).toEqual([]);
   });
 
-  it("records a user status change", async () => {
+  it("records a staff status change", async () => {
     const userId = await createTestStaff("Activity Target");
-    await setUserStatus(db, staff, userId, "inactive");
+    await setStaffStatus(db, staff, userId, "inactive");
     expect(await onlyEntry(userId, "user.status_change")).toMatchObject({ subjectType: "user", clientId: null, label: "Activity Target" });
   });
 

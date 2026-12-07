@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
 import { loginAttempts, sessions } from "@/db/schema";
 import { DEMO_PASSWORD, fixtureUsers } from "@/db/seed/fixture";
-import { createUser, setUserStatus } from "@/modules/accounts";
+import { createUser, setContactStatus } from "@/modules/accounts";
 import { normaliseEmail } from "@/modules/shared/email";
 import { Forbidden, Locked, Validation } from "@/modules/shared/errors";
 import { createTestClient, createTestContact, FACTORY_PASSWORD } from "@/test/factories";
@@ -144,7 +144,7 @@ describe("login delay (NFR-2b)", () => {
   it("does not count or clear on a correct password for an inactive account", async () => {
     const contact = await createTestContact();
     const { actor: staff } = await loginAs(fixtureUsers.per);
-    await setUserStatus(db, staff, contact.userId, "inactive");
+    await setContactStatus(db, staff, contact.userId, "inactive");
     await failTimes(contact.email, 3);
     await expect(login(contact.email, FACTORY_PASSWORD, later(3 * SECOND))).rejects.toEqual(new Forbidden("login.inactive"));
     expect(await attemptRows(contact.email)).toHaveLength(3);

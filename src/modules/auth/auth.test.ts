@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
 import { credentials, sessions, users } from "@/db/schema";
 import { DEMO_PASSWORD, fixtureUsers } from "@/db/seed/fixture";
-import { createUser, setClientStatus, setUserStatus } from "@/modules/accounts";
+import { createUser, setClientStatus, setContactStatus } from "@/modules/accounts";
 import { Forbidden, Validation } from "@/modules/shared/errors";
 import { createTestClient, createTestContact, FACTORY_PASSWORD } from "@/test/factories";
 import { loginAs } from "@/test/login-as";
@@ -151,7 +151,7 @@ describe("resolveSession", () => {
     const { actor: staff } = await loginAs(fixtureUsers.per);
     const { token } = await login(contact.email, FACTORY_PASSWORD, t0);
 
-    await setUserStatus(db, staff, contact.userId, "inactive");
+    await setContactStatus(db, staff, contact.userId, "inactive");
     expect(await resolveSession(token, later(1000))).toEqual({ status: "inactive" });
     expect(await sessionRow(token)).toBeUndefined();
     await expect(login(contact.email, FACTORY_PASSWORD)).rejects.toEqual(new Forbidden("login.inactive"));

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
 import { sessions } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
-import { setClientStatus, setUserStatus } from "@/modules/accounts";
+import { setClientStatus, setContactStatus } from "@/modules/accounts";
 import { createTestContact, FACTORY_PASSWORD } from "@/test/factories";
 import { loginAs } from "@/test/login-as";
 import { SESSION_COOKIE } from "./cookies";
@@ -85,7 +85,7 @@ describe("requireStaff and requireContact", () => {
     const contact = await createTestContact();
     const { actor: staff } = await loginAs(fixtureUsers.per);
     const { token } = await login(contact.email, FACTORY_PASSWORD);
-    await setUserStatus(db, staff, contact.userId, "inactive");
+    await setContactStatus(db, staff, contact.userId, "inactive");
     holdCookie(token);
     await expect(requireContact()).rejects.toThrow("redirect:/login?reason=inactive");
   });
@@ -116,7 +116,7 @@ describe("requireUser", () => {
     const contact = await createTestContact();
     const { actor: staff } = await loginAs(fixtureUsers.per);
     const { token } = await login(contact.email, FACTORY_PASSWORD);
-    await setUserStatus(db, staff, contact.userId, "inactive");
+    await setContactStatus(db, staff, contact.userId, "inactive");
     holdCookie(token);
     await expect(requireUser()).rejects.toThrow("redirect:/login?reason=inactive");
   });
@@ -134,7 +134,7 @@ describe("currentActor", () => {
     const contact = await createTestContact();
     const { actor: staff } = await loginAs(fixtureUsers.per);
     const { token } = await login(contact.email, FACTORY_PASSWORD);
-    await setUserStatus(db, staff, contact.userId, "inactive");
+    await setContactStatus(db, staff, contact.userId, "inactive");
     holdCookie(token);
     await expect(currentActor()).rejects.toThrow("redirect:/login?reason=inactive");
   });

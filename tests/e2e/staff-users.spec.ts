@@ -6,7 +6,8 @@ import { message } from "./messages.ts";
 // Settings → Staff users (Story 2.6, FR-3, FR-4, FR-5): staff add a colleague, who sets a password from the
 // copied setup link and lands on the staff pages; deactivating refuses the colleague's next request, and
 // reactivating lets them log in. Never deactivates the seeded Ida or Per, whom other tests log in as. The
-// last-active rule (S9) is tested in the accounts module, on a tenant of its own. Runs in the "app" project.
+// last-active rule (S9) and the refusal to deactivate yourself are tested in the accounts module, the
+// last-active rule on a tenant of its own. Runs in the "app" project.
 
 test("staff add a colleague who sets a password from the link; deactivating refuses them and reactivating lets them back in", async ({ page, browser }) => {
   // The test origin is not a secure context, so the browser has no Clipboard API; stand in for it.
@@ -20,6 +21,9 @@ test("staff add a colleague who sets a password from the link; deactivating refu
   const main = page.getByRole("main");
   const section = main.getByRole("region", { name: message("staffUsers.title") });
   await expect(section.getByText(message("staffUsers.you", { name: fixtureUsers.ida.name }))).toBeVisible();
+  // Nobody deactivates themselves: Ida's own row offers no Deactivate, Per's does.
+  await expect(section.getByRole("button", { name: message("staffUsers.deactivateLabel", { name: fixtureUsers.ida.name }) })).toHaveCount(0);
+  await expect(section.getByRole("button", { name: message("staffUsers.deactivateLabel", { name: fixtureUsers.per.name }) })).toBeVisible();
 
   await section.getByRole("link", { name: message("staffUsers.add") }).click();
   await expect(page).toHaveURL(/\/settings\/staff\/new$/);

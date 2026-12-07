@@ -41,6 +41,8 @@ export {
   setStaffStatus,
   STAFF_EMAIL_TAKEN,
   STAFF_FIELD_ERRORS,
+  STAFF_LAST_ACTIVE,
+  STAFF_SELF_DEACTIVATE,
   updateStaffUser,
   type StaffField,
   type StaffInput,
@@ -52,8 +54,6 @@ export {
   getUser,
   listActiveStaff,
   setShowCaptions,
-  setUserStatus,
-  STAFF_LAST_ACTIVE,
   type NewUser,
   type User,
 } from "./users";

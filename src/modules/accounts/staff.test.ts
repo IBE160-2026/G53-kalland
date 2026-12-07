@@ -15,9 +15,9 @@ import {
   listStaffUsers,
   newStaffSetupLink,
   setStaffStatus,
-  setUserStatus,
   STAFF_EMAIL_TAKEN,
   STAFF_LAST_ACTIVE,
+  STAFF_SELF_DEACTIVATE,
   updateStaffUser,
   type StaffInput,
 } from ".";
@@ -147,17 +147,32 @@ describe("setStaffStatus", () => {
   it("refuses to deactivate the last active staff user of a tenant, and never refuses reactivation", async () => {
     const [a, b] = await tenantWithTwoStaff();
     await setStaffStatus(db, staffActor(a), b, "inactive");
-    await expect(setStaffStatus(db, staffActor(a), a, "inactive")).rejects.toThrow(new Conflict(STAFF_LAST_ACTIVE));
+    await expect(setStaffStatus(db, ida, a, "inactive")).rejects.toThrow(new Conflict(STAFF_LAST_ACTIVE));
     expect((await getUser(a)).status).toBe("active");
     await setStaffStatus(db, staffActor(a), b, "active");
     expect((await getUser(b)).status).toBe("active");
   });
 
-  it("setUserStatus refuses the last active staff user too", async () => {
-    const [a, b] = await tenantWithTwoStaff();
-    await setUserStatus(db, staffActor(a), b, "inactive");
-    await expect(setUserStatus(db, staffActor(a), a, "inactive")).rejects.toThrow(new Conflict(STAFF_LAST_ACTIVE));
-    expect((await getUser(a)).status).toBe("active");
+  it("refuses a staff user deactivating themselves, in any letter case of the id, and changes and records nothing", async () => {
+    const { userId, email } = await staffWithPassword("Self Staff");
+    const { token } = await login(email, FACTORY_PASSWORD);
+    const self = staffActor(userId);
+    await expect(setStaffStatus(db, self, userId, "inactive")).rejects.toThrow(new Conflict(STAFF_SELF_DEACTIVATE));
+    await expect(setStaffStatus(db, self, userId.toUpperCase(), "inactive")).rejects.toThrow(new Conflict(STAFF_SELF_DEACTIVATE));
+    expect((await getUser(userId)).status).toBe("active");
+    expect((await resolveSession(token, new Date())).status).toBe("active");
+    expect(await entries(userId, "user.status_change")).toEqual([]);
+  });
+
+  it("changes and records nothing when the user already has the status", async () => {
+    const { userId, email } = await staffWithPassword("Unchanged Status");
+    const { token } = await login(email, FACTORY_PASSWORD);
+    await setStaffStatus(db, ida, userId, "active");
+    expect((await resolveSession(token, new Date())).status).toBe("active");
+    await setStaffStatus(db, ida, userId, "inactive");
+    await setStaffStatus(db, ida, userId, "inactive");
+    expect((await getUser(userId)).status).toBe("inactive");
+    expect(await entries(userId, "user.status_change")).toHaveLength(1);
   });
 
   it("lets exactly one of two parallel mutual deactivations succeed, so one staff user stays active", async () => {
