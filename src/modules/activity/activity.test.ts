@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
 import { actionLog, images, licences } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
+import { DEFAULT_TENANT_ID } from "@/db/tenant";
 import {
   createClientAsStaff,
   createContact,
@@ -527,7 +528,25 @@ describe("listActions", () => {
     ]);
     expect((await listActions(staff, { actorId: actor.userId, limit: 1 })).map((entry) => entry.action)).toEqual(["image.archive"]);
     expect((await listActions(staff, { subjectId: first })).map((entry) => entry.action)).toEqual(["image.archive", "image.publish"]);
-    expect((await listActions(staff)).length).toBeLessThanOrEqual(50);
+  });
+
+  it("returns the newest 50 entries when no limit is given", async () => {
+    // An actor id of its own, so no entry another test file records can show up or push one out.
+    const actorId = crypto.randomUUID();
+    const base = Date.now();
+    await db.insert(actionLog).values(
+      Array.from({ length: 55 }, (_, n) => ({
+        tenantId: DEFAULT_TENANT_ID,
+        actorId,
+        action: "image.publish" as const,
+        subjectType: "image",
+        subjectId: crypto.randomUUID(),
+        label: `Entry ${n}`,
+        createdAt: new Date(base - n * 1000),
+      })),
+    );
+    const listed = await listActions(staff, { actorId });
+    expect(listed.map((entry) => entry.label)).toEqual(Array.from({ length: 50 }, (_, n) => `Entry ${n}`));
   });
 
   it("refuses a limit outside 1–200 and an id that is not a UUID", async () => {
