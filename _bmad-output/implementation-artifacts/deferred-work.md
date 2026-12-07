@@ -352,7 +352,7 @@ resolution: fixed on fix/dw-21-test-gaps (spec-dw-21-test-gaps.md): (1) the Lice
 origin: review of the loop PRs, 2026-12-07 (docs/loop-pr-review.md, R4); accepted for v1 by D-126
 location: src/modules/downloads/client-zip.ts:20-25
 severity: low
-reason: Every copy is built with ExifTool inside the transaction, and all copy streams stay open until the ZIP is written. While it runs, the same client's checkouts and free downloads wait. The 200-image cap bounds the wait. After v1, check access and grant inside the lock, then build the copies outside it, keeping the ZIP all or nothing.
+reason: Every copy is built with ExifTool inside the transaction, and all copy streams stay open until the ZIP is written. While it runs, the same client's checkouts and free downloads are refused as busy (security review S1, D-133), which makes the after-v1 fix more valuable. The 200-image cap bounds the wait. After v1, check access and grant inside the lock, then build the copies outside it, keeping the ZIP all or nothing.
 status: open
 
 ### DW-23: A Library save whose only change is a keyword the image already has still bumps the version and records a metadata entry.

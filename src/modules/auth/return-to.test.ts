@@ -12,6 +12,11 @@ it.each([
 it.each([
   "//evil.com",
   "//evil.com/library",
+  // Dot segments that normalise to "//evil.com" (security review S2).
+  "/.//evil.com",
+  "/..//evil.com",
+  "/a/..//evil.com",
+  "/%2e//evil.com",
   "https://x",
   "http://localhost:3000/library",
   "/\\evil.com",

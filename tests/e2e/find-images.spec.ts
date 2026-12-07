@@ -121,6 +121,21 @@ test("a download of an image no longer available shows the not-found message and
   expect(downloads).toBe(0);
 });
 
+test("a download refused as busy shows the busy message and saves no file (AD-19, security review S1)", async ({ page }) => {
+  await page.route("**/api/images/*/client-copy", (route) =>
+    route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "errors.downloadBusy" }) }),
+  );
+  let downloads = 0;
+  page.on("download", () => {
+    downloads += 1;
+  });
+  await tile(page, A4).click();
+  const panel = page.getByRole("region", { name: A4 });
+  await panel.getByRole("button", { name: "Download" }).click();
+  await expect(panel.getByRole("alert")).toHaveText("Another download or checkout for your organisation is in progress. Try again in a moment.");
+  expect(downloads).toBe(0);
+});
+
 test("a free image's panel shows Free, no tick, and the terms note whose link opens the terms", async ({ page }) => {
   await expect(tile(page, A1)).toContainText("Free");
   await tile(page, A1).click();
