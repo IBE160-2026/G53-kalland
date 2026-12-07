@@ -57,7 +57,7 @@ describe("zipEntryNames", () => {
       "_nul.jpg",
       "_Com1.tar.gz",
       "_LPT9.png",
-      "_aux.",
+      "_aux",
       "_CON (2)",
     ]);
     expect(zipEntryNames(["prn.pdf", "com5", "COM\u00b9.jpg", "lpt\u00b3", "conout$", "CONIN$.txt"])).toEqual([
@@ -68,6 +68,37 @@ describe("zipEntryNames", () => {
       "_conout$",
       "_CONIN$.txt",
     ]);
+  });
+
+  it("removes dots and spaces at the end of the name and before the extension, as Windows does", () => {
+    expect(zipEntryNames(["photo.", "photo .jpg", "scan. . ", "a. .png", "photo.jpg.", ".profile."])).toEqual([
+      "photo",
+      "photo.jpg",
+      "scan",
+      "a.png",
+      "photo (2).jpg",
+      ".profile",
+    ]);
+  });
+
+  it("keeps a name whose part before the extension is only dots and spaces, and names one left empty image", () => {
+    expect(zipEntryNames([". .jpg", "  .. .png", ". . .", ".jpg ."])).toEqual([". .jpg", ".. .png", "image", ".jpg"]);
+  });
+
+  it("numbers a name that only differs by a trailing dot or space from another, case-insensitively", () => {
+    expect(zipEntryNames(["photo", "photo.", "Photo "])).toEqual(["photo", "photo (2)", "Photo (3)"]);
+    expect(zipEntryNames(["photo .jpg", "PHOTO.jpg", "photo (2).jpg"])).toEqual(["photo.jpg", "PHOTO (3).jpg", "photo (2).jpg"]);
+  });
+
+  it("catches a device name after removing dots and spaces", () => {
+    expect(zipEntryNames(["aux.", "CON .jpg", "nul . .png", "CON .tar.gz", "com1 "])).toEqual([
+      "_aux",
+      "_CON.jpg",
+      "_nul.png",
+      "_CON .tar.gz",
+      "_com1",
+    ]);
+    expect(zipEntryNames(["CON .jpg", "_CON.jpg"])).toEqual(["_CON.jpg", "_CON (2).jpg"]);
   });
 
   it("leaves names that only start like a device name as they are", () => {
