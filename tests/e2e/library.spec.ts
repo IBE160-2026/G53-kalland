@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureUsers } from "../../src/db/seed/fixture.ts";
-import { buyThroughCart, chooseOption as choose, createClientWithContact, loginAs, publishPaidImage } from "./helpers.ts";
+import { buyThroughCart, chooseOption as choose, createClientWithContact, expectDescribedBy, loginAs, publishPaidImage } from "./helpers.ts";
 import { message } from "./messages.ts";
 import { makePng } from "./png.ts";
 
@@ -259,6 +259,11 @@ test("refused values are shown under their fields, all at once, and nothing is s
   await expect(panel.getByText("Alt text can be at most 250 characters.", { exact: true })).toBeVisible();
   await expect(panel.getByText("Latitude must be between -90 and 90.", { exact: true })).toBeVisible();
   await expect(panel.getByLabel("Alt text")).toHaveValue("a".repeat(251));
+  await expectDescribedBy(
+    panel.getByLabel("Alt text"),
+    panel.getByText("Describe the image for someone who cannot see it. At most 250 characters.", { exact: true }),
+    panel.getByText("Alt text can be at most 250 characters.", { exact: true }),
+  );
   await expect(panel.getByText("Unsaved changes (3 fields)")).toBeVisible();
   await expect(panel.getByRole("status")).toHaveText("");
 

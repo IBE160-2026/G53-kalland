@@ -66,7 +66,7 @@ export function LicenceFilters({ filters, clients }: { filters: LicenceLogFilter
           data-size="sm"
           value={shown.to ?? ""}
           onChange={(event) => setOne("to", event.target.value)}
-          {...(shown.rangeInverted ? { "aria-invalid": true as const, "aria-describedby": errorId } : {})}
+          {...(shown.rangeInverted ? { "aria-invalid": true as const } : {})}
         />
         {shown.rangeInverted && <ValidationMessage id={errorId}>{t("filter.rangeInverted")}</ValidationMessage>}
       </Field>

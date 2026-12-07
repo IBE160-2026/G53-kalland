@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureClients, fixtureUsers } from "../../src/db/seed/fixture.ts";
-import { addClient, addContact, fillLogin, loginAs } from "./helpers.ts";
+import { addClient, addContact, expectDescribedBy, fillLogin, loginAs } from "./helpers.ts";
 import { message } from "./messages.ts";
 
 // Story 2.1: staff create and manage clients (FR-1, FR-5, S2).
@@ -50,6 +50,13 @@ test("an invalid org number and billing email show inline errors, keep the value
   await expect(page.getByText("Enter a valid org number: nine digits, for example 921 456 786.")).toBeVisible();
   await expect(page.getByText("Enter a valid email address, for example faktura@example.com.")).toBeVisible();
   await expect(page.getByLabel("Org number (optional)")).toHaveAttribute("aria-invalid", "true");
+  // Each refused field is described by its hint and its error, each once (DW-14).
+  await expectDescribedBy(
+    page.getByLabel("Org number (optional)"),
+    page.getByText("Nine digits, for example 921 456 786.", { exact: true }),
+    page.getByText("Enter a valid org number: nine digits, for example 921 456 786.", { exact: true }),
+  );
+  await expectDescribedBy(page.getByLabel("Billing email"), page.getByText("Enter a valid email address, for example faktura@example.com.", { exact: true }));
   // Save was disabled while the action ran; focus goes to the first invalid field, not back to the page (Story 7.1).
   await expect(page.getByLabel("Org number (optional)")).toBeFocused();
   await expect(page.getByLabel("Name")).toHaveValue(name);
@@ -201,6 +208,11 @@ test("a duplicate email shows an inline error, keeps the values and saves nothin
 
   await expect(page.getByText("This email is already used by another user.")).toBeVisible();
   await expect(page.getByLabel("Email")).toHaveAttribute("aria-invalid", "true");
+  await expectDescribedBy(
+    page.getByLabel("Email"),
+    page.getByText("The contact logs in with this email.", { exact: true }),
+    page.getByText("This email is already used by another user.", { exact: true }),
+  );
   await expect(page.getByLabel("Email")).toBeFocused();
   await expect(page.getByLabel("Name")).toHaveValue("Copy of Ida");
   await expect(page).toHaveURL(/\/contacts\/new$/);
@@ -313,6 +325,11 @@ test("UJ-4: staff onboard a client with two contacts; a contact sets a password 
   await ola.getByRole("button", { name: "Set password" }).click();
   await expect(ola.getByText("Use at least 12 characters.")).toBeVisible();
   await expect(ola.getByLabel("New password")).toHaveAttribute("aria-invalid", "true");
+  await expectDescribedBy(
+    ola.getByLabel("New password"),
+    ola.getByText("At least 12 characters.", { exact: true }),
+    ola.getByText("Use at least 12 characters.", { exact: true }),
+  );
 
   const password = "ola-sets-a-long-password";
   await ola.getByLabel("New password").fill(password);

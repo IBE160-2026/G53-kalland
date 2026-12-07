@@ -1,7 +1,7 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { fixtureUsers } from "../../src/db/seed/fixture.ts";
 import { breakSavedAiKey } from "./db.ts";
-import { firstName, get, loginAs } from "./helpers.ts";
+import { expectDescribedBy, firstName, get, loginAs } from "./helpers.ts";
 import { message } from "./messages.ts";
 
 // Settings → AI (Story 6.3, FR-39, SC-12): the saved key never reaches the browser; the page holds only its
@@ -12,19 +12,6 @@ const KEY = `sk-ant-e2e-${crypto.randomUUID()}-QRST`;
 
 // Each Settings section has its own status line.
 const aiStatus = (page: Page) => page.getByRole("region", { name: message("settings.ai.title") }).getByRole("status");
-
-// The ids in a control's aria-describedby, sorted, so a repeated id shows up as a second entry.
-async function describedBy(control: Locator): Promise<string[]> {
-  return ((await control.getAttribute("aria-describedby")) ?? "").split(/\s+/).filter(Boolean).sort();
-}
-
-// Designsystemet's <ds-field> writes aria-describedby in the browser only, after the DOM changes, so it is
-// polled: the control is described by exactly these elements (its hint, and its error if refused), each once.
-async function expectDescribedBy(control: Locator, ...descriptions: Locator[]) {
-  for (const description of descriptions) await expect(description).toHaveAttribute("id", /\S/);
-  const ids = await Promise.all(descriptions.map(async (description) => (await description.getAttribute("id")) ?? ""));
-  await expect.poll(() => describedBy(control)).toEqual(ids.sort());
-}
 
 test("staff save a key from the account menu, and the page and the save response hold only its last 4 characters", async ({ page }) => {
   await loginAs(page, fixtureUsers.ida);

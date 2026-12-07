@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { fixtureUsers, type FixtureUser } from "../../src/db/seed/fixture.ts";
-import { chooseOption, loginAs, publishPaidImage } from "./helpers.ts";
+import { chooseOption, expectDescribedBy, loginAs, publishPaidImage } from "./helpers.ts";
 import { message } from "./messages.ts";
 import { makeDamagedPng, makePng } from "./png.ts";
 
@@ -586,6 +586,11 @@ test("invalid alt text, dates and positions are refused inline, keep the typed t
   await expect(panel.getByText("Alt text can be at most 250 characters.", { exact: true })).toBeVisible();
   await expect(altText).toHaveValue(tooLong);
   await expect(altText).toHaveAttribute("aria-invalid", "true");
+  await expectDescribedBy(
+    altText,
+    panel.getByText("Describe the image for someone who cannot see it. At most 250 characters.", { exact: true }),
+    panel.getByText("Alt text can be at most 250 characters.", { exact: true }),
+  );
 
   await panel.getByLabel("Date taken").fill("2026-02-30");
   await panel.getByLabel("Date taken").blur();

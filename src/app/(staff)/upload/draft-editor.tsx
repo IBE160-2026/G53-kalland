@@ -201,8 +201,9 @@ export function DraftEditor({ draft, editable, ref }: { draft: DraftFields; edit
 
   const ids = (name: string) => ({ input: `${id}-${name}`, error: `${id}-${name}-error` });
 
+  // <Field> links its Field.Description and ValidationMessage to the control's aria-describedby itself.
   function errorProps(name: DraftFieldErrorKey) {
-    return errors[name] ? { "aria-invalid": true as const, "aria-describedby": ids(name).error } : {};
+    return errors[name] ? { "aria-invalid": true as const } : {};
   }
 
   function error(name: DraftFieldErrorKey) {

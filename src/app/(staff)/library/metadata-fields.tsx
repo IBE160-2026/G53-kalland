@@ -77,8 +77,9 @@ export function MetadataFields({
   const changed = (name: keyof MetadataValues) => values[name] !== initial[name];
   const positionChanged = changed("latitude") || changed("longitude");
 
+  // <Field> links its Field.Description and ValidationMessage to the control's aria-describedby itself.
   function errorProps(name: DraftFieldErrorKey) {
-    return errors[name] ? { "aria-invalid": true as const, "aria-describedby": ids(name).error } : {};
+    return errors[name] ? { "aria-invalid": true as const } : {};
   }
 
   function error(name: DraftFieldErrorKey) {

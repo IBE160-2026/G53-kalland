@@ -73,7 +73,7 @@ export function ContactForm({
           value={values[name]}
           onChange={(event) => setValues((current) => ({ ...current, [name]: event.target.value }))}
           {...inputProps}
-          {...(message ? { "aria-invalid": true as const, "aria-describedby": errorId } : {})}
+          {...(message ? { "aria-invalid": true as const } : {})}
         />
         {message && <ValidationMessage id={errorId}>{tRoot(message)}</ValidationMessage>}
       </Field>
