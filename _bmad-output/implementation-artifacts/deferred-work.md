@@ -308,4 +308,19 @@ origin: test runs of the DW fixes, 2026-12-07 (local runs for DW-14, CI for #150
 location: tests/e2e/upload.spec.ts:733, tests/e2e/library.spec.ts:417, tests/e2e/walls.spec.ts:99
 severity: low
 reason: Each failed once on 2026-12-07 and passed on a rerun of the same code. upload.spec.ts:733 ("a draft that is still generating is read-only…", CI attempt 2 of #150) and library.spec.ts:417 ("a generating image: access is editable…", DW-14's first local run) assume a "slow" file is still generating when a second page opens, but the mock only waits SLOW_EXTRA_MS (9 s, src/modules/ai/providers/mock.ts:13) longer, so on a slow runner generation finishes first and "Generating" or the row's thumbnail is never seen. walls.spec.ts:99 (CI attempt 1 of #150) closes a tile with Space and found focus "inactive" instead of on the tile after 5 s. Fix the first two by holding the mock in generating until the test releases it, instead of relying on a delay; look into the focus return after Space for the third.
+status: done 2026-12-07
+resolution: the mock's `slow` delay is replaced by a hold the test controls (spec-dw-16-flaky-e2e.md): a file named `hold-<token>…` stays generating until the mock generates `release-<token>…` (uploaded by the test in a second batch), capped at 30 s, so both tests see Generating however slow the runner is. The second tab also reloads until the server has stored the file and shows it as Generating: the Upload page shows Generating once the bytes are sent, a moment before the server row leaves `uploading`, which the 9 s delay used to hide. 30 of 30 repeated runs passed with 5 workers. The third test, walls.spec.ts:99, was split off as DW-17 by Marthe's choice: no cause was found by reading the code.
+
+### DW-17: The 1024 px wall test found focus off the tile after Space closed it, once in CI.
+origin: split from DW-16 on 2026-12-07 (spec-dw-16-flaky-e2e.md)
+location: tests/e2e/walls.spec.ts:99, src/app/_components/wall/wall.tsx
+severity: low
+reason: CI attempt 1 of #150 found focus "inactive" instead of on the tile 5 s after Space closed its inline details; the rerun passed. Reading wall.tsx, client-wall.tsx, link-button-keys.ts and every .focus() call in src/app found no cause: the tile is not remounted on close, and the Wall's effect returns focus to it when focus falls to body. playwright.config.ts keeps no trace, so CI shows only the error line. Next time it fails, run it in the e2e stack with `npx playwright test tests/e2e/walls.spec.ts -g "closes with Space" --repeat-each 30 --trace retain-on-failure` and read the trace.
+status: open
+
+### DW-18: The Licences ZIP test after Back navigation fails now and then with no code change.
+origin: final verification of DW-16, 2026-12-07 (also failed once locally on 2026-12-07, staff-status-guards session)
+location: tests/e2e/checkout.spec.ts:308 ("a contact downloads both bought images as one ZIP, and ticked ones from the Licences tab")
+severity: low
+reason: "Download 2 selected as ZIP" was not found within 5 s after the browser restored the ticked checkboxes on Back (the DW-7 behaviour); the same code passed in the full run before and on the rerun of 2026-12-07. Pre-existing, not caused by DW-16. Run it with --repeat-each and --trace retain-on-failure to find the window.
 status: open
