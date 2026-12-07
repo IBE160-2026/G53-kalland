@@ -239,3 +239,6 @@
 - [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — DW-21: test gaps from the pre-freeze review (Licences tab revoked check, Login action, readEmbeddedMetadata guards, discardDraft file error)
 - [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — R7: move `MAX_ZIP_IMAGES` into the downloads module
 - [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — DW-20: the staff copy keeps the original's leftover date and place tags (after the freeze)
+- [ ] 2026-12-07 [npm-audit-fix](926-2026-12-07-18-27-38-npm-audit-fix.md) — remove the npm overrides (esbuild under @esbuild-kit/core-utils, glob under @bundled-es-modules/glob) when upstream no longer needs them (D-122)
+- [ ] 2026-12-07 [npm-audit-fix](926-2026-12-07-18-27-38-npm-audit-fix.md) — run /security-review on the pre-freeze review's fix branch and a whole-app security pass (access rules, auth, upload paths, AI key) before the 12-10 freeze
+- [ ] 2026-12-07 [npm-audit-fix](926-2026-12-07-18-27-38-npm-audit-fix.md) — README test count is stale (says 1397 Vitest tests, there are 1403)
