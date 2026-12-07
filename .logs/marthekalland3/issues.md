@@ -69,7 +69,7 @@
 - [ ] 2026-11-23 [1-3-staff-and-client-shells](977-2026-11-23-13-19-17-1-3-staff-and-client-shells.md) — add a CI check that the committed theme CSS matches `designsystemet.config.json`
 - [ ] 2026-11-23 [1-3-staff-and-client-shells](977-2026-11-23-13-19-17-1-3-staff-and-client-shells.md) — decide whether `designsystemet.config.json` may stay in the repo root (CLAUDE.md: no loose files in root)
 - [x] 2026-11-23 [1-5-ai-metadata-mock-provider](975-2026-11-23-15-44-45-1-5-ai-metadata-mock-provider.md) — check story 1.5 by hand as Ida with `docker compose up --build` (placeholder title; `fail-x.jpg` ends Failed) (løst 2026-12-05: [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md))
-- [ ] 2026-11-23 [1-5-ai-metadata-mock-provider](975-2026-11-23-15-44-45-1-5-ai-metadata-mock-provider.md) — rare Vitest flake: `failInterruptedGenerations` in the restart tests can fail another file's freshly `queued` upload
+- [x] 2026-11-23 [1-5-ai-metadata-mock-provider](975-2026-11-23-15-44-45-1-5-ai-metadata-mock-provider.md) — rare Vitest flake: `failInterruptedGenerations` in the restart tests can fail another file's freshly `queued` upload (løst 2026-12-07: dw-19-stuck-generating, #165)
 - [ ] 2026-11-23 [1-5-ai-metadata-mock-provider](975-2026-11-23-15-44-45-1-5-ai-metadata-mock-provider.md) — test that a reloaded `queued`/`generating` upload row shows Failed (deferred-work.md; with stories 3.1/3.11)
 - [x] 2026-11-23 [1-6-publish-with-visibility-and-price](974-2026-11-23-16-27-30-1-6-publish-with-visibility-and-price.md) — check story 1.6 by hand as Ida: upload, Restricted + Paid, publish; tile shows the client name and "90 USD" (løst 2026-12-05: [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md))
 - [ ] 2026-11-23 [1-6-publish-with-visibility-and-price](974-2026-11-23-16-27-30-1-6-publish-with-visibility-and-price.md) — e2e test for retrying after a stale Save changes in the Library panel (deferred-work.md)
@@ -217,7 +217,7 @@
 - [x] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — `details` column (D-112) is not on `main`: 0017 merged without it; decide on a new migration 0020 or dropping it (uncommitted in `../g53-kalland-auto-loop`) (løst 2026-12-07)
 - [x] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — README cut table still lists rank 12 FR-20 Discarding drafts as not built, though 3.12 is merged (løst 2026-12-07)
 - [x] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — `deferred-work.md` DW-3 status says "D-111"; the right ID is D-114 (løst 2026-12-07)
-- [ ] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — flaky unit race: `failInterruptedGenerations` can hit any test that creates a `queued` image; check other tests for it (fixed in `upload/actions.test.ts`, #131)
+- [x] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — flaky unit race: `failInterruptedGenerations` can hit any test that creates a `queued` image; check other tests for it (fixed in `upload/actions.test.ts`, #131) (løst 2026-12-07: dw-19-stuck-generating, #165)
 - [x] 2026-12-07 [auto-sweep](932-2026-12-07-07-52-50-auto-sweep.md) — DW-1 and DW-2 (action-log tests) still open in deferred-work.md; over the sweep's 5-bundle limit (løst 2026-12-07)
 - [x] 2026-12-07 [auto-sweep](932-2026-12-07-07-52-50-auto-sweep.md) — DW-12 to DW-15 (review deferrals from the sweep) open in deferred-work.md (løst 2026-12-07)
 - [ ] 2026-12-07 [auto-sweep](932-2026-12-07-07-52-50-auto-sweep.md) — `user_skill_level` missing from `_bmad/config.toml` on `main`; a future bmad-loop run needs it
@@ -235,7 +235,7 @@
 - [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — after the freeze: restore the queued cases in publish.test.ts, discard.test.ts and upload/actions.test.ts
 - [x] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — run the narrow code review (access rules, checkout/licences/ZIP, auth, upload path) at high effort before the 12-10 freeze (løst 2026-12-07)
 - [x] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — decide A1–A4 and the R3 addition in `docs/pre-freeze-review.md` (accepted risk, D-entries) (løst 2026-12-07: D-124–D-126)
-- [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — DW-19: an image stays `generating` after a restart within the 60 s lease
+- [x] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — DW-19: an image stays `generating` after a restart within the 60 s lease (løst 2026-12-07: dw-19-stuck-generating, #165)
 - [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — DW-21: test gaps from the pre-freeze review (Licences tab revoked check, Login action, readEmbeddedMetadata guards, discardDraft file error)
 - [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — R7: move `MAX_ZIP_IMAGES` into the downloads module
 - [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — DW-20: the staff copy keeps the original's leftover date and place tags (after the freeze)
@@ -248,4 +248,5 @@
 - [x] 2026-12-07 [pre-freeze-decisions](924-2026-12-07-20-11-11-pre-freeze-decisions.md) — fix/ branch for D-128: Log out asks first while files upload, with an e2e test (løst 2026-12-07: PR #166)
 - [ ] 2026-12-07 [pre-freeze-decisions](924-2026-12-07-20-11-11-pre-freeze-decisions.md) — decide F7 and F8 in `docs/manual-test-plan.md`, and the R7 and R8 Decision cells in `docs/loop-pr-review.md`
 - [ ] 2026-12-07 [action-log-no-op](924-2026-12-07-21-18-06-action-log-no-op.md) — DW-23: a Library save whose only change is a keyword the image already has still bumps the version and records an entry
+- [ ] 2026-12-07 [dw-19-stuck-generating](923-2026-12-07-22-04-06-dw-19-stuck-generating.md) — DW-24: put `queued` back in three test lists whose comments DW-19 made wrong
 - [ ] 2026-12-07 [logout-upload-guard](922-2026-12-07-22-40-25-logout-upload-guard.md) — Library e2e filter-chip test (`library.spec.ts:464`) failed once, passed on rerun; watch in CI

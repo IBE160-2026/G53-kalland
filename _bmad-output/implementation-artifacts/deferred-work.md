@@ -330,7 +330,8 @@ origin: pre-freeze code review, 2026-12-07 (docs/pre-freeze-review.md, L1)
 location: src/modules/images/generation.ts:204-210
 severity: medium
 reason: failInterruptedGenerations runs only at startup and fails a `generating` row only when its lease has run out. A restart less than 60 s after a claim (for example `docker compose restart` during an upload) leaves the image generating until a later restart, and no edit, publish, retry or discard path accepts that state. The app runs as one process (no FR-15 worker), so every `generating` row at startup was interrupted and can be failed regardless of its lease.
-status: open
+status: done 2026-12-07
+resolution: fixed on fix/dw-19-stuck-generating (spec-dw-19-stuck-generating.md): at startup every `queued` and every `generating` image fails as "interrupted", whatever its lease; AD-12 updated. generation.test.ts proves a live lease is failed too, in a transaction it rolls back, and instrumentation.test.ts mocks the function, so no test file fails another's rows any more. This also resolves the legacy spec-1-6 item "Make the Vitest suite immune to `failInterruptedGenerations`…". Follow-up: DW-24.
 
 ### DW-20: The staff copy keeps some of the original's date and place tags.
 origin: pre-freeze code review, 2026-12-07 (docs/pre-freeze-review.md, L2)
@@ -359,6 +360,14 @@ location: src/modules/images/edit.ts (saveImageEdits)
 severity: low
 reason: D-129 says a write that changes nothing records nothing, and the spec left saveImageEdits and saveAccess out of scope: the Library panel sends only changed fields and access, and saveAccess serves only the seed and the tests. The one remaining no-op path is a panel save whose only change is an added keyword the image already has in any letter case: the insert skips it, but the conditional UPDATE has already bumped `version` and an image.metadata_edit entry is recorded. Fix with the pattern updateDraftField now uses: lock the row on the editable condition (an insert first would fail on the foreign key for an unknown image id), write the keywords, then bump `version` and record only if a keyword was inserted or removed, or other fields or access were sent.
 status: open
+
+### DW-24: Three test lists still leave out `queued` for a reason that DW-19 removed.
+origin: spec-dw-19-stuck-generating.md, 2026-12-07 (Implementation Notes)
+location: src/app/(staff)/upload/actions.test.ts:157, src/modules/images/publish.test.ts:61, :115, src/modules/images/discard.test.ts:118
+severity: low
+reason: Their comments say `queued` is left out because failInterruptedGenerations, run by other test files in parallel, turns every queued image into failed. Since DW-19 the only test that runs it for real does so in a transaction it rolls back, and instrumentation.test.ts mocks it, so no test file changes another's queued rows any more. Put `queued` back in those `it.each` lists and delete the comments.
+status: open
+
 - source_spec: `_bmad-output/implementation-artifacts/spec-d-128-logout-upload-guard.md`
   summary: No test confirms "Log out anyway" while the `startUpload` Server Action is still pending sends no file.
   evidence: VG2-1 (review pass 2): the only cancel e2e waits for a file to be sending; the `add` and `pump` cancel checks back each other up, so one regression alone ships no bug.

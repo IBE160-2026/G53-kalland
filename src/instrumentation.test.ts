@@ -2,7 +2,7 @@ import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { getDb } from "@/db/client";
+import { getDb, type Tx } from "@/db/client";
 import { images } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
 import { createUploadRows, STALE_UPLOAD_MS } from "@/modules/images";
@@ -10,6 +10,15 @@ import { log } from "@/modules/shared/log";
 import { useTempFileStore } from "@/test/images";
 import { loginAs } from "@/test/login-as";
 import { onRequestError, register } from "./instrumentation";
+
+// register() runs against the database every test file shares, and the real failInterruptedGenerations
+// fails every queued and generating image, other files' too. generation.test.ts proves what it does, in a
+// transaction that is rolled back; here only the call is checked.
+const failInterruptedGenerations = vi.hoisted(() => vi.fn<(tx: Tx, now: Date) => Promise<number>>(async () => 0));
+vi.mock("@/modules/images", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/images")>()),
+  failInterruptedGenerations,
+}));
 
 let storeDir: string;
 const saved = { runtime: process.env.NEXT_RUNTIME, seed: process.env.SEED_ON_START };
@@ -27,28 +36,17 @@ afterAll(async () => {
   await rm(storeDir, { recursive: true, force: true });
 });
 
-it("at startup fails queued and lease-expired generating images as interrupted, leaving live leases (AD-12)", async () => {
-  const db = getDb();
-  const { actor } = await loginAs(fixtureUsers.ida);
-  const { images: rows } = await createUploadRows(db, actor, { filenames: ["queued.jpg", "expired.jpg", "live.jpg"] });
-  const [queued, expired, live] = rows.map((row) => row.id);
-  await db.update(images).set({ processingState: "queued" }).where(eq(images.id, queued));
-  await db
-    .update(images)
-    .set({ processingState: "generating", generationToken: crypto.randomUUID(), leaseUntil: sql`now() - interval '1 second'` })
-    .where(eq(images.id, expired));
-  await db
-    .update(images)
-    .set({ processingState: "generating", generationToken: crypto.randomUUID(), leaseUntil: sql`now() + interval '1 minute'` })
-    .where(eq(images.id, live));
+it("at startup calls failInterruptedGenerations with the database and the start time (AD-12, DW-19)", async () => {
+  failInterruptedGenerations.mockClear();
+  const before = Date.now();
 
   await register();
 
-  const stateOf = async (id: string) => (await db.select().from(images).where(eq(images.id, id)))[0];
-  for (const id of [queued, expired]) {
-    expect(await stateOf(id)).toMatchObject({ processingState: "failed", failureReason: "interrupted" });
-  }
-  expect(await stateOf(live)).toMatchObject({ processingState: "generating", failureReason: null });
+  expect(failInterruptedGenerations).toHaveBeenCalledOnce();
+  const [tx, now] = failInterruptedGenerations.mock.calls[0];
+  expect(tx).toHaveProperty("update");
+  expect(now.getTime()).toBeGreaterThanOrEqual(before);
+  expect(now.getTime()).toBeLessThanOrEqual(Date.now());
 });
 
 it("at startup deletes stale uploading rows and empties tmp/ (AD-11)", async () => {

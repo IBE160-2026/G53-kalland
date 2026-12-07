@@ -544,26 +544,46 @@ describe("retryFailedImages (Story 3.9)", () => {
 });
 
 describe("failInterruptedGenerations", () => {
-  it("fails queued images and generating images whose lease ran out, as interrupted", async () => {
+  // In a transaction that is rolled back: test files share the database and run in parallel, and the
+  // function fails every queued and generating image, including other files' rows. The rollback undoes
+  // that; until then, other files' writes to those rows wait for a moment.
+  it("fails every queued and generating image as interrupted, even one whose lease is still live (DW-19)", async () => {
     const now = new Date();
-    const { images: rows } = await createUploadRows(db, ida, { filenames: ["queued.jpg", "expired.jpg", "live.jpg"] });
-    const [queued, expired, live] = rows.map((row) => row.id);
-    await db.update(images).set({ processingState: "queued" }).where(eq(images.id, queued));
     const lease = (ms: number) => new Date(now.getTime() + ms);
-    await db
-      .update(images)
-      .set({ processingState: "generating", generationToken: crypto.randomUUID(), leaseUntil: lease(-1000) })
-      .where(eq(images.id, expired));
-    await db
-      .update(images)
-      .set({ processingState: "generating", generationToken: crypto.randomUUID(), leaseUntil: lease(LEASE_MS) })
-      .where(eq(images.id, live));
+    const rollback = new Error("rollback");
+    await expect(
+      db.transaction(async (tx) => {
+        const { images: rows } = await createUploadRows(tx, ida, {
+          filenames: ["queued.jpg", "expired.jpg", "live.jpg", "ready.jpg", "uploading.jpg", "timeout.jpg"],
+        });
+        const [queued, expired, live, ready, uploading, timeout] = rows.map((row) => row.id);
+        await tx.update(images).set({ processingState: "queued" }).where(eq(images.id, queued));
+        await tx.update(images).set({ processingState: "ready" }).where(eq(images.id, ready));
+        await tx.update(images).set({ processingState: "failed", failureReason: "timeout" }).where(eq(images.id, timeout));
+        for (const [id, until] of [[expired, lease(-1000)], [live, lease(LEASE_MS)]] as const) {
+          await tx
+            .update(images)
+            .set({ processingState: "generating", generationToken: crypto.randomUUID(), leaseUntil: until })
+            .where(eq(images.id, id));
+        }
 
-    await failInterruptedGenerations(now);
+        expect(await failInterruptedGenerations(tx, now)).toBeGreaterThanOrEqual(3);
 
-    for (const id of [queued, expired]) {
-      expect(await imageRow(id)).toMatchObject({ processingState: "failed", failureReason: "interrupted", generationToken: null, leaseUntil: null });
-    }
-    expect(await imageRow(live)).toMatchObject({ processingState: "generating", failureReason: null });
+        const stateOf = async (id: string) => (await tx.select().from(images).where(eq(images.id, id)))[0];
+        for (const id of [queued, expired, live]) {
+          expect(await stateOf(id)).toMatchObject({
+            processingState: "failed",
+            failureReason: "interrupted",
+            generationToken: null,
+            leaseUntil: null,
+            updatedAt: now,
+          });
+        }
+        expect(await stateOf(ready)).toMatchObject({ processingState: "ready", failureReason: null });
+        expect(await stateOf(uploading)).toMatchObject({ processingState: "uploading", failureReason: null });
+        expect(await stateOf(timeout)).toMatchObject({ processingState: "failed", failureReason: "timeout" });
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
   });
 });
