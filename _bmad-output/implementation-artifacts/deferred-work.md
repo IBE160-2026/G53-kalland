@@ -376,7 +376,8 @@ origin: spec-dw-23-keyword-no-op.md, 2026-12-07 (review)
 location: src/app/(staff)/library/details-panel.tsx (addKeyword)
 severity: low
 reason: `addKeyword` does not compare the new keyword with the chips already shown. Staff can add `HARBOUR` next to `harbour`; Save reports success, the server ignores the duplicate (and since DW-23 writes and records nothing), and the chip is gone after the refresh. Refuse the duplicate in the panel with the keyword field's message, as the Upload editor's server check does.
-status: open
+status: done 2026-12-08
+resolution: not reproducible, on fix/dw-25-keyword-case: the panel's `addKeyword` is only called through `KeywordChips.add` (src/app/(staff)/upload/keyword-chips.tsx), which already compares the typed keyword with the chips shown in any letter case and clears the input instead of calling `onAdd`, in Upload and in the Library alike. The review read `addKeyword` alone. No chip is added, so none vanishes after Save. library.spec.ts now adds `MOCK EMOTION` next to `mock emotion` in the Library panel and checks that no chip is added, the input is cleared and the change count stays the same; upload.spec.ts already checks the same on Upload. Showing a message instead of clearing the input silently is a UX choice left open, not a bug.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-d-128-logout-upload-guard.md`
   summary: No test confirms "Log out anyway" while the `startUpload` Server Action is still pending sends no file.
