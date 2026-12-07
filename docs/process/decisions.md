@@ -1292,3 +1292,23 @@ Template:
 - **Rationale:** The test decides when generation ends, so no timing window is left; the hook stays in the mock (AD-22) with no new route or flag.
 - **Consequences:** Uploads in dev and demo whose names start with `hold-` or `release-` behave specially with the mock (documented in the README). Each test run leaves one extra `release-…` draft per held test.
 - **Trace:** PR #154, `spec-dw-16-flaky-e2e.md`, [session log](sessions/2026-12-07-dw-16-flaky-e2e.md)
+
+## D-121: A pre-freeze review of `main` sets the order of the remaining work before the freeze
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** The epic 3 and 6 retros asked for a narrow code review of the merged code before the freeze (end of 2026-12-10), weighted towards the boundaries between stories that no single story session saw both sides of. Several known items (#78, R2–R9 in `docs/loop-pr-review.md`, the retro actions) were also still open, with three days left.
+- **Alternatives:** Review only the diffs of the latest PRs; review without a spec (12 subagents); keep fixing the open items in the order they were found.
+- **Decision:** `bmad-code-review` reviewed the files as they stand on `main` (`1207d2d`), as full-file diffs in four groups (access, licences and downloads, auth and accounts, upload), with an Acceptance Auditor against each group's stories in `epics.md` (Marthe's choice): 16 subagents. Claude triaged every finding against the code. The one must-fix (M1, revoked licences shown as active on the client Overview) is fixed on `fix/overview-revoked-licences`. Marthe accepted this order for the rest: (1) #78, (2) a decision session for A1–A4, the R3 addition, R2–R9 and the Log-out gap, (3) one no-op rule for the action log, (4) DW-19, (5) DW-21, (6) R7, (7) DW-20 after the freeze.
+- **Rationale:** What a user or examiner can hit comes first, then decisions only Marthe can make (cheap, and they count for process), then tests and tidying. Reviewing whole files found a bug at a story boundary (4.8 vs 5.7) that the per-story reviews could not see.
+- **Consequences:** A1–A4 in `docs/pre-freeze-review.md` stay proposals until Marthe decides them. DW-19 to DW-21 are open in `deferred-work.md`. Only fixes and documentation until the freeze (D-117).
+- **Trace:** PR #158, [docs/pre-freeze-review.md](../pre-freeze-review.md), [session log](sessions/2026-12-07-pre-freeze-review.md), epic 3 and 6 retros, D-117
+
+## D-122: Fix dev dependency vulnerabilities with npm overrides, not downgrades
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** A security check before the freeze ran `npm audit`. Production dependencies had no findings; dev dependencies had 10 (1 critical in `cross-spawn`, Windows only; 9 moderate in `esbuild` under drizzle-kit's `@esbuild-kit/*` and in `glob`/`minimatch` under designsystemet's style-dictionary). drizzle-kit 0.31.11 and designsystemet are already at their latest versions, so no upgrade removes them, and `npm audit fix --force` would downgrade drizzle-kit to 0.18.1 and designsystemet to 1.5.1.
+- **Alternatives:** Fix only the critical finding and accept the 9 moderate ones as a documented risk (Claude's first proposal); `npm audit fix --force`; npm `overrides`.
+- **Decision:** `npm audit fix` without `--force` (`cross-spawn` 7.1.2, `minimatch` 11.0.10), plus exact-version `overrides` in `package.json`: `esbuild` 0.25.12 under `@esbuild-kit/core-utils` and `glob` 14.0.8 under `@bundled-es-modules/glob`. Marthe chose to fix all findings rather than accept them.
+- **Rationale:** drizzle-kit 0.31 never loads `@esbuild-kit` (it uses `tsx`) and already uses esbuild 0.25.12 itself; glob 14.0.8 keeps the `glob/raw` export that style-dictionary uses and brings a patched minimatch. Verified with `npm audit` (0 vulnerabilities), a byte-identical `theme:build`, `drizzle-kit generate` (no schema changes), lint, typecheck and 1403 Vitest tests in Docker.
+- **Consequences:** The overrides pin exact versions and must be removed once drizzle-kit drops `@esbuild-kit` or style-dictionary moves to glob ≥14.0.6. The commit message of `fabb265` says D-121 because a parallel session took that number before this entry was written; PR #157's title and description say D-122.
+- **Trace:** commit `fabb265`, PR #157, [session log](sessions/2026-12-07-npm-audit-fix.md)
