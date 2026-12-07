@@ -56,7 +56,7 @@
 #   PRD fallback (README, "What v1 does not include"). Epics 3, 6 and 7 hold cut stories, so they
 #   cannot be 'done'; they are closed for v1. Until the freeze only fixes are made.
 generated: 11-23-2026 10:20
-last_updated: 2026-12-07
+last_updated: 12-07-2026 17:39
 project: g53-kalland
 project_key: NOKEY
 tracking_system: file-system
@@ -100,7 +100,7 @@ development_status:
   3-13-only-one-staff-user-edits-an-image-at-a-time-bonus-rank-15: backlog  # cut for v1 (D-117)
   3-14-staff-decide-on-files-with-the-same-name-bonus-rank-16: backlog  # cut for v1 (D-117)
   3-15-staff-publish-a-whole-batch-at-once-bonus-rank-18: backlog  # cut for v1 (D-117)
-  epic-3-retrospective: optional
+  epic-3-retrospective: done
 
   epic-4: done
   4-1-staff-search-and-filter-the-library: done
@@ -130,7 +130,7 @@ development_status:
   6-3-staff-choose-the-ai-provider-and-key-in-the-app-bonus-rank-1: done
   6-4-staff-read-the-action-log-per-user-bonus-rank-19: backlog  # cut for v1 (D-117)
   6-5-contacts-see-their-client-s-recent-activity-bonus-rank-20: backlog  # cut for v1 (D-117)
-  epic-6-retrospective: optional
+  epic-6-retrospective: done
 
   epic-7: in-progress  # closed for v1: every story is done except the ones cut for v1 (D-117)
   7-1-accessibility-pass-and-error-messages: done
@@ -138,3 +138,101 @@ development_status:
   7-3-the-readme-works-from-a-fresh-clone: done
   7-4-pages-meet-wcag-2-2-aa-bonus-rank-22: backlog  # cut for v1 (D-117)
   epic-7-retrospective: optional
+action_items:
+  - id: "epic-6-retro-item-1-decide-the-open-epic-6-review-findings-r"
+    epic: 6
+    action: "Decide the open epic-6 review findings R6 (checkout does not take the
+      licence-type lock) and R9 (SC-8 shown only via psql) in docs/loop-pr-review.md:
+      a D-entry for each accepted risk, or a fix/ branch for R6"
+    owner: "Marthe"
+    status: open
+    ref: "/Users/marthekalland/Dev/g53-kalland-retro-epics-3-6/_bmad-output/implementation-artifacts/epic-6-retro-2026-12-07.md"
+  - id: "epic-6-retro-item-2-decide-one-no-op-rule-for-the-action-log"
+    epic: 6
+    action: "Decide one no-op rule for the action log (client and contact status changes
+      and identical settings re-saves still record; staff status and licence settings
+      do not), record it in a D-entry and in the record() contract comment, and fix
+      the divergent write functions if the rule changes"
+    owner: "Marthe (decision), Claude/dev loop (code)"
+    status: open
+    ref: "/Users/marthekalland/Dev/g53-kalland-retro-epics-3-6/_bmad-output/implementation-artifacts/epic-6-retro-2026-12-07.md"
+  - id: "epic-6-retro-item-3-add-a-manual-test-plan-row-for-story-6-3"
+    epic: 6
+    action: "Add a manual-test-plan row for Story 6.3 and hand-test Settings -> AI
+      end to end: Claude with a key, masked last 4, next generation uses it, removed
+      key fails with auth, back to mock"
+    owner: "Marthe"
+    status: open
+    ref: "/Users/marthekalland/Dev/g53-kalland-retro-epics-3-6/_bmad-output/implementation-artifacts/epic-6-retro-2026-12-07.md"
+  - id: "epic-6-retro-item-4-process-lesson-before-landing-loop-commi"
+    epic: 6
+    action: "Process lesson: before landing loop commits unattended (D-114), check
+      the decisions log for decisions taken on the source branch so none is lost (D-112
+      details column); note it in the reflection report and in future loop instructions"
+    owner: "Marthe"
+    status: open
+    ref: "/Users/marthekalland/Dev/g53-kalland-retro-epics-3-6/_bmad-output/implementation-artifacts/epic-6-retro-2026-12-07.md"
+  - id: "epic-6-retro-item-5-process-lesson-when-a-review-or-sweep-fi"
+    epic: 6
+    action: "Process lesson: when a review or sweep fixes a defect in a copied pattern,
+      fix or list every copy in the same change (DW-4/DW-14, DW-10/DW-15)"
+    owner: "Marthe / Claude"
+    status: open
+    ref: "/Users/marthekalland/Dev/g53-kalland-retro-epics-3-6/_bmad-output/implementation-artifacts/epic-6-retro-2026-12-07.md"
+  - id: "epic-6-retro-item-6-decide-the-human-override-of-the-rejecte"
+    epic: 6
+    action: "Decide the human override of the rejected epic-6 verdict: accept epic
+      6 for v1 over the cut stories 6.4 and 6.5 (D-117), or keep it not accepted,
+      and record the decision"
+    owner: "Marthe"
+    status: open
+    ref: "/Users/marthekalland/Dev/g53-kalland-retro-epics-3-6/_bmad-output/implementation-artifacts/epic-6-retro-2026-12-07.md"
+  - id: "epic-3-retro-item-7-decide-the-human-override-of-the-rejecte"
+    epic: 3
+    action: "Decide the human override of the rejected epic 3 verdict: the five unfinished
+      stories (3.10, 3.11, 3.13, 3.14, 3.15) were cut for v1 by D-117"
+    owner: "Marthe"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-07.md"
+  - id: "epic-3-retro-item-8-fix-issue-78-match-whole-tag-name-words"
+    epic: 3
+    action: "Fix issue #78: match whole tag-name words in LOCATION_TAG (src/modules/media/location-check.ts)
+      so ICC Chromaticity tags stop refusing uploads, then run pilot images 11 and
+      12 through prompt v3 and close PRD Open Question 3"
+    owner: "Marthe"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-07.md"
+  - id: "epic-3-retro-item-9-hand-run-manual-test-plan-part-1-m1-2-m1"
+    epic: 3
+    action: "Hand-run manual test plan Part 1 (M1.2-M1.12) and M7.3-M7.4, including
+      the steps never run (M1.6 to-do item and Back, M1.12 d), and mark the tester
+      as human in the run log"
+    owner: "Marthe"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-07.md"
+  - id: "epic-3-retro-item-10-reconcile-planning-docs-with-the-as-buil"
+    epic: 3
+    action: "Reconcile planning docs with the as-built epic 3: correct epics.md:416
+      (6.3 and 3.12 were not built by the loop), drop WORKER_CONCURRENCY from the
+      env lists in epics.md and ARCHITECTURE-SPINE.md, close the resolved spec-7-2
+      WORKER_CONCURRENCY entry in deferred-work.md"
+    owner: "Marthe"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-07.md"
+  - id: "epic-3-retro-item-11-decide-the-story-3-1-log-out-gap-the-upl"
+    epic: 3
+    action: "Decide the Story 3.1 Log out gap (the upload queue is dropped without
+      asking): fix it, or record it as an accepted v1 deviation in a D-entry, since
+      its planned home 3.11 is cut"
+    owner: "Marthe"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-07.md"
+  - id: "epic-3-retro-item-12-after-the-freeze-make-processing-states"
+    epic: 3
+    action: "After the freeze, make processing states controllable in tests (scope
+      failInterruptedGenerations, let the mock hold generating until released), restore
+      the queued cases in publish.test.ts, discard.test.ts and upload/actions.test.ts,
+      and close DW-16"
+    owner: "Marthe"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-07.md"
