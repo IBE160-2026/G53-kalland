@@ -162,7 +162,7 @@ action_items:
       end to end: Claude with a key, masked last 4, next generation uses it, removed
       key fails with auth, back to mock"
     owner: "Marthe"
-    status: done  # M7.21, 12-07 on cda4c98; a real key saved in Settings not tried (the .env key gave the Claude success)
+    status: done  # M7.21, 12-07 on cda4c98; Marthe also saved her own key in Settings and generation worked
     ref: "/Users/marthekalland/Dev/g53-kalland-retro-epics-3-6/_bmad-output/implementation-artifacts/epic-6-retro-2026-12-07.md"
   - id: "epic-6-retro-item-4-process-lesson-before-landing-loop-commi"
     epic: 6
