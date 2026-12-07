@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { EmptyState, PageMain } from "@/app/_components/shell/shell";
 import { visibleImageIds } from "@/modules/access";
 import { requireContact } from "@/modules/auth";
+import { MAX_ZIP_IMAGES } from "@/modules/downloads";
 import { formatPrice, listClientLicences } from "@/modules/licences";
 import { formatOsloDateTime } from "@/modules/shared/time";
 import { downloadable } from "../checkout/confirmation/zip-selection";
@@ -39,7 +40,7 @@ export default async function LicenceHistoryPage() {
           }
         />
       ) : (
-        <LicenceZipSelection>
+        <LicenceZipSelection maxImages={MAX_ZIP_IMAGES}>
           <div className="licence-table-scroll">
             <Table className="licence-table" zebra>
               <caption className="visually-hidden">{t("caption")}</caption>
