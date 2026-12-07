@@ -567,7 +567,8 @@
       "licensed": "Licensed {date}",
       "lines": "Licensed images",
       "zipBoth": "Download both as ZIP",
-      "zipAll": "Download all {count} as ZIP"
+      "zipAll": "Download all {count} as ZIP",
+      "removed": "Removed by the agency"
     },
     "backToCart": "Back to cart"
   },

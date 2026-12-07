@@ -1455,6 +1455,9 @@ li.wall-details .panel-loupe {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.checkout-line-title .licence-removed {
+  font-weight: 400;
+}
 .checkout-line-licence {
   grid-row: 2;
   font-size: 0.875rem;
