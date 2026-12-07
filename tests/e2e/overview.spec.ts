@@ -53,6 +53,8 @@ test("Jonas lands on the Overview with New, Your images and Licences, and the li
   const rows = licences.getByRole("listitem");
   expect(await rows.count()).toBeGreaterThan(0);
   expect(await rows.count()).toBeLessThanOrEqual(5);
+  // Jonas's licences are all active, so no row is marked as removed.
+  await expect(licences.getByText("Removed by the agency")).toHaveCount(0);
   await expect(licences.getByRole("link", { name: "See all licences" })).toHaveAttribute("href", "/licence-history");
 });
 

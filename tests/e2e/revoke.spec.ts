@@ -80,6 +80,13 @@ test("staff revoke a client's licence with a reason; the log shows it and the cl
   // A revoked row cannot be ticked for a ZIP (Story 5.8).
   await expect(history.getByRole("checkbox")).toHaveCount(0);
   await expect(history.getByRole("link", { name: title })).toHaveCount(0);
+
+  // The Overview's Licences section marks the row the same way, and its title no longer opens the panel.
+  await own.goto("/overview");
+  const recent = own.getByRole("main").getByRole("region", { name: "Licences" }).getByRole("listitem").filter({ hasText: title });
+  await expect(recent).toHaveCount(1);
+  await expect(recent).toContainText("Removed by the agency");
+  await expect(recent.getByRole("button", { name: title })).toHaveCount(0);
   await contact.context.close();
 });
 

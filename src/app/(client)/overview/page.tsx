@@ -37,7 +37,8 @@ function SectionHead({ id, title, line, link }: { id: string; title: string; lin
 
 // The client landing page (FR-38a, UX-DR-38): a welcome with the last login, then New for the client (images
 // made visible since the previous login or in the last 30 days, whichever is longer), the newest own images
-// and the newest licences. Selecting an image (`?image=<id>`) opens the client Details panel in place: beside
+// and the newest licences. A licence the agency revoked stays in Licences, marked "Removed by the agency", as on
+// the Licences tab (FR-25, S12). Selecting an image (`?image=<id>`) opens the client Details panel in place: beside
 // the sections above 1240 px, below them at ≤ 1240 px. Every image read goes through access (AD-6); an image
 // the client may not see, or a bad id, gives the Not found page (404). No Context sidebar here.
 export default async function OverviewPage({ searchParams }: PageProps<"/overview">) {
@@ -166,6 +167,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
                           row.imageTitle
                         )}
                       </span>
+                      {row.revoked && <span className="licence-removed">{t("licenceHistory.removed")}</span>}
                       <span className="overview-licence-meta">
                         {t("overview.licenceLine", { date: formatOsloDateTime(row.createdAt), who: row.contactName ?? t("overview.byAgency") })}
                       </span>
