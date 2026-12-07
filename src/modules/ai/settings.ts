@@ -146,8 +146,10 @@ const inputSchema = z.object({
 
 // Saves provider, model and effort, and the key when one is entered. Throws Validation with the first
 // refused field's message key; nothing is saved then. A key needs APP_ENCRYPTION_KEY, but a save
-// without a key works without it. The save is recorded in the action log in the same transaction, with no key
-// material in the entry.
+// without a key works without it. With no key entered and the choices equal to the saved ones (or no row
+// and every choice empty, so the environment defaults apply), the save changes nothing and records nothing (D-129). An
+// entered key always counts as a change: comparing it would mean decrypting the saved one. A save is
+// recorded in the action log in the same transaction, with no key material in the entry.
 export async function saveAiSettings(actor: Actor, input: AiSettingsInput): Promise<{ keySaved: boolean }> {
   assertStaff(actor);
   const parsed = inputSchema.safeParse(input);
@@ -172,6 +174,15 @@ export async function saveAiSettings(actor: Actor, input: AiSettingsInput): Prom
     ...keyColumns,
   };
   await getDb().transaction(async (tx) => {
+    if (!apiKey) {
+      const [current] = await tx
+        .select({ provider: aiSettings.provider, model: aiSettings.model, effort: aiSettings.effort })
+        .from(aiSettings)
+        .where(eq(aiSettings.tenantId, DEFAULT_TENANT_ID))
+        .for("update");
+      const stored = current ?? { provider: null, model: null, effort: null };
+      if (stored.provider === values.provider && stored.model === values.model && stored.effort === values.effort) return;
+    }
     await tx
       .insert(aiSettings)
       .values({ tenantId: DEFAULT_TENANT_ID, ...values })

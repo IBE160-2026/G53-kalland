@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { exiftool } from "exiftool-vendored";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
-import { actionLog, images, licences } from "@/db/schema";
+import { actionLog, imageClients, imageKeywords, images, licences } from "@/db/schema";
 import { fixtureUsers } from "@/db/seed/fixture";
 import { DEFAULT_TENANT_ID } from "@/db/tenant";
 import {
@@ -15,6 +15,7 @@ import {
   setStaffStatus,
   updateClient,
   updateContact,
+  updateStaffUser,
   type ClientInput,
 } from "@/modules/accounts";
 import type { Actor } from "@/modules/auth";
@@ -43,9 +44,10 @@ import { ACTIONS, listActions, type ActionType } from ".";
 
 // Story 6.1 (FR-42a, SC-8): every recorded action, through its module write function, leaves exactly one
 // entry with the right actor, subject and time; a failed, rolled-back or no-op action leaves none; and
-// nobody can change the log. The AI settings actions are tested in ai/settings.test.ts, which has a tenant
-// of its own so a saved settings row never reaches other test files' generations; the licence settings
-// action likewise in licences/licence-settings.test.ts, so no other test file sees a changed price.
+// nobody can change the log. A write that changes nothing records nothing (D-129). The AI settings actions
+// are tested in ai/settings.test.ts, which has a tenant of its own so a saved settings row never reaches
+// other test files' generations; the licence settings action likewise in licences/licence-settings.test.ts,
+// so no other test file sees a changed price.
 
 // Lets a test make record throw, to show that the action rolls back with it.
 const recordFailure = vi.hoisted(() => ({ on: false }));
@@ -129,6 +131,13 @@ async function upload(filename = `activity-${crypto.randomUUID()}.jpg`) {
   const { images: rows } = await createUploadRows(db, staff, { filenames: [filename] });
   await completeUpload(staff, rows[0].id, chunksOf(bytes), bytes.length);
   return rows[0].id;
+}
+
+// The row's xmin, which every UPDATE changes, even one that writes the same values: proof that a no-op
+// wrote nothing.
+async function rowVersion(table: "clients" | "users" | "images", id: string): Promise<string> {
+  const { rows } = await pool.query<{ xmin: string }>(`select xmin::text from ${table} where id = $1`, [id]);
+  return rows[0].xmin;
 }
 
 function clientInput(changes: Partial<ClientInput> = {}): ClientInput {
@@ -508,6 +517,179 @@ describe("client, contact and user actions", () => {
       }),
     ).rejects.toBe(rollback);
     expect(await entriesFor(clientId)).toEqual([]);
+  });
+});
+
+describe("a write that changes nothing (D-129)", () => {
+  it("records nothing for a client or contact status it already has, and one entry for a real change", async () => {
+    const clientId = await createTestClient("Activity Same Status AS");
+    const contact = await createTestContact(clientId);
+    const [clientBefore, contactBefore] = [await rowVersion("clients", clientId), await rowVersion("users", contact.userId)];
+    await setClientStatus(db, staff, clientId, "active");
+    await setContactStatus(db, staff, contact.userId, "active");
+    expect(await rowVersion("clients", clientId)).toBe(clientBefore);
+    expect(await rowVersion("users", contact.userId)).toBe(contactBefore);
+    expect(await entriesFor(clientId)).toEqual([]);
+    expect(await entriesFor(contact.userId)).toEqual([]);
+    await setClientStatus(db, staff, clientId, "inactive");
+    await setContactStatus(db, staff, contact.userId, "inactive");
+    await onlyEntry(clientId, "client.status_change");
+    await onlyEntry(contact.userId, "contact.status_change");
+  });
+
+  it("still refuses an unknown id for a status change", async () => {
+    await expect(setClientStatus(db, staff, crypto.randomUUID(), "active")).rejects.toThrow(NotFound);
+    await expect(setContactStatus(db, staff, crypto.randomUUID(), "active")).rejects.toThrow(NotFound);
+  });
+
+  it("records nothing for a client re-saved with values that normalise to the stored ones", async () => {
+    const clientId = await createTestClient("Activity Resave AS");
+    await updateClient(db, staff, clientId, clientInput({ name: "Activity Resave AS", orgNumber: "921456786", staffNotes: "Note" }));
+    await onlyEntry(clientId, "client.update");
+    const before = await rowVersion("clients", clientId);
+    const same = clientInput({ name: "  Activity Resave AS ", orgNumber: "921 456 786", billingEmail: " BILLING@Activity.Example ", staffNotes: " Note\n" });
+    await updateClient(db, staff, clientId, same);
+    expect(await rowVersion("clients", clientId)).toBe(before);
+    expect(await entriesFor(clientId)).toHaveLength(1);
+    await expect(updateClient(db, staff, clientId, { ...same, name: " " })).rejects.toThrow(Validation);
+    await expect(updateClient(db, staff, crypto.randomUUID(), same)).rejects.toThrow(NotFound);
+  });
+
+  it("records nothing for a contact or staff user re-saved with values that normalise to the stored ones", async () => {
+    const contact = await createTestContact(await createTestClient("Activity Resave Contact AS"));
+    const contactBefore = await rowVersion("users", contact.userId);
+    const contactSame = { name: " Factory Contact ", email: ` ${contact.email.toUpperCase()} `, phone: "  " };
+    await updateContact(db, staff, contact.userId, contactSame);
+    expect(await rowVersion("users", contact.userId)).toBe(contactBefore);
+    expect(await entriesFor(contact.userId)).toEqual([]);
+    await expect(updateContact(db, staff, contact.userId, { ...contactSame, email: "not an email" })).rejects.toThrow(Validation);
+    await expect(updateContact(db, staff, crypto.randomUUID(), contactSame)).rejects.toThrow(NotFound);
+
+    const userId = await createTestStaff("Activity Resave Staff");
+    const [{ email }] = (await pool.query<{ email: string }>("select email from users where id = $1", [userId])).rows;
+    const staffBefore = await rowVersion("users", userId);
+    const staffSame = { name: "Activity Resave Staff ", email: email.toUpperCase(), phone: "" };
+    await updateStaffUser(db, staff, userId, staffSame);
+    expect(await rowVersion("users", userId)).toBe(staffBefore);
+    expect(await entriesFor(userId)).toEqual([]);
+    await expect(updateStaffUser(db, staff, userId, { ...staffSame, name: "" })).rejects.toThrow(Validation);
+    await expect(updateStaffUser(db, staff, crypto.randomUUID(), staffSame)).rejects.toThrow(NotFound);
+    await updateStaffUser(db, staff, userId, { ...staffSame, phone: "+47 22 33 44 55" });
+    await onlyEntry(userId, "staff.update");
+  });
+
+  it("records nothing for a keyword the draft already has in any letter case, and returns the current version", async () => {
+    const imageId = await createLibraryImage(staff, { keywords: ["harbour"] });
+    const { version } = await imageRow(imageId);
+    const before = await rowVersion("images", imageId);
+    expect(await updateDraftField(staff, { imageId, version, field: { name: "addKeyword", keyword: "HARBOUR" } })).toEqual({ version });
+    expect((await imageRow(imageId)).version).toBe(version);
+    expect(await rowVersion("images", imageId)).toBe(before);
+    expect(await entriesFor(imageId)).toEqual([]);
+    const stale = await errorOf(updateDraftField(staff, { imageId, version: version + 1, field: { name: "addKeyword", keyword: "HARBOUR" } }));
+    expect(stale).toBeInstanceOf(Conflict);
+    expect((stale as Conflict).messageKey).toBe("errors.saveFailed");
+    expect(await updateDraftField(staff, { imageId, version, field: { name: "addKeyword", keyword: "Fjord" } })).toEqual({ version: version + 1 });
+    await onlyEntry(imageId, "image.metadata_edit");
+    const [fjord] = await db
+      .select({ id: imageKeywords.id })
+      .from(imageKeywords)
+      .where(and(eq(imageKeywords.imageId, imageId), eq(imageKeywords.keyword, "Fjord")));
+    const removeField = { name: "removeKeyword", keywordId: fjord.id } as const;
+    expect(await updateDraftField(staff, { imageId, version: version + 1, field: removeField })).toEqual({ version: version + 2 });
+    expect(await entriesFor(imageId, "image.metadata_edit")).toHaveLength(2);
+  });
+
+  it("records nothing for removing a keyword the draft does not have", async () => {
+    const imageId = await createLibraryImage(staff);
+    const { version } = await imageRow(imageId);
+    const before = await rowVersion("images", imageId);
+    expect(await updateDraftField(staff, { imageId, version, field: { name: "removeKeyword", keywordId: crypto.randomUUID() } })).toEqual({ version });
+    expect(await rowVersion("images", imageId)).toBe(before);
+    expect(await entriesFor(imageId)).toEqual([]);
+  });
+
+  it("still refuses a keyword no-op on an image that is not an editable draft", async () => {
+    const imageId = await createLibraryImage(staff, { status: "published", publishedAt: new Date(), keywords: ["harbour"] });
+    const { version } = await imageRow(imageId);
+    for (const field of [
+      { name: "addKeyword", keyword: "harbour" },
+      { name: "removeKeyword", keywordId: crypto.randomUUID() },
+    ] as const) {
+      const error = await errorOf(updateDraftField(staff, { imageId, version, field }));
+      expect(error).toBeInstanceOf(Conflict);
+      expect((error as Conflict).messageKey).toBe("errors.saveFailed");
+    }
+    expect(await entriesFor(imageId)).toEqual([]);
+  });
+
+  it("records nothing for a batch apply over drafts that already have the settings", async () => {
+    const created = await createUploadRows(db, staff, { filenames: ["activity-same-a.jpg", "activity-same-b.jpg"] });
+    const ids = created.images.map((image) => image.id);
+    const before = await Promise.all(ids.map((id) => rowVersion("images", id)));
+    const stored = (await getBatchSettings(staff, created.batchId))!;
+    const result = await applyBatchSettings(staff, created.batchId, { version: stored.version, settings: stored.settings });
+    expect(result).toEqual({ version: stored.version + 1, applied: 0 });
+    expect(await Promise.all(ids.map((id) => rowVersion("images", id)))).toEqual(before);
+    for (const id of ids) expect(await entriesFor(id)).toEqual([]);
+  });
+
+  it("applies a client list that differs in clients only", async () => {
+    const [clientA, clientB] = [await createTestClient("Activity Batch A AS"), await createTestClient("Activity Batch B AS")];
+    const base = { visibility: "restricted" as const, priceTier: "free" as const, aiEnabled: true, placeNamesToAi: true, keywords: [] };
+    const created = await createUploadRows(db, staff, { filenames: ["activity-client-swap.jpg"], settings: { ...base, clientIds: [clientA] } });
+    const [draft] = created.images.map((image) => image.id);
+    const { version } = await imageRow(draft);
+    const stored = (await getBatchSettings(staff, created.batchId))!;
+    const result = await applyBatchSettings(staff, created.batchId, { version: stored.version, settings: { ...base, clientIds: [clientB] } });
+    expect(result.applied).toBe(1);
+    const clientIds = (await db.select({ clientId: imageClients.clientId }).from(imageClients).where(eq(imageClients.imageId, draft))).map((row) => row.clientId);
+    expect(clientIds).toEqual([clientB]);
+    expect((await imageRow(draft)).version).toBe(version + 1);
+    await onlyEntry(draft, "image.access_change");
+  });
+
+  it("records nothing for a second apply of the same restricted clients and keywords", async () => {
+    const [clientA, clientB] = [await createTestClient("Activity Twice A AS"), await createTestClient("Activity Twice B AS")];
+    const created = await createUploadRows(db, staff, { filenames: ["activity-twice.jpg"] });
+    const [draft] = created.images.map((image) => image.id);
+    const next = { visibility: "restricted" as const, priceTier: "paid" as const, clientIds: [clientA, clientB], aiEnabled: true, placeNamesToAi: true, keywords: ["Fjord", "harbour"] };
+    const first = await applyBatchSettings(staff, created.batchId, { version: (await getBatchSettings(staff, created.batchId))!.version, settings: next });
+    expect(first.applied).toBe(1);
+    const before = await rowVersion("images", draft);
+    const second = await applyBatchSettings(staff, created.batchId, { version: first.version, settings: next });
+    expect(second.applied).toBe(0);
+    expect(await rowVersion("images", draft)).toBe(before);
+    await onlyEntry(draft, "image.access_change");
+  });
+
+  it("counts a settings keyword the draft has from another source as already applied", async () => {
+    const created = await createUploadRows(db, staff, { filenames: ["activity-other-source.jpg"] });
+    const [draft] = created.images.map((image) => image.id);
+    await db.insert(imageKeywords).values({ imageId: draft, keyword: "oslo", source: "staff" });
+    const stored = (await getBatchSettings(staff, created.batchId))!;
+    const next = { ...stored.settings, priceTier: "paid" as const, keywords: ["Oslo"] };
+    const first = await applyBatchSettings(staff, created.batchId, { version: stored.version, settings: next });
+    expect(first.applied).toBe(1);
+    const second = await applyBatchSettings(staff, created.batchId, { version: first.version, settings: next });
+    expect(second.applied).toBe(0);
+    await onlyEntry(draft, "image.access_change");
+  });
+
+  it("records an access change only for the drafts a mixed batch apply changes", async () => {
+    const created = await createUploadRows(db, staff, { filenames: ["activity-mixed-a.jpg", "activity-mixed-b.jpg", "activity-mixed-c.jpg"] });
+    const [same, publicDraft, keywordDraft] = created.images.map((image) => image.id);
+    await db.update(images).set({ visibility: "public", visibleToAllSince: new Date() }).where(eq(images.id, publicDraft));
+    await db.insert(imageKeywords).values({ imageId: keywordDraft, keyword: "stale", source: "shared" });
+    const sameBefore = await rowVersion("images", same);
+    const stored = (await getBatchSettings(staff, created.batchId))!;
+    const result = await applyBatchSettings(staff, created.batchId, { version: stored.version, settings: stored.settings });
+    expect(result.applied).toBe(2);
+    expect(await rowVersion("images", same)).toBe(sameBefore);
+    expect(await entriesFor(same)).toEqual([]);
+    await onlyEntry(publicDraft, "image.access_change");
+    await onlyEntry(keywordDraft, "image.access_change");
+    expect(await imageRow(publicDraft)).toMatchObject({ visibility: stored.settings.visibility, visibleToAllSince: null });
   });
 });
 

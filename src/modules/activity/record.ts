@@ -23,7 +23,10 @@ export type ActionEntry = {
 
 // The only writer of action_log (AD-3, AD-20). Runs in the caller's transaction, after the caller asserted
 // the role and wrote its change, so the action and its entry commit or roll back together. The time is the
-// database's now(). There is no update or delete: the table refuses both.
+// database's now(). There is no update or delete: the table refuses both. A write that changes nothing
+// (the values it would write equal the stored ones) writes nothing and does not call record() at all
+// (D-129); it still validates its input and refuses what it would refuse otherwise. Known gap: saveImageEdits
+// still bumps and records a Library save whose only change is a keyword the image already has (DW-22).
 export async function record(tx: Tx, entry: ActionEntry): Promise<void> {
   await tx.insert(actionLog).values({
     tenantId: DEFAULT_TENANT_ID,

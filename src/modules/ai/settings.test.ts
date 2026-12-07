@@ -322,6 +322,37 @@ describe("the action log", () => {
     expect(await entries()).toHaveLength(before);
   });
 
+  it("writes and records nothing for a re-save with the same choices and no key, or all defaults with nothing saved (D-129)", async () => {
+    const before = (await entries()).length;
+    expect(await saveAiSettings(staff, NOTHING)).toEqual({ keySaved: false });
+    expect(await row()).toBeUndefined();
+    const choices = { provider: "claude", model: "claude-sonnet-5-5", effort: "high" };
+    await saveAiSettings(staff, { ...choices, apiKey: KEY });
+    const saved = await row();
+    expect(await entries()).toHaveLength(before + 1);
+    expect(await saveAiSettings(staff, { ...choices, apiKey: "" })).toEqual({ keySaved: false });
+    expect(await row()).toEqual(saved);
+    expect(await entries()).toHaveLength(before + 1);
+    await expect(saveAiSettings(staff, { ...choices, effort: "extreme", apiKey: "" })).rejects.toThrow(Validation);
+  });
+
+  it("writes and records a save that changes one choice over a saved row", async () => {
+    const choices = { provider: "claude", model: "claude-sonnet-5-5", effort: "high", apiKey: "" };
+    await saveAiSettings(staff, choices);
+    const before = (await entries()).filter((entry) => entry.action === "settings.ai_update").length;
+    await saveAiSettings(staff, { ...choices, effort: "low" });
+    expect(await row()).toMatchObject({ provider: "claude", model: "claude-sonnet-5-5", effort: "low" });
+    expect((await entries()).filter((entry) => entry.action === "settings.ai_update")).toHaveLength(before + 1);
+  });
+
+  it("records a save with an entered key, even the same key and choices as saved", async () => {
+    const choices = { provider: "claude", model: "claude-sonnet-5-5", effort: "high", apiKey: KEY };
+    await saveAiSettings(staff, choices);
+    const before = (await entries()).length;
+    expect(await saveAiSettings(staff, choices)).toEqual({ keySaved: true });
+    expect(await entries()).toHaveLength(before + 1);
+  });
+
   it("records nothing for a key removal when the settings were saved without a key", async () => {
     await saveAiSettings(staff, { ...NOTHING, provider: "claude" });
     const before = (await entries()).length;

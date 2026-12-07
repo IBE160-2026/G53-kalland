@@ -139,12 +139,15 @@ function columnsOf(patch: Exclude<DraftFieldPatch, { name: "addKeyword" | "remov
   }
 }
 
-// Saves one field of a draft (Upload autosave, FR-17, AD-8): one conditional UPDATE on the loaded
-// `version`, only while the image is a draft whose processing is ready or failed, bumping `version`. A
-// keyword is added (source `staff`; a duplicate in any letter case is ignored) or removed in the same
-// transaction. A refused value throws DraftFieldInvalid and writes nothing; a stale version, or an image
-// that is no longer an editable draft, throws Conflict with the failed-save message. Editing never changes
-// `processingState`. The edit is recorded in the action log in the same transaction.
+// Saves one field of a draft (Upload autosave, FR-17, AD-8), only while the image is a draft at the loaded
+// `version` whose processing is ready or failed. A field patch is one conditional UPDATE on that condition,
+// bumping `version`. A keyword patch first locks the row on the same condition, then adds the keyword
+// (source `staff`) or removes it, and bumps `version` only if a row was inserted or deleted: a keyword the
+// draft already has in any letter case, or the removal of a keyword it does not have, changes nothing, with
+// no UPDATE and no entry, and the current version comes back (D-129). A refused value throws DraftFieldInvalid and writes nothing; a
+// stale version, or an image that is no longer an editable draft, throws Conflict with the failed-save
+// message. Editing never changes `processingState`. The edit is recorded in the action log in the same
+// transaction.
 export async function updateDraftField(
   actor: Actor,
   input: { imageId: string; version: number; field: DraftFieldInput },
@@ -154,26 +157,34 @@ export async function updateDraftField(
   if (!checked.ok) throw new DraftFieldInvalid(checked.errors);
   const { patch } = checked;
   const { imageId } = input;
+  const editable = and(
+    eq(images.id, imageId),
+    eq(images.status, "draft"),
+    inArray(images.processingState, ["ready", "failed"]),
+    eq(images.version, input.version),
+  );
   return getDb().transaction(async (tx) => {
+    if (patch.name === "addKeyword" || patch.name === "removeKeyword") {
+      // The editable check comes first and locks the row, so the keyword write never runs for an image
+      // that would be refused, and the version returned for a no-op is the one that stays.
+      const [image] = await tx.select({ version: images.version }).from(images).where(editable).for("update");
+      if (!image) throw new Conflict("errors.saveFailed");
+      const changed =
+        patch.name === "addKeyword"
+          ? await tx.insert(imageKeywords).values({ imageId, keyword: patch.keyword, source: "staff" }).onConflictDoNothing().returning({ id: imageKeywords.id })
+          : await tx
+              .delete(imageKeywords)
+              .where(and(eq(imageKeywords.id, patch.keywordId), eq(imageKeywords.imageId, imageId)))
+              .returning({ id: imageKeywords.id });
+      if (changed.length === 0) return { version: image.version };
+    }
     const columns = patch.name === "addKeyword" || patch.name === "removeKeyword" ? {} : columnsOf(patch);
     const [saved] = await tx
       .update(images)
       .set({ ...columns, version: sql`${images.version} + 1`, updatedAt: new Date() })
-      .where(
-        and(
-          eq(images.id, imageId),
-          eq(images.status, "draft"),
-          inArray(images.processingState, ["ready", "failed"]),
-          eq(images.version, input.version),
-        ),
-      )
+      .where(editable)
       .returning({ version: images.version, ...imageLabel });
     if (!saved) throw new Conflict("errors.saveFailed");
-    if (patch.name === "addKeyword") {
-      await tx.insert(imageKeywords).values({ imageId, keyword: patch.keyword, source: "staff" }).onConflictDoNothing();
-    } else if (patch.name === "removeKeyword") {
-      await tx.delete(imageKeywords).where(and(eq(imageKeywords.id, patch.keywordId), eq(imageKeywords.imageId, imageId)));
-    }
     await recordImageAction(tx, actor, "image.metadata_edit", imageId, saved);
     return { version: saved.version };
   });

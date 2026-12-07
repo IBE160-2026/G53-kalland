@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import { getDb, type Tx } from "@/db/client";
 import { clients, users } from "@/db/schema";
 import { record } from "@/modules/activity";
@@ -74,6 +74,14 @@ export function checkContactInput(
   return { name, email, phone: phone === "" ? null : phone };
 }
 
+// Whether checked person values equal the stored ones, so a save would change nothing (D-129).
+export function samePerson(
+  values: { name: string; email: string; phone: string | null },
+  stored: { name: string; email: string; phone: string | null },
+): boolean {
+  return values.name === stored.name && values.email === stored.email && values.phone === stored.phone;
+}
+
 type ContactAction = "contact.create" | "contact.update" | "contact.status_change" | "setup_link.create";
 
 // Records one contact action in the caller's transaction (Story 6.1). The subject is the contact; the label
@@ -139,20 +147,27 @@ export async function newContactSetupLink(tx: Tx, actor: Actor, contactId: strin
 }
 
 // Staff only (FR-2). Replaces the name, email and phone. The user id, role, client and status stay, so
-// licences and history stay with the contact, who logs in with the new email afterwards. The change is
-// recorded in the action log in the same transaction (or savepoint).
+// licences and history stay with the contact, who logs in with the new email afterwards. Values that
+// normalise to the stored ones change nothing and record nothing (D-129). A change is recorded in the action
+// log in the same transaction (or savepoint).
 export async function updateContact(tx: Tx, actor: Actor, contactId: string, input: ContactInput): Promise<void> {
   assertStaff(actor);
   const values = checkContactInput(input, CONTACT_FIELD_ERRORS);
   if (!UUID_SHAPE.test(contactId)) throw new NotFound();
   try {
     await tx.transaction(async (inner) => {
+      const [current] = await inner
+        .select({ name: users.name, email: users.email, phone: users.phone })
+        .from(users)
+        .where(isContact(contactId))
+        .for("update");
+      if (!current) throw new NotFound();
+      if (samePerson(values, current)) return;
       const [updated] = await inner
         .update(users)
         .set(values)
         .where(isContact(contactId))
         .returning({ id: users.id, name: users.name, clientId: users.clientId });
-      if (!updated) throw new NotFound();
       await recordContactAction(inner, actor, "contact.update", updated);
     });
   } catch (error) {
@@ -162,8 +177,8 @@ export async function updateContact(tx: Tx, actor: Actor, contactId: string, inp
 }
 
 // Staff only (FR-5). A deactivated contact is refused on their next request (S1); nothing is deleted,
-// and their licences stay the client's (FR-24). The change is recorded in the action log in the same
-// transaction (or savepoint).
+// and their licences stay the client's (FR-24). A status the contact already has changes nothing and
+// records nothing (D-129). A change is recorded in the action log in the same transaction (or savepoint).
 export async function setContactStatus(tx: Tx, actor: Actor, contactId: string, status: Status): Promise<void> {
   assertStaff(actor);
   if (!UUID_SHAPE.test(contactId)) throw new NotFound();
@@ -171,9 +186,13 @@ export async function setContactStatus(tx: Tx, actor: Actor, contactId: string, 
     const [updated] = await inner
       .update(users)
       .set({ status })
-      .where(isContact(contactId))
+      .where(and(isContact(contactId), ne(users.status, status)))
       .returning({ id: users.id, name: users.name, clientId: users.clientId });
-    if (!updated) throw new NotFound();
+    if (!updated) {
+      const [existing] = await inner.select({ id: users.id }).from(users).where(isContact(contactId));
+      if (!existing) throw new NotFound();
+      return;
+    }
     await recordContactAction(inner, actor, "contact.status_change", updated);
   });
 }
