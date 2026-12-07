@@ -341,7 +341,7 @@ flowchart LR
 - The app image installs Debian's full `perl` package (not only `perl-base`) for ExifTool; `next.config` lists `exiftool-vendored` and `sharp` in `serverExternalPackages`; the foundation story verifies ExifTool writes UTF-8 IIM in the image. The Postgres volume mounts `/var/lib/postgresql` (Postgres 18 layout).
 - Seeding runs only on an empty database while `SEED_ON_START=true` (dev default; off for real use, RG-1).
 - Tests: Vitest against the test database (`TEST_DATABASE_URL`); the `test` profile runs `app-test` and `e2e` after resetting the test database and file directory (AD-7). CI (GitHub Actions, x86 Linux) runs the same Compose setup.
-- Environment variables: `DATABASE_URL`, `TEST_DATABASE_URL`, `APP_ORIGIN`, `FILE_STORE_DIR`, `AI_PROVIDER`, `ANTHROPIC_API_KEY`, `AI_MODEL`, `AI_EFFORT`, `MOCK_DELAY_MS`, `MOCK_FAIL`, `WORKER_CONCURRENCY`, `SEED_ON_START`, `APP_ENCRYPTION_KEY` (FR-39 only).
+- Environment variables: `DATABASE_URL`, `TEST_DATABASE_URL`, `APP_ORIGIN`, `FILE_STORE_DIR`, `AI_PROVIDER`, `ANTHROPIC_API_KEY`, `AI_MODEL`, `AI_EFFORT`, `MOCK_DELAY_MS`, `MOCK_FAIL`, `SEED_ON_START`, `APP_ENCRYPTION_KEY` (FR-39 only). `WORKER_CONCURRENCY` belongs to FR-15, which is cut for v1, and is not in `.env.example`.
 - `scripts/generate-scale-data.ts` builds the NFR-4 data set (500 images, 10 clients) into a separate database; never committed.
 
 ### Core entities
