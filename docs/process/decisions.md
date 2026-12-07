@@ -1202,7 +1202,7 @@ Template:
 
 ## D-112: Action log entries keep what changed in a `details` column
 - **Date:** 2026-12-06
-- **Status:** Accepted
+- **Status:** Superseded by D-115
 - **Context:** The review of Story 6.1 (D-109) found that an entry holds only a label: a status change does not say deactivate or reactivate, a licence settings save has no prices, a revoke has no reason, and a ZIP download looks like a single one. The table is append-only, so details cannot be added to old entries later, and FR-42b (the log view, Story 6.4) will need them.
 - **Alternatives:** Add the column later in a new migration (entries written until then have none); one column per detail; a nullable `jsonb` column.
 - **Decision:** A nullable `details jsonb`, added in migration 0017 itself, before it reaches `main`. `record` takes an optional typed `ActionDetails`: the new status for client, contact and user status changes; reason and credit flag for a revoke; currency, price before and after, and the new text version for licence settings (only what changed); staff or client copy, single or ZIP, for a download. Null for other actions, and never a secret.
@@ -1232,3 +1232,24 @@ Template:
   - The review fixes D-113 meant to ship with them did not ship, and neither did D-112's `details` column: 0017 is on `main` without it, so adding it now needs a new migration. Both are open items.
   - This entry was meant to be D-111, but that number was taken by a parallel session. The five commit messages say D-111; the PR descriptions were corrected to D-114.
 - **Trace:** PRs #128–#132, D-109, D-112, D-113, [session log](sessions/2026-12-06-land-auto-loop-stories.md)
+
+## D-115: The action log gets no `details` column in v1 (supersedes D-112)
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** D-112 added a `details` column to the action log, but migration 0017 reached `main` without it when the loop's stories were landed (D-114). The column work was left uncommitted in `../g53-kalland-auto-loop`. Adding it now needs a new migration, four days before the code freeze (D-096).
+- **Alternatives:** A new migration 0020 with the ported work and tests; leave the question open.
+- **Decision:** Drop it. The uncommitted work is kept as `stash@{0}` in the auto-loop worktree, not landed.
+- **Rationale:** No v1 page shows the log (Story 6.4 is cut), so the details have no reader yet, and a schema change this close to the freeze adds risk for no visible gain.
+- **Consequences:** Entries written in v1 hold only a label. If Story 6.4 is built later, details can only be added for new entries. The question whether `image.access_change` gets details is moot.
+- **Trace:** session log `sessions/2026-12-07-auto-sweep.md`
+
+## D-116: The loop stories' review findings are fixed by an unattended `bmad-loop sweep`
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** The loop stories 5.8, 2.6 and 6.2 reached `main` without their review findings fixed (D-114). Marthe asked for the fixes to be done automatically too.
+- **Alternatives:** Fix each by hand with `bmad-build`; one sweep over the whole ledger, including the 51 older entries.
+- **Decision:** The findings were added to `deferred-work.md` as DW-8 to DW-11, and `bmad-loop sweep --no-prompt` built them, with the open DW entries, on `chore/auto-sweep`. The older entries were moved aside in a branch-only commit, so the sweep did not convert and open them. Each bundle reached `main` as its own `fix/` PR, merged on green CI with no human review, as in D-114. Questions the triage raised were answered by Marthe (DW-9: keep the 2.6 decision).
+- **Rationale:** Keeps the experiment of D-109 going on a small, well-scoped set of fixes, with `main` protected by one PR per fix and CI.
+- **Consequences:** PRs #134–#138 came from the sweep, and #139 (DW-11) was done by hand. `chore/auto-sweep` and its branch-only commits (the ledger move and the `user_skill_level` line in `_bmad/config.toml`) are never merged. DW-1, DW-2 and the review's new entries DW-12 to DW-15 stay open.
+- **Trace:** PRs #134–#139; session log `sessions/2026-12-07-auto-sweep.md`
+
