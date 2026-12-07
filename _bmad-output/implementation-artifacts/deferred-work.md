@@ -280,7 +280,8 @@ location: src/modules/downloads/zip-names.ts:31
 source_spec: `spec-dw-5-zip-entry-name-normalisation.md`
 severity: low
 reason: Pre-existing, not caused by this change: cleanEntryName only trims leading and trailing spaces of the whole name, never a trailing dot, and never a space before the extension. Windows Explorer drops a trailing dot or space when extracting, so "photo." lands as "photo" next to a real "photo", and "_aux." (from "aux.") lands as "_aux". The case-insensitive dedupe cannot see this. Needs an uploaded file name ending in a dot, which is rare. Found by the blind-hunter and intent-alignment layers.
-status: open
+status: done 2026-12-07
+resolution: cleanEntryName strips trailing dots and spaces from the name and from the part before the extension before the device-name check and the dedupe (device check also ignores spaces before the first dot), so "photo." becomes "photo (2)" next to "photo" and "CON .jpg" becomes "_CON.jpg"
 
 ### DW-14: Other forms still hand-set the error id in aria-describedby inside a Designsystemet Field, so a refused field there is described as "error hint error".
 origin: spec-deferred 5417df139dc5
