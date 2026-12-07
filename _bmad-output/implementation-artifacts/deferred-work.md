@@ -346,7 +346,14 @@ severity: low
 reason: Each guard is in the code, but removing it fails no test. (1) The Licences tab's `!row.revoked` check is only tested on an image that the revoke also hid, so the page should use the tested `downloadable()` from checkout/confirmation/zip-selection.ts, with an e2e step on a revoked public paid image. (2) The Login Server Action has no unit test: ending the browser's earlier session (:30) and its own return-to check (:32) are unpinned. (3) readEmbeddedMetadata's coordinate-pair and impossible-date checks have no test. (4) discardDraft resolving when deleting the files fails has no test (also listed under spec-3-12 above).
 status: open
 
-### DW-22: A Library save whose only change is a keyword the image already has still bumps the version and records a metadata entry.
+### DW-22: A ZIP holds the client's lock and one transaction while it builds up to 200 copies.
+origin: review of the loop PRs, 2026-12-07 (docs/loop-pr-review.md, R4); accepted for v1 by D-126
+location: src/modules/downloads/client-zip.ts:20-25
+severity: low
+reason: Every copy is built with ExifTool inside the transaction, and all copy streams stay open until the ZIP is written. While it runs, the same client's checkouts and free downloads wait. The 200-image cap bounds the wait. After v1, check access and grant inside the lock, then build the copies outside it, keeping the ZIP all or nothing.
+status: open
+
+### DW-23: A Library save whose only change is a keyword the image already has still bumps the version and records a metadata entry.
 origin: spec-d-129-action-log-no-op.md, 2026-12-07 (Design Notes)
 location: src/modules/images/edit.ts (saveImageEdits)
 severity: low

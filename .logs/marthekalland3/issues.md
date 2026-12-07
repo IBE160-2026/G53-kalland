@@ -223,18 +223,18 @@
 - [ ] 2026-12-07 [auto-sweep](932-2026-12-07-07-52-50-auto-sweep.md) — `user_skill_level` missing from `_bmad/config.toml` on `main`; a future bmad-loop run needs it
 - [ ] 2026-12-07 [auto-sweep](932-2026-12-07-07-52-50-auto-sweep.md) — remove the `../g53-kalland-auto-sweep` worktree (branch-only commits must not reach `main`)
 - [ ] 2026-12-07 [final-cut-list](931-2026-12-07-08-48-58-final-cut-list.md) — hand-test the stories merged after the 12-05 pass (3.12, 2.7, 6.1, 2.5, 5.8, 2.6, 6.2) in `docs/manual-test-plan.md`, and review the PRs merged without human review (#128–#132, #134–#138), recording what was corrected or rejected (grading check 2026-12-07, action 1)
-- [ ] 2026-12-07 [staff-status-guards](930-2026-12-07-09-41-14-staff-status-guards.md) — decide R2–R4 and R6–R9 in `docs/loop-pr-review.md`, and F7 and F8 in `docs/manual-test-plan.md`
+- [x] 2026-12-07 [staff-status-guards](930-2026-12-07-09-41-14-staff-status-guards.md) — decide R2–R4 and R6–R9 in `docs/loop-pr-review.md`, and F7 and F8 in `docs/manual-test-plan.md` (løst 2026-12-07: R2–R4, R6, R9 in D-124–D-127; F7, F8, R7, R8 moved to a new item)
 - [ ] 2026-12-07 [staff-status-guards](930-2026-12-07-09-41-14-staff-status-guards.md) — flaky e2e `checkout.spec.ts:308` (Licences ZIP button after Back, DW-7) failed once locally and passed on the rerun
 - [x] 2026-12-07 [dw-fixes-subagents](929-2026-12-07-16-33-40-dw-fixes-subagents.md) — DW-16: flaky e2e `upload.spec.ts:733`, `library.spec.ts:417`, `walls.spec.ts:99`; hold the mock in generating instead of the 9 s slow delay (deferred-work.md) (løst 2026-12-07: upload and library fixed in #154; walls split off as DW-17)
 - [ ] 2026-12-07 [dw-fixes-subagents](929-2026-12-07-16-33-40-dw-fixes-subagents.md) — parallel e2e test stacks share the image tags `crm-dam-app:local` and `crm-dam-e2e:local`; give each its own tags before running them side by side again
 - [x] 2026-12-07 [dw-16-flaky-e2e](928-2026-12-07-17-32-19-dw-16-flaky-e2e.md) — the full e2e suite has not passed in one run with DW-16's final test code; check CI on #154 before finish.sh (løst 2026-12-07)
-- [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — decide the human override of the rejected epic 3 and epic 6 verdicts (cut stories, D-117)
-- [x] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — decide one rule for action-log entries when a save changes nothing (staff status and licence settings record none; client, contact and other settings still do) (løst 2026-12-07)
+- [x] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — decide the human override of the rejected epic 3 and epic 6 verdicts (cut stories, D-117) (løst 2026-12-07: D-130)
+- [x] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — decide one rule for action-log entries when a save changes nothing (staff status and licence settings record none; client, contact and other settings still do) (løst 2026-12-07: D-129, fixed in #163)
 - [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — hand-test Settings → AI end to end (Story 6.3)
 - [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — fix epics.md:416 provenance (6.3 and 3.12 not built by the loop) and drop WORKER_CONCURRENCY from epics.md and ARCHITECTURE-SPINE.md
 - [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — after the freeze: restore the queued cases in publish.test.ts, discard.test.ts and upload/actions.test.ts
 - [x] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — run the narrow code review (access rules, checkout/licences/ZIP, auth, upload path) at high effort before the 12-10 freeze (løst 2026-12-07)
-- [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — decide A1–A4 and the R3 addition in `docs/pre-freeze-review.md` (accepted risk, D-entries)
+- [x] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — decide A1–A4 and the R3 addition in `docs/pre-freeze-review.md` (accepted risk, D-entries) (løst 2026-12-07: D-124–D-126)
 - [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — DW-19: an image stays `generating` after a restart within the 60 s lease
 - [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — DW-21: test gaps from the pre-freeze review (Licences tab revoked check, Login action, readEmbeddedMetadata guards, discardDraft file error)
 - [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — R7: move `MAX_ZIP_IMAGES` into the downloads module
@@ -244,4 +244,7 @@
 - [x] 2026-12-07 [npm-audit-fix](926-2026-12-07-18-27-38-npm-audit-fix.md) — README test count is stale (says 1397 Vitest tests, there are 1403) (løst 2026-12-07)
 - [ ] 2026-12-07 [location-check-chromaticity](925-2026-12-07-19-07-30-location-check-chromaticity.md) — score pilot images 11 and 12 (1–3) in the Prompt v3 table of results.md
 - [ ] 2026-12-07 [location-check-chromaticity](925-2026-12-07-19-07-30-location-check-chromaticity.md) — rebuild the dev app from main after #160 is merged (it runs the fix-branch build)
-- [ ] 2026-12-07 [action-log-no-op](924-2026-12-07-21-18-06-action-log-no-op.md) — DW-22: a Library save whose only change is a keyword the image already has still bumps the version and records an entry
+- [x] 2026-12-07 [pre-freeze-decisions](924-2026-12-07-20-11-11-pre-freeze-decisions.md) — fix/ branch for D-129: a write that changes nothing records nothing (contact/client status, AI settings, client and contact re-saves, updateDraftField, applyBatchSettings) and the rule in the record() contract comment (løst 2026-12-07: #163)
+- [ ] 2026-12-07 [pre-freeze-decisions](924-2026-12-07-20-11-11-pre-freeze-decisions.md) — fix/ branch for D-128: Log out asks first while files upload, with an e2e test
+- [ ] 2026-12-07 [pre-freeze-decisions](924-2026-12-07-20-11-11-pre-freeze-decisions.md) — decide F7 and F8 in `docs/manual-test-plan.md`, and the R7 and R8 Decision cells in `docs/loop-pr-review.md`
+- [ ] 2026-12-07 [action-log-no-op](924-2026-12-07-21-18-06-action-log-no-op.md) — DW-23: a Library save whose only change is a keyword the image already has still bumps the version and records an entry

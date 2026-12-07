@@ -83,7 +83,7 @@ context: []
 - `applyBatchSettings` selects the batch's drafts with `FOR UPDATE` (in id order) and, per draft, compares visibility, price tier, the client set and the `shared` keyword rows with what the apply would leave: the settings' keywords minus those the draft already has from another source in any letter case, since the apply skips those. Only a differing draft is bumped, applied and recorded.
 - The AI settings no-op tests are in `src/modules/ai/settings.test.ts`, not `activity.test.ts`: the settings row is per tenant, and that file runs under a tenant of its own so a saved row never reaches other files' generations (as the header of `activity.test.ts` already says).
 - No-op tests check the row's `xmin`, which every UPDATE changes even with the same values, as proof that nothing was written.
-- The deferred Library-save gap is DW-22 in `deferred-work.md`.
+- The deferred Library-save gap is DW-23 in `deferred-work.md`.
 
 ## Spec Change Log
 
@@ -94,9 +94,9 @@ Pass 1: Blind Hunter, Edge Case Hunter, Verification Gap.
 | # | Layer | Finding | Verdict | Evidence | Route |
 |---|-------|---------|---------|----------|-------|
 | 1 | blind | The review diff leaves out the spec file | false | The spec is the claims file, given only to the edge-case layer on purpose; it is not code under review. | reject |
-| 2 | blind | DW-22 suggests insert-first, the approach the Implementation Notes reject | low | DW-22 text says "inserting the keywords first"; an insert for an unknown id fails on the foreign key. Text correction. | patch |
+| 2 | blind | DW-23 suggests insert-first, the approach the Implementation Notes reject | low | DW-23 text says "inserting the keywords first"; an insert for an unknown id fails on the foreign key. Text correction. | patch |
 | 3 | blind | No DW entry for the batch row's version bump on a no-op apply | false (out of scope) | The frozen Never excludes `saveBatchRow`; batch saves are not logged. | reject |
-| 4 | blind | The `record()` comment states the rule with no known exception | low | `saveImageEdits` keeps a no-op path (DW-22). One clause fixes it. | patch |
+| 4 | blind | The `record()` comment states the rule with no known exception | low | `saveImageEdits` keeps a no-op path (DW-23). One clause fixes it. | patch |
 | 5 | blind | `updateDraftField` header still says "one conditional UPDATE" | low | Keyword patches now lock with a SELECT and may return before any UPDATE. | patch |
 | 6 | blind | `saveAiSettings` comment says "every choice the environment default"; the code compares empty choices | low | The code compares against `null`; an explicit choice equal to the env default still writes. | patch |
 | 7 | blind | `updateClient` no-op breaks silently if a field is added to `checkClientInput` but not the select | false | `current[key]` with a key missing from the select's type fails `npm run typecheck`. | reject |

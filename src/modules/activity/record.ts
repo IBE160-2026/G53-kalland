@@ -26,7 +26,7 @@ export type ActionEntry = {
 // database's now(). There is no update or delete: the table refuses both. A write that changes nothing
 // (the values it would write equal the stored ones) writes nothing and does not call record() at all
 // (D-129); it still validates its input and refuses what it would refuse otherwise. Known gap: saveImageEdits
-// still bumps and records a Library save whose only change is a keyword the image already has (DW-22).
+// still bumps and records a Library save whose only change is a keyword the image already has (DW-23).
 export async function record(tx: Tx, entry: ActionEntry): Promise<void> {
   await tx.insert(actionLog).values({
     tenantId: DEFAULT_TENANT_ID,
