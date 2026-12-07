@@ -359,3 +359,9 @@ location: src/modules/images/edit.ts (saveImageEdits)
 severity: low
 reason: D-129 says a write that changes nothing records nothing, and the spec left saveImageEdits and saveAccess out of scope: the Library panel sends only changed fields and access, and saveAccess serves only the seed and the tests. The one remaining no-op path is a panel save whose only change is an added keyword the image already has in any letter case: the insert skips it, but the conditional UPDATE has already bumped `version` and an image.metadata_edit entry is recorded. Fix with the pattern updateDraftField now uses: lock the row on the editable condition (an insert first would fail on the foreign key for an unknown image id), write the keywords, then bump `version` and record only if a keyword was inserted or removed, or other fields or access were sent.
 status: open
+- source_spec: `_bmad-output/implementation-artifacts/spec-d-128-logout-upload-guard.md`
+  summary: No test confirms "Log out anyway" while the `startUpload` Server Action is still pending sends no file.
+  evidence: VG2-1 (review pass 2): the only cancel e2e waits for a file to be sending; the `add` and `pump` cancel checks back each other up, so one regression alone ships no bug.
+- source_spec: `_bmad-output/implementation-artifacts/spec-d-128-logout-upload-guard.md`
+  summary: No test observes that an aborted send after "Log out anyway" updates no row and does not call `router.refresh()`.
+  evidence: VG2-2 (review pass 2): removing the `break` in `pump` keeps every assertion green; only a brief state before the redirect would change.
