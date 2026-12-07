@@ -15,5 +15,7 @@ export function safeReturnTo(raw: unknown): string | null {
   }
   if (url.origin !== BASE) return null;
   if (url.pathname === LOGIN_PATH || url.pathname.startsWith(`${LOGIN_PATH}/`)) return null;
-  return `${url.pathname}${url.search}${url.hash}`;
+  const result = `${url.pathname}${url.search}${url.hash}`;
+  // Dot segments can normalise to "//host" ("/.//evil.com"), a protocol-relative URL (security review S2).
+  return result.startsWith("//") ? null : result;
 }
