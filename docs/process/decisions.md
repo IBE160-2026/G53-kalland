@@ -1392,3 +1392,23 @@ Template:
 - **Rationale:** The verdicts measured the epics against their full story lists; v1's scope is the list after D-117, and every story in it is done with CI green.
 - **Consequences:** The override is noted in both retros and in `sprint-status.yaml`. Epics 3, 6 and 7 stay `in-progress` there, since the cut stories stay in the backlog for a later version.
 - **Trace:** [epic-3 retro](../../_bmad-output/implementation-artifacts/epic-3-retro-2026-12-07.md), [epic-6 retro](../../_bmad-output/implementation-artifacts/epic-6-retro-2026-12-07.md), D-117
+
+## D-131: At startup every generating image fails as interrupted, whatever its lease
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** DW-19 (pre-freeze review L1): AD-12 failed a `generating` image at app start only when its 60 s lease had run out, so after a restart within 60 s of a claim the image stayed `generating` and no edit, publish, retry or discard path accepted it.
+- **Alternatives:** Keep the lease check and let a later restart clean up; or add a path that accepts `generating` images.
+- **Decision:** Without the FR-15 worker the app is one process, so at app start every `queued` and every `generating` image becomes `failed` ("interrupted"), whatever its lease (Marthe's approach, given in the task). The lease is still written at claim, for a future FR-15 worker. To test it on the shared parallel test database, `failInterruptedGenerations` takes a `Tx` and its test runs in a transaction that is rolled back; `instrumentation.test.ts` mocks it (Claude's choice, not changed by Marthe).
+- **Rationale:** Nothing claimed before a start of a single process can still be running. The rolled-back test and the mock keep the new rule from failing other test files' `generating` rows.
+- **Consequences:** AD-12's startup rule is changed. Running a second app instance against the same database would fail its live generations (the image stays retryable). No test file now changes another's `queued` rows, so three test lists can include `queued` again (DW-24).
+- **Trace:** PR #165 (`bdab494`, `aae5e5d`), [spec-dw-19-stuck-generating](../../_bmad-output/implementation-artifacts/spec-dw-19-stuck-generating.md), [session log](sessions/2026-12-07-dw-19-stuck-generating.md), DW-19, DW-24
+
+## D-132: Log out while files upload asks in an app dialog, and "Log out anyway" cancels the uploads
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** D-128 said Log out should ask first while files upload, but not how, nor what confirming does. Review pass 1 of the fix showed that a dialog alone was not enough: after "Log out anyway" the file being sent was still stored and the waiting files were still sent (each refused) after logout, while the dialog said they were not added. The dialog could also read "0 files" if the uploads ended while it was open.
+- **Alternatives:** The browser's own `confirm()`; keep the queue as it is and reword the text to "may not be added"; keep the dialog open with an "All files have uploaded" text when the count reaches 0.
+- **Decision:** An app dialog in the Unsaved-changes style, "Stay on this page" primary and focused, "Log out anyway" secondary. "Log out anyway" aborts the file being sent and drops the waiting files before logging out. The dialog closes as Stay when the count reaches 0. (Marthe's choices of Claude's recommendations.)
+- **Rationale:** It matches the app's other confirm dialogs and NFR-5a; the text "not added to the batch" is then true for every file, and nothing is sent after the session ends.
+- **Consequences:** The upload queue context gains `cancelUploads()`, and the provider wraps the staff `Shell`, so the shared account menu imports from the staff upload module. The epic-3 retro's open item S3 closes with PR #166.
+- **Trace:** D-128, Story 3.1 AC 3, [spec](../../_bmad-output/implementation-artifacts/spec-d-128-logout-upload-guard.md), PR #166, [session log](sessions/2026-12-07-logout-upload-guard.md)
