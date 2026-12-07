@@ -168,7 +168,7 @@
 - [x] 2026-12-05 [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md) — fix F3: the client form's account manager select resets after a refused save, so the next save is refused (check other forms with a select) (løst 2026-12-05, PR #104)
 - [x] 2026-12-05 [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md) — fix F5: Upload at 360 px scrolls sideways because of a long keyword chip (løst 2026-12-05, PR #105)
 - [x] 2026-12-05 [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md) — decide F1 (duplicate-card price overflow), F2 (published image keeps the Failed tag), F4 (selected tile off-screen at 1024 px): fix or list as known issues (løst 2026-12-05, fixed in PR #105, #107, #108)
-- [ ] 2026-12-05 [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md) — check M1.12 (d) by hand: reload with unsaved Library edits shows the browser's leave warning
+- [x] 2026-12-05 [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md) — check M1.12 (d) by hand: reload with unsaved Library edits shows the browser's leave warning (løst 2026-12-07: hand-tests-12-07)
 - [ ] 2026-12-05 [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md) — walk the README (SC-3, SC-4) by hand before delivery; the 12-05 pass was run by Claude
 - [x] 2026-12-05 [manual-test-plan](942-2026-12-05-08-54-29-manual-test-plan.md) — record a D-entry for running fixes with parallel subagents from one chat (løst 2026-12-05, D-099)
 - [ ] 2026-12-05 [manual-test-fixes](941-2026-12-05-10-13-37-manual-test-fixes.md) — after merging #104–#109, the README test sentence should read 1012 Vitest tests in 72 files and 247 Playwright tests (four PRs change it)
@@ -195,10 +195,10 @@
 - [x] 2026-12-06 [merge-coordination](936-2026-12-06-06-57-42-merge-coordination.md) — README test counts are stale ("at story 5.6"); update with the next story's PR (løst 2026-12-06)
 - [ ] 2026-12-06 [merge-coordination](936-2026-12-06-06-57-42-merge-coordination.md) — `tests/e2e/library.spec.ts:412` timed out in CI on PR #118 waiting for the second tab's file-row image; flaky, not fixed
 - [ ] 2026-12-05 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — settings tests leave their own tenants behind, so `migrate.test.ts` only checks that the default tenant exists (deferred-work.md)
-- [ ] 2026-12-05 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — try the Settings page by hand with a real Anthropic key and Claude chosen
+- [x] 2026-12-05 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — try the Settings page by hand with a real Anthropic key and Claude chosen (løst 2026-12-07: hand-tests-12-07)
 - [x] 2026-12-06 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — set Story 6.3 to `done` in `sprint-status.yaml` after PR #122 is merged (løst 2026-12-06)
 - [ ] 2026-12-06 [ai-settings](937-2026-12-05-20-40-37-ai-settings.md) — flaky e2e `walls.spec.ts:99` (Enter opens, Space closes at 1024 px) failed again in CI on PR #122; same test as the 2026-11-30 item
-- [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — check in a browser whether a discard from the full image page flashes Not found before the Library (deferred-work.md, unverified)
+- [x] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — check in a browser whether a discard from the full image page flashes Not found before the Library (deferred-work.md, unverified) (løst 2026-12-07: hand-tests-12-07)
 - [x] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — no test that `discardDraft` survives a failed file deletion (deferred-work.md) (løst 2026-12-07: dw-21-test-gaps, #167)
 - [ ] 2026-12-06 [discard-draft](935-2026-12-06-09-24-07-discard-draft.md) — no test that a discard from Library page 2 returns to page 2 (deferred-work.md)
 - [x] 2026-12-06 [auto-loop-run](934-2026-12-06-15-50-25-auto-loop-run.md) — review `chore/auto-loop` (code review, README tests, manual browser tests of 2.7, 6.1, 2.5, 5.8, 2.6, 6.2) before any story goes to `main` (løst 2026-12-06)
@@ -230,7 +230,7 @@
 - [x] 2026-12-07 [dw-16-flaky-e2e](928-2026-12-07-17-32-19-dw-16-flaky-e2e.md) — the full e2e suite has not passed in one run with DW-16's final test code; check CI on #154 before finish.sh (løst 2026-12-07)
 - [x] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — decide the human override of the rejected epic 3 and epic 6 verdicts (cut stories, D-117) (løst 2026-12-07: D-130)
 - [x] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — decide one rule for action-log entries when a save changes nothing (staff status and licence settings record none; client, contact and other settings still do) (løst 2026-12-07: D-129, fixed in #163)
-- [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — hand-test Settings → AI end to end (Story 6.3)
+- [x] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — hand-test Settings → AI end to end (Story 6.3) (løst 2026-12-07: hand-tests-12-07)
 - [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — fix epics.md:416 provenance (6.3 and 3.12 not built by the loop) and drop WORKER_CONCURRENCY from epics.md and ARCHITECTURE-SPINE.md
 - [x] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — after the freeze: restore the queued cases in publish.test.ts, discard.test.ts and upload/actions.test.ts (løst 2026-12-07: dw-21-test-gaps, #167)
 - [x] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — run the narrow code review (access rules, checkout/licences/ZIP, auth, upload path) at high effort before the 12-10 freeze (løst 2026-12-07)
@@ -240,13 +240,19 @@
 - [x] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — R7: move `MAX_ZIP_IMAGES` into the downloads module (løst 2026-12-07: dw-21-test-gaps, #167)
 - [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — DW-20: the staff copy keeps the original's leftover date and place tags (after the freeze)
 - [ ] 2026-12-07 [npm-audit-fix](926-2026-12-07-18-27-38-npm-audit-fix.md) — remove the npm overrides (esbuild under @esbuild-kit/core-utils, glob under @bundled-es-modules/glob) when upstream no longer needs them (D-122)
-- [ ] 2026-12-07 [npm-audit-fix](926-2026-12-07-18-27-38-npm-audit-fix.md) — run /security-review on the pre-freeze review's fix branch and a whole-app security pass (access rules, auth, upload paths, AI key) before the 12-10 freeze
+- [x] 2026-12-07 [npm-audit-fix](926-2026-12-07-18-27-38-npm-audit-fix.md) — run /security-review on the pre-freeze review's fix branch and a whole-app security pass (access rules, auth, upload paths, AI key) before the 12-10 freeze (løst 2026-12-07: whole-app pass in dw-23-keyword-no-op, docs/security-review.md)
 - [x] 2026-12-07 [npm-audit-fix](926-2026-12-07-18-27-38-npm-audit-fix.md) — README test count is stale (says 1397 Vitest tests, there are 1403) (løst 2026-12-07)
 - [ ] 2026-12-07 [location-check-chromaticity](925-2026-12-07-19-07-30-location-check-chromaticity.md) — score pilot images 11 and 12 (1–3) in the Prompt v3 table of results.md
 - [ ] 2026-12-07 [location-check-chromaticity](925-2026-12-07-19-07-30-location-check-chromaticity.md) — rebuild the dev app from main after #160 is merged (it runs the fix-branch build)
 - [x] 2026-12-07 [pre-freeze-decisions](924-2026-12-07-20-11-11-pre-freeze-decisions.md) — fix/ branch for D-129: a write that changes nothing records nothing (contact/client status, AI settings, client and contact re-saves, updateDraftField, applyBatchSettings) and the rule in the record() contract comment (løst 2026-12-07: #163)
 - [x] 2026-12-07 [pre-freeze-decisions](924-2026-12-07-20-11-11-pre-freeze-decisions.md) — fix/ branch for D-128: Log out asks first while files upload, with an e2e test (løst 2026-12-07: PR #166)
 - [ ] 2026-12-07 [pre-freeze-decisions](924-2026-12-07-20-11-11-pre-freeze-decisions.md) — decide F7 and F8 in `docs/manual-test-plan.md`, and the R7 and R8 Decision cells in `docs/loop-pr-review.md`
-- [ ] 2026-12-07 [action-log-no-op](924-2026-12-07-21-18-06-action-log-no-op.md) — DW-23: a Library save whose only change is a keyword the image already has still bumps the version and records an entry
+- [x] 2026-12-07 [action-log-no-op](924-2026-12-07-21-18-06-action-log-no-op.md) — DW-23: a Library save whose only change is a keyword the image already has still bumps the version and records an entry (løst 2026-12-07: dw-23-keyword-no-op, #171)
 - [x] 2026-12-07 [dw-19-stuck-generating](923-2026-12-07-22-04-06-dw-19-stuck-generating.md) — DW-24: put `queued` back in three test lists whose comments DW-19 made wrong (løst 2026-12-07: dw-21-test-gaps, #167)
 - [ ] 2026-12-07 [logout-upload-guard](922-2026-12-07-22-40-25-logout-upload-guard.md) — Library e2e filter-chip test (`library.spec.ts:464`) failed once, passed on rerun; watch in CI
+- [ ] 2026-12-07 [hand-tests-12-07](921-2026-12-07-23-48-45-hand-tests-12-07.md) — M1.3 (batch keeps going while away from Upload) needs a slower batch to be shown, e.g. a higher `MOCK_DELAY_MS`
+- [ ] 2026-12-07 [hand-tests-12-07](921-2026-12-07-23-48-45-hand-tests-12-07.md) — M1.10 expects results to narrow at once, but the header search applies on Enter; change the step or the search
+- [ ] 2026-12-07 [dw-23-keyword-no-op](920-2026-12-07-23-56-58-dw-23-keyword-no-op.md) — fix S1, S2, S3 and S6 from `docs/security-review.md` on `fix/security-hardening` before the 12-10 freeze
+- [ ] 2026-12-07 [dw-23-keyword-no-op](920-2026-12-07-23-56-58-dw-23-keyword-no-op.md) — decide the security review's informational note: an explicit sharp `limitInputPixels`/`concurrency` for decoded image size
+- [ ] 2026-12-07 [dw-23-keyword-no-op](920-2026-12-07-23-56-58-dw-23-keyword-no-op.md) — DW-25: the Library panel lets staff add a keyword chip the image already has in another letter case, and it vanishes after Save with no message
+- [ ] 2026-12-07 [dw-23-keyword-no-op](920-2026-12-07-23-56-58-dw-23-keyword-no-op.md) — `sprint-status.yaml`: mark epic-3 retro item 11 done (PR #166) and epic-6 retro item 3 done (PR #170)
