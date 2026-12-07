@@ -38,11 +38,20 @@ test("staff save a key from the account menu, and the page and the save response
   expect(html).not.toContain(KEY);
   expect(html).not.toContain(KEY.slice(0, -4));
 
+  // Typing in the key field after the save hides the saved message, even when the field is emptied again (DW-15).
+  await key.fill("sk-ant-unsaved");
+  await expect(aiStatus(page)).toHaveText("");
+  await key.fill("");
+  await expect(aiStatus(page)).toHaveText("");
+
   await page.getByRole("button", { name: message("settings.ai.key.remove") }).click();
   await expect(aiStatus(page)).toHaveText(message("settings.ai.keyRemoved"));
   await expect(page.getByRole("button", { name: message("settings.ai.key.remove") })).toBeHidden();
   // The e2e app has no environment key.
   await expect(page.getByText(message("settings.ai.key.none"))).toBeVisible();
+  // An edit does not undo the removal, so "Key removed." stays.
+  await key.fill("sk-ant-unsaved");
+  await expect(aiStatus(page)).toHaveText(message("settings.ai.keyRemoved"));
 });
 
 test("a saved key that no longer decrypts is shown as unreadable, never as in use, until it is removed", async ({ page }) => {
@@ -62,7 +71,7 @@ test("a saved key that no longer decrypts is shown as unreadable, never as in us
   await expect(page.getByText(message("settings.ai.key.none"))).toBeVisible();
 });
 
-test("staff save a model and an effort, which are still chosen after a reload, then reset both to the environment default", async ({ page }) => {
+test("staff save a model and an effort, which are still chosen after a reload, then reset both to the environment default; the saved status hides once a choice is edited", async ({ page }) => {
   await loginAs(page, fixtureUsers.ida);
   await page.goto("/settings");
   const model = page.getByLabel(message("settings.ai.model.label"));
@@ -76,9 +85,33 @@ test("staff save a model and an effort, which are still chosen after a reload, t
   await save.click();
   await expect(status).toHaveText(message("settings.ai.saved"));
 
+  // An edit after the save hides the message at once, even when the edit is undone (DW-15). Each choice is
+  // put back before the next save, so only the values above are saved and the provider stays unsaved.
+  await model.selectOption({ label: message("settings.ai.model.options.claude-haiku-5-5") });
+  await expect(status).toHaveText("");
+  await model.selectOption("claude-sonnet-5-5");
+  await expect(status).toHaveText("");
+  await save.click();
+  await expect(status).toHaveText(message("settings.ai.saved"));
+
+  await effort.selectOption({ label: message("settings.ai.effort.options.low") });
+  await expect(status).toHaveText("");
+  await effort.selectOption("high");
+  await save.click();
+  await expect(status).toHaveText(message("settings.ai.saved"));
+
+  const envDefault = page.getByRole("radio", { name: message("settings.ai.environmentDefault", { value: message("settings.ai.provider.options.mock") }) });
+  await page.getByRole("radio", { name: message("settings.ai.provider.options.mock"), exact: true }).check();
+  await expect(status).toHaveText("");
+  await envDefault.check();
+  await expect(status).toHaveText("");
+  await save.click();
+  await expect(status).toHaveText(message("settings.ai.saved"));
+
   await page.reload();
   await expect(model).toHaveValue("claude-sonnet-5-5");
   await expect(effort).toHaveValue("high");
+  await expect(envDefault).toBeChecked();
 
   await model.selectOption({ value: "" });
   await effort.selectOption({ value: "" });

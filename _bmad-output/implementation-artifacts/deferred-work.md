@@ -296,4 +296,5 @@ location: src/app/(staff)/settings/ai-settings-form.tsx:80
 source_spec: `spec-dw-10-licence-settings-saved-message.md`
 severity: low
 reason: src/app/(staff)/settings/ai-settings-form.tsx:59-61 `set(field)` only updates values, and the key input's onChange only sets the key; the status (lines ~80-92) shows `t("saved")` / `t("savedKey")` whenever `!pending && !removing && state.saved`. Nothing clears it on change. Pre-existing; the DW-10 intent names only the licence form. Found by the blind-hunter layer.
-status: open
+status: done 2026-12-07
+resolution: the AI settings form hides the saved message once a choice or the key field is edited after a submit, until the next save ("Key removed." stays), as DW-10 did for the licence form; proved by the Settings e2e tests
