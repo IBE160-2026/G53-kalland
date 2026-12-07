@@ -1312,3 +1312,13 @@ Template:
 - **Rationale:** drizzle-kit 0.31 never loads `@esbuild-kit` (it uses `tsx`) and already uses esbuild 0.25.12 itself; glob 14.0.8 keeps the `glob/raw` export that style-dictionary uses and brings a patched minimatch. Verified with `npm audit` (0 vulnerabilities), a byte-identical `theme:build`, `drizzle-kit generate` (no schema changes), lint, typecheck and 1403 Vitest tests in Docker.
 - **Consequences:** The overrides pin exact versions and must be removed once drizzle-kit drops `@esbuild-kit` or style-dictionary moves to glob ≥14.0.6. The commit message of `fabb265` says D-121 because a parallel session took that number before this entry was written; PR #157's title and description say D-122.
 - **Trace:** commit `fabb265`, PR #157, [session log](sessions/2026-12-07-npm-audit-fix.md)
+
+## D-123: The location checklist matches whole words of tag names
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** The AD-17 location checklist (`LOCATION_TAG`, Story 1.4) matched tag names as substrings. The ICC `chrm` tags that thumbnails, previews and client copies keep (`ICC-chrm:ChromaticityChannels`, …) contain "city", so photos with such a profile could not be uploaded (#78); pilot images 11 and 12 were refused in the Story 3.5 hand run.
+- **Alternatives:** Keep substring matching and exclude the known false positive (for example "city" not preceded by "chromati"); match whole words of the tag name, as the issue proposed.
+- **Decision:** `isLocationTag()` splits a tag name into words (group separators, hyphens, camelCase and letter/digit boundaries) and matches the same checklist words (gps, location, city, province, state, country, thumbnail image, preview image) as whole words. `gps` also matches at the start of a word, because ExifTool glues it to a following capital run (`GPSDOP`, `GPSHPositioningError`). `IDENTIFYING_TAG` is unchanged.
+- **Rationale:** Whole words remove the whole class of substring false positives (Chromaticity, WebStatement), not just the one found. The review pass showed that pure word splitting lost `GPSDOP`, hence the `gps` prefix rule.
+- **Consequences:** A location word glued to another word in all lower case (a hypothetical `gpslatitude`) is no longer caught. ExifTool names its tags in CamelCase, derived files keep only the ICC profile and client copies keep only the FR-35 whitelist, so the fail-closed check still covers every tag those files can carry. `ExifIFD:SubjectLocation` still matches "location", as before.
+- **Trace:** commit `7129a0d`, PR #160, issue #78, [spec](../../_bmad-output/implementation-artifacts/spec-gh-78-location-check-chromaticity.md), [session log](sessions/2026-12-07-location-check-chromaticity.md), AD-17
