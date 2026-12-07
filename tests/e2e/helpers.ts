@@ -34,6 +34,24 @@ export async function logOutVia(page: Page, user: FixtureUser) {
   await page.getByRole("button", { name: "Log out" }).click();
 }
 
+// The mock keeps a file named `hold-<token>…` generating until it has generated `release-<token>…` (DW-16),
+// so a test sees "Generating" however slow the runner is. A fresh token per test, so tests never release
+// each other's files.
+export function holdToken(): string {
+  return crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+}
+
+// Releases the held file: a new batch, in a tab of the page's (staff) context, uploads `release-<token>.png`,
+// which the mock answers at once. The held file's generation then finishes.
+export async function releaseHold(page: Page, token: string) {
+  const tab = await page.context().newPage();
+  await tab.goto("/upload");
+  await tab.getByLabel("Choose files").setInputFiles({ name: `release-${token}.png`, mimeType: "image/png", buffer: makePng() });
+  const row = tab.getByRole("list", { name: "Files in this batch" }).getByRole("listitem").filter({ hasText: `release-${token}.png` });
+  await expect(row.getByText("Ready", { exact: true })).toBeVisible();
+  await tab.close();
+}
+
 export function firstName(user: FixtureUser): string {
   return user.name.split(/\s+/)[0];
 }
