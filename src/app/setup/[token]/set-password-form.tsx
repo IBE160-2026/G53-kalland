@@ -25,7 +25,7 @@ export function SetPasswordForm({ action }: { action: (previous: SetPasswordStat
           name="password"
           type="password"
           autoComplete="new-password"
-          {...(state.fieldError ? { "aria-invalid": true as const, "aria-describedby": "password-error" } : {})}
+          {...(state.fieldError ? { "aria-invalid": true as const } : {})}
         />
         {state.fieldError && <ValidationMessage id="password-error">{t(state.fieldError)}</ValidationMessage>}
       </Field>

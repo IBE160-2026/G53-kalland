@@ -287,7 +287,8 @@ location: src/app/(staff)/clients/client-form.tsx:50
 source_spec: `spec-dw-4-settings-form-error-describedby.md`
 severity: low
 reason: Same pattern as DW-4, not touched by this bundle (the intent names only the two Settings forms). node_modules/@digdir/designsystemet-web/dist/esm/field/field.js appends author ids not in its previous list after its own, so a refused field with a Field.Description (e.g. the client org number) repeats the error id. Sites: src/app/(staff)/clients/client-form.tsx:50, src/app/(staff)/clients/contact-form.tsx:76, src/app/(staff)/library/metadata-fields.tsx:81, src/app/(staff)/upload/draft-editor.tsx:205, src/app/setup/[token]/set-password-form.tsx:28, src/app/(staff)/licences/licence-filters.tsx:69. Found by the blind-hunter and verification-gap layers.
-status: open
+status: done 2026-12-07
+resolution: fixed on fix/dw-14-field-describedby as in DW-4: the six sites set only aria-invalid and let <Field> link the hint and the error; e2e tests check each refused field is described by its hint and error once each.
 
 ### DW-15: The AI settings form keeps "AI settings saved." (or the saved-key message) visible after a later edit, the same defect DW-10 fixes in the licence form.
 origin: spec-deferred 0fa6143c56fe

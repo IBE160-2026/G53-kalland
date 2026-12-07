@@ -46,8 +46,9 @@ export function ClientForm({
   // Ids for the inputs and, when a field has an error, its message.
   const ids = (field: keyof ClientInput) => ({ input: `${id}-${field}`, error: `${id}-${field}-error` });
 
+  // <Field> links its Field.Description and ValidationMessage to the control's aria-describedby itself.
   function errorProps(field: ClientField) {
-    return errors[field] ? { "aria-invalid": true as const, "aria-describedby": ids(field).error } : {};
+    return errors[field] ? { "aria-invalid": true as const } : {};
   }
 
   function error(field: ClientField) {

@@ -2,6 +2,19 @@ import { expect, type APIRequestContext, type Browser, type BrowserContext, type
 import { DEMO_PASSWORD, fixtureUsers, type FixtureUser } from "../../src/db/seed/fixture.ts";
 import { makePng } from "./png.ts";
 
+// The ids in a control's aria-describedby, sorted, so a repeated id shows up as a second entry.
+async function describedBy(control: Locator): Promise<string[]> {
+  return ((await control.getAttribute("aria-describedby")) ?? "").split(/\s+/).filter(Boolean).sort();
+}
+
+// Designsystemet's <ds-field> writes aria-describedby in the browser only, after the DOM changes, so it is
+// polled: the control is described by exactly these elements (its hint, and its error if refused), each once.
+export async function expectDescribedBy(control: Locator, ...descriptions: Locator[]) {
+  for (const description of descriptions) await expect(description).toHaveAttribute("id", /\S/);
+  const ids = await Promise.all(descriptions.map(async (description) => (await description.getAttribute("id")) ?? ""));
+  await expect.poll(() => describedBy(control)).toEqual(ids.sort());
+}
+
 export async function fillLogin(page: Page, email: string, password: string) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);

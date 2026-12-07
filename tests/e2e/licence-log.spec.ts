@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureUsers } from "../../src/db/seed/fixture.ts";
-import { buyThroughCart, createClientWithContact, loginAs, publishImage, publishPaidImage } from "./helpers.ts";
+import { buyThroughCart, createClientWithContact, expectDescribedBy, loginAs, publishImage, publishPaidImage } from "./helpers.ts";
 
 // The staff Licences filters (Story 5.5). A fresh client buys one image and downloads a free one, both
 // published here, so the seeded access rows and licences stay as the other tests expect them.
@@ -66,6 +66,7 @@ test("staff filter the log by client and Paid only, the filters live in the URL,
   // A start after the end: the range is not applied, and To says so.
   await filters.getByLabel("To").fill("2000-01-01");
   await expect(page.getByText("The start date is after the end date, so the date range is not applied. Change one of the dates.")).toBeVisible();
+  await expectDescribedBy(filters.getByLabel("To"), page.getByText("The start date is after the end date, so the date range is not applied. Change one of the dates."));
   await expect(tableRows(page)).toHaveCount(1);
 
   await filters.getByRole("link", { name: "Clear filters" }).click();
