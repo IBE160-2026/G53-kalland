@@ -171,7 +171,7 @@ Arrows are the only allowed call directions between modules (no cycles). `media`
     1. **Claim** (short transaction): set `generating`, a new `generationToken` and `leaseUntil = now + 2 × provider timeout`, picking with `FOR UPDATE SKIP LOCKED`.
     2. **Generate** (no transaction): media makes the AI input; `generateMetadata` builds the text input from the stored embedded metadata and place name. When `placeNamesToAi` is off, it omits the place name and filters coordinates and location fields out with media's location checklist. Then ai runs.
     3. **Save** (short transaction): `saveAiResult … WHERE generationToken = $token AND status = draft`; 0 rows discards the result.
-  - Without FR-15, the upload flow calls it inline after completion, and at app start every `queued` image and every `generating` image with an expired lease becomes `failed` (reason "interrupted"). With FR-15, the worker (same image, own Compose service) claims `queued` images and reclaims expired leases, `WORKER_CONCURRENCY` (default 2) at a time; only the worker touches `queued`/`generating` at startup. No queue library.
+  - Without FR-15, the upload flow calls it inline after completion, and at app start every `queued` and every `generating` image becomes `failed` (reason "interrupted"), whatever its lease: the app is one process, so nothing claimed before the start is still running (DW-19). With FR-15, the worker (same image, own Compose service) claims `queued` images and reclaims expired leases, `WORKER_CONCURRENCY` (default 2) at a time; only the worker touches `queued`/`generating` at startup. No queue library.
 
 ### AD-13 — Live state and the upload queue
 
