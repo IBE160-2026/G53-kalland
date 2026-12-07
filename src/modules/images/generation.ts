@@ -3,7 +3,7 @@ import { getDb } from "@/db/client";
 import { fileVersions, imageKeywords, images } from "@/db/schema";
 import { generate, type AiErrorCategory, type AiResult } from "@/modules/ai";
 import { assertStaff, type Actor } from "@/modules/auth";
-import { LOCATION_TAG, makeAiInput } from "@/modules/media";
+import { isLocationTag, makeAiInput } from "@/modules/media";
 import { Conflict } from "@/modules/shared/errors";
 import { log } from "@/modules/shared/log";
 import { stripControlCharacters } from "@/modules/shared/text";
@@ -41,7 +41,7 @@ function buildMetadataText(row: ImageRow, keywords: string[]): string {
     ["GPS", row.latitude !== null && row.longitude !== null && `${row.latitude}, ${row.longitude}`],
   ];
   const lines = fields
-    .filter(([label]) => row.placeNamesToAi || (label !== PLACE_NAME && !LOCATION_TAG.test(label)))
+    .filter(([label]) => row.placeNamesToAi || (label !== PLACE_NAME && !isLocationTag(label)))
     .filter(([, value]) => Boolean(value))
     .map(([label, value]) => `${label}: ${value}`);
   const body = lines.length > 0 ? `Embedded metadata from the file:\n${lines.join("\n")}` : "The file has no embedded metadata.";

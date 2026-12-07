@@ -107,7 +107,7 @@
 - [ ] 2026-11-29 [3-4-edit-any-image-in-library](962-2026-11-29-20-35-26-3-4-edit-any-image-in-library.md) — browser back/forward drops unsaved Library edits without the Unsaved-changes dialog
 - [x] 2026-11-29 [3-4-edit-any-image-in-library](962-2026-11-29-20-35-26-3-4-edit-any-image-in-library.md) — split the README's one-line overview per story (deferred-work.md) (løst 2026-12-01)
 - [ ] 2026-11-29 [3-5-claude-prompt-v3](961-2026-11-29-21-21-08-3-5-claude-prompt-v3.md) — fill in the 1–3 scores for the prompt v3 hand run in results.md
-- [ ] 2026-11-29 [3-5-claude-prompt-v3](961-2026-11-29-21-21-08-3-5-claude-prompt-v3.md) — fix the location check (#78, fix/location-check-chromaticity), then upload pilot images 11 and 12 again and add them to the v3 results
+- [x] 2026-11-29 [3-5-claude-prompt-v3](961-2026-11-29-21-21-08-3-5-claude-prompt-v3.md) — fix the location check (#78, fix/location-check-chromaticity), then upload pilot images 11 and 12 again and add them to the v3 results (løst 2026-12-07)
 - [ ] 2026-11-29 [3-5-claude-prompt-v3](961-2026-11-29-21-21-08-3-5-claude-prompt-v3.md) — one unit run failed 4 tests in one file after a stack teardown; watch for a flaky test
 - [ ] 2026-11-29 [3-6-files-that-need-you-first](960-2026-11-29-22-07-11-3-6-files-that-need-you-first.md) — check story 3.6 by hand with `docker compose up`: failed + ready + rejected batch, Show/Hide, choose a to-do item and Back, ≤ 1240 px and the drawer, Hide while "ready to publish" is chosen
 - [ ] 2026-11-29 [3-6-files-that-need-you-first](960-2026-11-29-22-07-11-3-6-files-that-need-you-first.md) — no browser test that an uploaded row keeps its place while the user is busy (`withQueueKeys`) (deferred-work.md)
@@ -242,3 +242,5 @@
 - [ ] 2026-12-07 [npm-audit-fix](926-2026-12-07-18-27-38-npm-audit-fix.md) — remove the npm overrides (esbuild under @esbuild-kit/core-utils, glob under @bundled-es-modules/glob) when upstream no longer needs them (D-122)
 - [ ] 2026-12-07 [npm-audit-fix](926-2026-12-07-18-27-38-npm-audit-fix.md) — run /security-review on the pre-freeze review's fix branch and a whole-app security pass (access rules, auth, upload paths, AI key) before the 12-10 freeze
 - [ ] 2026-12-07 [npm-audit-fix](926-2026-12-07-18-27-38-npm-audit-fix.md) — README test count is stale (says 1397 Vitest tests, there are 1403)
+- [ ] 2026-12-07 [location-check-chromaticity](925-2026-12-07-19-07-30-location-check-chromaticity.md) — score pilot images 11 and 12 (1–3) in the Prompt v3 table of results.md
+- [ ] 2026-12-07 [location-check-chromaticity](925-2026-12-07-19-07-30-location-check-chromaticity.md) — rebuild the dev app from main after #160 is merged (it runs the fix-branch build)

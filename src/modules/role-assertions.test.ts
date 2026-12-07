@@ -235,6 +235,7 @@ const EXEMPT: Record<string, Record<string, string>> = {
     buildClientCopy: "file work for downloads, called after access decided the image is the client's own",
     buildZip: "file work for downloads, called with client copies that were built after access decided each image",
     MediaRejected: "error class",
+    isLocationTag: "pure check of a tag name against the location checklist",
     clearTempFiles: "system job at app start",
     deleteStoredFiles: "file work for images, called after images asserted the role and deleted the image",
     discardUploadFiles: "file work for images, called after images asserted the role",

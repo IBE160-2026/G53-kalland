@@ -5,12 +5,21 @@ import path from "node:path";
 import { exiftool } from "exiftool-vendored";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { chunksOf, listFiles, makeJpeg, makePng, useTempFileStore, withMakerNote, withTags } from "@/test/images";
+import {
+  chunksOf,
+  listFiles,
+  makeJpeg,
+  makeJpegWithChromaticity,
+  makePng,
+  useTempFileStore,
+  withMakerNote,
+  withTags,
+} from "@/test/images";
 import { deriveImages } from "./derive";
 import { readEmbeddedMetadata } from "./embedded";
 import { MediaRejected } from "./errors";
 import { clearTempFiles } from "./files";
-import { findClientCopyLeaks, findLocationTags } from "./location-check";
+import { findClientCopyLeaks, findLocationTags, isLocationTag } from "./location-check";
 import { MAX_UPLOAD_BYTES, receiveUpload } from "./receive";
 import { sniffMediaType } from "./sniff";
 
@@ -149,7 +158,56 @@ describe("deriveImages", () => {
   });
 });
 
+describe("isLocationTag", () => {
+  it("matches the checklist words in tag names and text-input labels", () => {
+    for (const name of [
+      "GPS:GPSLatitude",
+      "XMP-exif:GPSLongitude",
+      "XMP-exif:GPSDOP",
+      "XMP-exif:GPSHPositioningError",
+      "XMP-photoshop:City",
+      "XMP-photoshop:State",
+      "IPTC:Sub-location",
+      "IPTC:Province-State",
+      "IPTC:Country-PrimaryLocationName",
+      "XMP-iptcCore:Location",
+      "XMP-iptcExt:LocationShownCity",
+      "XMP-iptcExt:LocationCreatedGPSLatitude",
+      "IFD1:ThumbnailImage",
+      "PreviewImageStart",
+      "Keys:LocationISO6709",
+      "GPS",
+    ]) {
+      expect(isLocationTag(name), name).toBe(true);
+    }
+  });
+
+  it("does not match a checklist word inside another word (#78)", () => {
+    for (const name of [
+      "ICC-chrm:ChromaticityChannels",
+      "ICC-chrm:ChromaticityColorant",
+      "ICC-chrm:ChromaticityChannel1",
+      "ICC_Profile:ProfileDescription",
+      "XMP-xmpRights:WebStatement",
+      "Camera",
+      "Date taken",
+    ]) {
+      expect(isLocationTag(name), name).toBe(false);
+    }
+  });
+});
+
 describe("findLocationTags", () => {
+  it("finds nothing in derived files whose ICC profile has chromaticity tags (#78)", async () => {
+    const derived = await deriveImages(await fileOf("chrm.jpg", await makeJpegWithChromaticity()));
+    for (const [name, bytes] of [["chrm-thumbnail.webp", derived.thumbnail], ["chrm-preview.webp", derived.preview]] as const) {
+      const file = await fileOf(name, bytes);
+      const tags = await exiftool.readRaw(file, { readArgs: ["-a", "-G1"] });
+      expect(Object.keys(tags)).toContain("ICC-chrm:ChromaticityChannels");
+      expect(await findLocationTags(file)).toEqual([]);
+    }
+  });
+
   it("finds nothing in sharp's output of a file with GPS", async () => {
     const withGps = await withTags(await makeJpeg(), "jpg", { GPSLatitude: 59.9, GPSLongitude: 10.7, "XMP-photoshop:City": "Oslo" });
     const derived = await deriveImages(await fileOf("gps.jpg", withGps));
@@ -182,6 +240,11 @@ describe("findClientCopyLeaks", () => {
       "XMP-dc:Description": "Taken from the quay in Bodø.",
     });
     expect(await findClientCopyLeaks(await fileOf("clean.jpg", clean))).toEqual([]);
+  });
+
+  it("finds nothing in a JPEG whose ICC profile has chromaticity tags (#78)", async () => {
+    // Client copies keep the ICC profile (FR-35), so its chrm tags reach this check too.
+    expect(await findClientCopyLeaks(await fileOf("chrm-copy.jpg", await makeJpegWithChromaticity()))).toEqual([]);
   });
 
   it("finds a maker note, serial numbers and the owner name", async () => {

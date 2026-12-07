@@ -12,7 +12,7 @@ import {
   type FixtureImage,
   type FixtureImageKey,
 } from "../../src/db/seed/fixture.ts";
-import { IDENTIFYING_TAG, LOCATION_TAG } from "../../src/modules/media/location-check.ts";
+import { IDENTIFYING_TAG, isLocationTag } from "../../src/modules/media/location-check.ts";
 import { countClientLicences } from "./db.ts";
 import { get, loginAs, post } from "./helpers.ts";
 
@@ -267,9 +267,9 @@ test("Ida's card of Fjordkaffe AS shows its contacts, exactly its visible images
   await jonas.close();
 });
 
-// Where location and identity hide in a file (metadata research § C): the same patterns media's client-copy
+// Where location and identity hide in a file (metadata research § C): the same checks media's client-copy
 // check uses, so a checklist change reaches this test too.
-const isLeak = (key: string) => LOCATION_TAG.test(key) || IDENTIFYING_TAG.test(key);
+const isLeak = (key: string) => isLocationTag(key) || IDENTIFYING_TAG.test(key);
 
 test.describe("client copies of the seed location files (SC-6)", () => {
   let workDir: string;
