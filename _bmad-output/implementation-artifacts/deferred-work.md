@@ -302,3 +302,10 @@ severity: low
 reason: src/app/(staff)/settings/ai-settings-form.tsx:59-61 `set(field)` only updates values, and the key input's onChange only sets the key; the status (lines ~80-92) shows `t("saved")` / `t("savedKey")` whenever `!pending && !removing && state.saved`. Nothing clears it on change. Pre-existing; the DW-10 intent names only the licence form. Found by the blind-hunter layer.
 status: done 2026-12-07
 resolution: the AI settings form hides the saved message once a choice or the key field is edited after a submit, until the next save ("Key removed." stays), as DW-10 did for the licence form; proved by the Settings e2e tests
+
+### DW-16: Three e2e tests fail now and then with no code change, two of them because they race the mock's "slow" delay.
+origin: test runs of the DW fixes, 2026-12-07 (local runs for DW-14, CI for #150)
+location: tests/e2e/upload.spec.ts:733, tests/e2e/library.spec.ts:417, tests/e2e/walls.spec.ts:99
+severity: low
+reason: Each failed once on 2026-12-07 and passed on a rerun of the same code. upload.spec.ts:733 ("a draft that is still generating is read-only…", CI attempt 2 of #150) and library.spec.ts:417 ("a generating image: access is editable…", DW-14's first local run) assume a "slow" file is still generating when a second page opens, but the mock only waits SLOW_EXTRA_MS (9 s, src/modules/ai/providers/mock.ts:13) longer, so on a slow runner generation finishes first and "Generating" or the row's thumbnail is never seen. walls.spec.ts:99 (CI attempt 1 of #150) closes a tile with Space and found focus "inactive" instead of on the tile after 5 s. Fix the first two by holding the mock in generating until the test releases it, instead of relying on a delay; look into the focus return after Space for the third.
+status: open
