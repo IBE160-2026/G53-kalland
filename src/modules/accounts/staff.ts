@@ -7,7 +7,7 @@ import { assertStaff, endUserSessions, issueSetupLink, type Actor, type SetupLin
 import { Conflict, NotFound, Validation } from "@/modules/shared/errors";
 import { isUniqueViolation } from "@/modules/shared/db-errors";
 import type { Status } from "./clients";
-import { checkContactInput, UUID_SHAPE, type ContactField, type ContactInput } from "./contacts";
+import { checkContactInput, samePerson, UUID_SHAPE, type ContactField, type ContactInput } from "./contacts";
 import { createUser } from "./users";
 
 // Staff users are managed the same way as contacts (Story 2.6, FR-3, FR-4, FR-5): name, email (the
@@ -78,15 +78,22 @@ export async function createStaffUser(tx: Tx, actor: Actor, input: StaffInput): 
 }
 
 // Staff only (FR-3). Replaces the name, email and phone; the id, role and status stay. NotFound for a
-// contact's id. The change is recorded in the action log in the same transaction (or savepoint).
+// contact's id. Values that normalise to the stored ones change nothing and record nothing (D-129). A change
+// is recorded in the action log in the same transaction (or savepoint).
 export async function updateStaffUser(tx: Tx, actor: Actor, userId: string, input: StaffInput): Promise<void> {
   assertStaff(actor);
   const values = checkContactInput(input, STAFF_FIELD_ERRORS);
   if (!UUID_SHAPE.test(userId)) throw new NotFound();
   try {
     await tx.transaction(async (inner) => {
+      const [current] = await inner
+        .select({ name: users.name, email: users.email, phone: users.phone })
+        .from(users)
+        .where(isStaff(userId))
+        .for("update");
+      if (!current) throw new NotFound();
+      if (samePerson(values, current)) return;
       const [updated] = await inner.update(users).set(values).where(isStaff(userId)).returning({ id: users.id, name: users.name });
-      if (!updated) throw new NotFound();
       await recordStaffAction(inner, actor, "staff.update", updated);
     });
   } catch (error) {

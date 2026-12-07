@@ -162,12 +162,31 @@ export async function saveBatchSettings(actor: Actor, batchId: string, input: Ba
   return getDb().transaction((tx) => saveBatchRow(tx, actor, batchId, input.version, settings));
 }
 
+// Whether a draft already has what an apply would give it (D-129): the visibility, the price tier, the
+// client list as a set, and as `shared` keyword rows exactly the settings' keywords it has from no other
+// source (the apply skips those).
+function draftMatches(
+  draft: { visibility: Image["visibility"]; priceTier: Image["priceTier"] },
+  clientIds: string[],
+  keywords: { keyword: string; source: string }[],
+  settings: BatchSettings,
+): boolean {
+  if (draft.visibility !== settings.visibility || draft.priceTier !== settings.priceTier) return false;
+  const clientSet = new Set(clientIds);
+  if (clientSet.size !== settings.clientIds.length || !settings.clientIds.every((id) => clientSet.has(id))) return false;
+  const shared = new Set(keywords.filter((row) => row.source === "shared").map((row) => row.keyword));
+  const other = new Set(keywords.filter((row) => row.source !== "shared").map((row) => row.keyword.toLowerCase()));
+  const expected = settings.keywords.filter((keyword) => !other.has(keyword.toLowerCase()));
+  return shared.size === expected.length && expected.every((keyword) => shared.has(keyword));
+}
+
 // The only path from a batch to its existing images (AD-9): in one transaction it saves the batch, then
 // overwrites the visibility, client list and price tier (applyAccess) and the `shared` keyword rows of each
 // of the batch's draft images, in any processing state, bumping each image's `version`. Published and
 // archived images are never touched, nor AI on/off or place names on any image. A new shared keyword that
-// an image already has from another source is skipped there. Each overwritten draft gets one access-change
-// entry in the action log, in the same transaction.
+// an image already has from another source is skipped there. A draft that already has all of it changes
+// nothing: no bump and no entry (D-129). Each overwritten draft gets one access-change entry in the action
+// log, in the same transaction; `applied` counts those drafts.
 export async function applyBatchSettings(
   actor: Actor,
   batchId: string,
@@ -178,18 +197,29 @@ export async function applyBatchSettings(
   return getDb().transaction(async (tx) => {
     const saved = await saveBatchRow(tx, actor, batchId, input.version, settings);
     const drafts = await tx
-      .update(images)
-      .set({ version: sql`${images.version} + 1`, updatedAt: new Date() })
+      .select({ id: images.id, visibility: images.visibility, priceTier: images.priceTier })
+      .from(images)
       .where(and(eq(images.batchId, batchId), eq(images.status, "draft")))
-      .returning({ id: images.id, ...imageLabel });
-    for (const { id: imageId, ...label } of drafts) {
+      .orderBy(asc(images.id))
+      .for("update");
+    let applied = 0;
+    for (const draft of drafts) {
+      const imageId = draft.id;
       const current = await tx.select({ clientId: imageClients.clientId }).from(imageClients).where(eq(imageClients.imageId, imageId));
+      const keywords = await tx.select({ keyword: imageKeywords.keyword, source: imageKeywords.source }).from(imageKeywords).where(eq(imageKeywords.imageId, imageId));
+      const currentIds = current.map((row) => row.clientId);
+      if (draftMatches(draft, currentIds, keywords, settings)) continue;
+      const [label] = await tx
+        .update(images)
+        .set({ version: sql`${images.version} + 1`, updatedAt: new Date() })
+        .where(eq(images.id, imageId))
+        .returning(imageLabel);
       await applyAccess(tx, imageId, {
         visibility: settings.visibility,
         priceTier: settings.priceTier,
         clients: {
           added: settings.clientIds,
-          removed: current.map((row) => row.clientId).filter((id) => !settings.clientIds.includes(id)),
+          removed: currentIds.filter((id) => !settings.clientIds.includes(id)),
         },
       });
       await tx.delete(imageKeywords).where(and(eq(imageKeywords.imageId, imageId), eq(imageKeywords.source, "shared")));
@@ -200,7 +230,8 @@ export async function applyBatchSettings(
           .onConflictDoNothing();
       }
       await recordImageAction(tx, actor, "image.access_change", imageId, label);
+      applied += 1;
     }
-    return { version: saved.version, applied: drafts.length };
+    return { version: saved.version, applied };
   });
 }

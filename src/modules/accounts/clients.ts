@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, ne } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, type Tx } from "@/db/client";
 import { clients, users } from "@/db/schema";
@@ -122,25 +122,48 @@ export async function createClientAsStaff(tx: Tx, actor: Actor, input: ClientInp
   });
 }
 
-// Staff only (FR-1). Replaces the client's details; the status changes only through setClientStatus. The
-// change is recorded in the action log in the same transaction (or savepoint).
+// Staff only (FR-1). Replaces the client's details; the status changes only through setClientStatus. Values
+// that normalise to the stored ones change nothing and record nothing (D-129). A change is recorded in the
+// action log in the same transaction (or savepoint).
 export async function updateClient(tx: Tx, actor: Actor, clientId: string, input: ClientInput): Promise<void> {
   assertStaff(actor);
   await tx.transaction(async (inner) => {
     const values = await checkClientInput(inner, input);
+    const [current] = await inner
+      .select({
+        name: clients.name,
+        orgNumber: clients.orgNumber,
+        billingEmail: clients.billingEmail,
+        accountManagerId: clients.accountManagerId,
+        staffNotes: clients.staffNotes,
+      })
+      .from(clients)
+      .where(eq(clients.id, clientId))
+      .for("update");
+    if (!current) throw new NotFound();
+    const unchanged = (Object.keys(values) as (keyof typeof values)[]).every((key) => values[key] === current[key]);
+    if (unchanged) return;
     const [updated] = await inner.update(clients).set(values).where(eq(clients.id, clientId)).returning({ id: clients.id, name: clients.name });
-    if (!updated) throw new NotFound();
     await recordClientAction(inner, actor, "client.update", updated);
   });
 }
 
-// Staff only. Deactivating a client refuses its contacts on their next request (S2). The change is recorded
-// in the action log in the same transaction (or savepoint).
+// Staff only. Deactivating a client refuses its contacts on their next request (S2). A status the client
+// already has changes nothing and records nothing (D-129). A change is recorded in the action log in the
+// same transaction (or savepoint).
 export async function setClientStatus(tx: Tx, actor: Actor, clientId: string, status: Status): Promise<void> {
   assertStaff(actor);
   await tx.transaction(async (inner) => {
-    const [updated] = await inner.update(clients).set({ status }).where(eq(clients.id, clientId)).returning({ id: clients.id, name: clients.name });
-    if (!updated) throw new NotFound();
+    const [updated] = await inner
+      .update(clients)
+      .set({ status })
+      .where(and(eq(clients.id, clientId), ne(clients.status, status)))
+      .returning({ id: clients.id, name: clients.name });
+    if (!updated) {
+      const [existing] = await inner.select({ id: clients.id }).from(clients).where(eq(clients.id, clientId));
+      if (!existing) throw new NotFound();
+      return;
+    }
     await recordClientAction(inner, actor, "client.status_change", updated);
   });
 }

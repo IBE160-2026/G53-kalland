@@ -229,7 +229,7 @@
 - [ ] 2026-12-07 [dw-fixes-subagents](929-2026-12-07-16-33-40-dw-fixes-subagents.md) — parallel e2e test stacks share the image tags `crm-dam-app:local` and `crm-dam-e2e:local`; give each its own tags before running them side by side again
 - [x] 2026-12-07 [dw-16-flaky-e2e](928-2026-12-07-17-32-19-dw-16-flaky-e2e.md) — the full e2e suite has not passed in one run with DW-16's final test code; check CI on #154 before finish.sh (løst 2026-12-07)
 - [x] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — decide the human override of the rejected epic 3 and epic 6 verdicts (cut stories, D-117) (løst 2026-12-07: D-130)
-- [x] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — decide one rule for action-log entries when a save changes nothing (staff status and licence settings record none; client, contact and other settings still do) (løst 2026-12-07: D-129, fix pending)
+- [x] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — decide one rule for action-log entries when a save changes nothing (staff status and licence settings record none; client, contact and other settings still do) (løst 2026-12-07: D-129, fixed in #163)
 - [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — hand-test Settings → AI end to end (Story 6.3)
 - [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — fix epics.md:416 provenance (6.3 and 3.12 not built by the loop) and drop WORKER_CONCURRENCY from epics.md and ARCHITECTURE-SPINE.md
 - [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — after the freeze: restore the queued cases in publish.test.ts, discard.test.ts and upload/actions.test.ts
@@ -241,9 +241,10 @@
 - [ ] 2026-12-07 [pre-freeze-review](926-2026-12-07-18-22-21-pre-freeze-review.md) — DW-20: the staff copy keeps the original's leftover date and place tags (after the freeze)
 - [ ] 2026-12-07 [npm-audit-fix](926-2026-12-07-18-27-38-npm-audit-fix.md) — remove the npm overrides (esbuild under @esbuild-kit/core-utils, glob under @bundled-es-modules/glob) when upstream no longer needs them (D-122)
 - [ ] 2026-12-07 [npm-audit-fix](926-2026-12-07-18-27-38-npm-audit-fix.md) — run /security-review on the pre-freeze review's fix branch and a whole-app security pass (access rules, auth, upload paths, AI key) before the 12-10 freeze
-- [ ] 2026-12-07 [npm-audit-fix](926-2026-12-07-18-27-38-npm-audit-fix.md) — README test count is stale (says 1397 Vitest tests, there are 1403)
+- [x] 2026-12-07 [npm-audit-fix](926-2026-12-07-18-27-38-npm-audit-fix.md) — README test count is stale (says 1397 Vitest tests, there are 1403) (løst 2026-12-07)
 - [ ] 2026-12-07 [location-check-chromaticity](925-2026-12-07-19-07-30-location-check-chromaticity.md) — score pilot images 11 and 12 (1–3) in the Prompt v3 table of results.md
 - [ ] 2026-12-07 [location-check-chromaticity](925-2026-12-07-19-07-30-location-check-chromaticity.md) — rebuild the dev app from main after #160 is merged (it runs the fix-branch build)
-- [ ] 2026-12-07 [pre-freeze-decisions](924-2026-12-07-20-11-11-pre-freeze-decisions.md) — fix/ branch for D-129: a write that changes nothing records nothing (contact/client status, AI settings, client and contact re-saves, updateDraftField, applyBatchSettings) and the rule in the record() contract comment
+- [x] 2026-12-07 [pre-freeze-decisions](924-2026-12-07-20-11-11-pre-freeze-decisions.md) — fix/ branch for D-129: a write that changes nothing records nothing (contact/client status, AI settings, client and contact re-saves, updateDraftField, applyBatchSettings) and the rule in the record() contract comment (løst 2026-12-07: #163)
 - [ ] 2026-12-07 [pre-freeze-decisions](924-2026-12-07-20-11-11-pre-freeze-decisions.md) — fix/ branch for D-128: Log out asks first while files upload, with an e2e test
 - [ ] 2026-12-07 [pre-freeze-decisions](924-2026-12-07-20-11-11-pre-freeze-decisions.md) — decide F7 and F8 in `docs/manual-test-plan.md`, and the R7 and R8 Decision cells in `docs/loop-pr-review.md`
+- [ ] 2026-12-07 [action-log-no-op](924-2026-12-07-21-18-06-action-log-no-op.md) — DW-23: a Library save whose only change is a keyword the image already has still bumps the version and records an entry

@@ -352,3 +352,10 @@ location: src/modules/downloads/client-zip.ts:20-25
 severity: low
 reason: Every copy is built with ExifTool inside the transaction, and all copy streams stay open until the ZIP is written. While it runs, the same client's checkouts and free downloads wait. The 200-image cap bounds the wait. After v1, check access and grant inside the lock, then build the copies outside it, keeping the ZIP all or nothing.
 status: open
+
+### DW-23: A Library save whose only change is a keyword the image already has still bumps the version and records a metadata entry.
+origin: spec-d-129-action-log-no-op.md, 2026-12-07 (Design Notes)
+location: src/modules/images/edit.ts (saveImageEdits)
+severity: low
+reason: D-129 says a write that changes nothing records nothing, and the spec left saveImageEdits and saveAccess out of scope: the Library panel sends only changed fields and access, and saveAccess serves only the seed and the tests. The one remaining no-op path is a panel save whose only change is an added keyword the image already has in any letter case: the insert skips it, but the conditional UPDATE has already bumped `version` and an image.metadata_edit entry is recorded. Fix with the pattern updateDraftField now uses: lock the row on the editable condition (an insert first would fail on the foreign key for an unknown image id), write the keywords, then bump `version` and record only if a keyword was inserted or removed, or other fields or access were sent.
+status: open
