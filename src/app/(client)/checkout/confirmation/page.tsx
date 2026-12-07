@@ -9,10 +9,12 @@ import { formatPrice, getClientLicence } from "@/modules/licences";
 import { formatOsloDateTime } from "@/modules/shared/time";
 import { ClientDownloadButton } from "../../find-images/client-download-button";
 import { ZipDownloadButton } from "../../find-images/zip-download-button";
-import { zipSelection } from "./zip-selection";
+import { downloadable, zipSelection } from "./zip-selection";
 
 // The checkout confirmation (`/checkout/confirmation?licence=<id>&licence=<id>`, UX-DR-37): every licensed
-// image with its Download, and a link back to Find images. With more than one image whose licence is still
+// image with its Download, and a link back to Find images. A revoked licence's row says "Removed by the
+// agency" instead of offering Download, and a row whose image the client cannot see offers none, by the
+// Licences tab's rule, since the single download would refuse it. With more than one image whose licence is still
 // active and that the client can see, "Download both as ZIP" or "Download all n as ZIP" sits at the top of
 // the list (Story 5.8), by the same rule as the Licences tab's checkboxes; a revoked licence's image or one
 // the client cannot see is left out of the ZIP, which would otherwise answer Not found. A licence of
@@ -45,14 +47,19 @@ export default async function CheckoutConfirmationPage({ searchParams }: PagePro
         <ul className="checkout-lines" aria-label={t("confirmation.lines")}>
           {licences.map((licence) => (
             <li key={licence.id} className="checkout-line cart-line">
-              <span className="checkout-line-title">{licence.imageTitle}</span>
+              <span className="checkout-line-title">
+                {licence.imageTitle}
+                {licence.revoked && <span className="licence-removed">{t("confirmation.removed")}</span>}
+              </span>
               <span className="checkout-line-licence">
                 {licence.licenceTypeName} · {t("confirmation.licensed", { date: formatOsloDateTime(licence.createdAt) })}
               </span>
               <span className="price price-lg">{formatPrice(licence.priceMinor, licence.currency)}</span>
-              <span className="cart-line-action">
-                <ClientDownloadButton imageId={licence.imageId} />
-              </span>
+              {downloadable(licence, visible) && (
+                <span className="cart-line-action">
+                  <ClientDownloadButton imageId={licence.imageId} />
+                </span>
+              )}
             </li>
           ))}
         </ul>

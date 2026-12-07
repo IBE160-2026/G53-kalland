@@ -271,7 +271,8 @@ location: src/app/(client)/checkout/confirmation/page.tsx:51
 source_spec: `spec-dw-8-checkout-zip-visible-images.md`
 severity: low
 reason: Pre-existing, not caused by this change: page.tsx renders ClientDownloadButton for every licence, while the ZIP selection now and before skipped revoked licences. A revoked licence on a fresh confirmation is rare (staff must revoke between checkout and reload). Found by the blind-hunter layer.
-status: open
+status: done 2026-12-07
+resolution: fixed on fix/dw-12-revoked-download-button: a confirmation row offers Download only for an active licence whose image the client can see (the ZIP's and Licences tab's rule, shared as downloadable() in zip-selection.ts); a revoked licence's row shows "Removed by the agency" instead.
 
 ### DW-13: ZIP entry names ending in a dot or a space are kept, so Windows saves them without it and they can clash with another entry, and "CON .jpg" stays a device name.
 origin: spec-deferred 3b2c5d27303f

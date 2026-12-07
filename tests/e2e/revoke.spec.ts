@@ -140,24 +140,34 @@ async function revokeAll(page: Page, imageId: string) {
   await expect(details.getByRole("status")).toHaveText("1 licence revoked");
 }
 
-test("the checkout confirmation's ZIP leaves out revoked licences, and goes when fewer than two remain (Story 5.8)", async ({ browser, page }) => {
+test("the checkout confirmation's ZIP and Download buttons leave out revoked licences, and the ZIP goes when fewer than two remain (Story 5.8)", async ({ browser, page }) => {
   test.setTimeout(180_000);
   const contact = await createClientWithContact(browser, "Zip revoke");
   const own = contact.page;
   const imageIds: string[] = [];
+  const titles: string[] = [];
   for (const name of ["one", "two", "three"]) {
     const title = `Zip revoke ${name} ${crypto.randomUUID()}`;
+    titles.push(title);
     imageIds.push(await publishImage(browser, `fail-zip-revoke-${name}.png`, { title, visibility: "Restricted", clients: [contact.clientName], price: "Paid" }));
   }
   await addToCart(own, imageIds[0]);
   await addToCart(own, imageIds[1]);
   const confirmation = await buyThroughCart(own, imageIds[2]);
   await expect(own.getByRole("button", { name: "Download all 3 as ZIP" })).toBeVisible();
+  const lines = own.getByRole("list", { name: "Licensed images" });
+  const line = (title: string) => lines.getByRole("listitem").filter({ hasText: title });
+  await expect(lines.getByRole("button", { name: "Download", exact: true })).toHaveCount(3);
 
   await loginAs(page, fixtureUsers.ida);
   await revokeAll(page, imageIds[0]);
   await own.goto(confirmation);
   await expect(own.getByRole("button", { name: /as ZIP$/ })).toHaveCount(1);
+  // The revoked licence's row says so and offers no Download; the other rows keep theirs.
+  await expect(line(titles[0])).toContainText("Removed by the agency");
+  await expect(line(titles[0]).getByRole("button", { name: "Download", exact: true })).toHaveCount(0);
+  await expect(line(titles[1]).getByRole("button", { name: "Download", exact: true })).toBeVisible();
+  await expect(line(titles[2])).not.toContainText("Removed by the agency");
   const both = own.getByRole("button", { name: "Download both as ZIP" });
   const [zip] = await Promise.all([own.waitForEvent("download"), both.click()]);
   expect(zipEntries(await readFile(await zip.path())).map((entry) => entry.name).sort()).toEqual([
@@ -167,7 +177,9 @@ test("the checkout confirmation's ZIP leaves out revoked licences, and goes when
 
   await revokeAll(page, imageIds[1]);
   await own.goto(confirmation);
-  await expect(own.getByRole("list", { name: "Licensed images" }).getByRole("listitem")).toHaveCount(3);
+  await expect(lines.getByRole("listitem")).toHaveCount(3);
   await expect(own.getByRole("button", { name: /as ZIP$/ })).toHaveCount(0);
+  await expect(lines.getByRole("button", { name: "Download", exact: true })).toHaveCount(1);
+  await expect(line(titles[2]).getByRole("button", { name: "Download", exact: true })).toBeVisible();
   await contact.context.close();
 });
