@@ -145,7 +145,7 @@ action_items:
       licence-type lock) and R9 (SC-8 shown only via psql) in docs/loop-pr-review.md:
       a D-entry for each accepted risk, or a fix/ branch for R6"
     owner: "Marthe"
-    status: open
+    status: done  # R6 and R9 accepted (D-126, D-127)
     ref: "/Users/marthekalland/Dev/g53-kalland-retro-epics-3-6/_bmad-output/implementation-artifacts/epic-6-retro-2026-12-07.md"
   - id: "epic-6-retro-item-2-decide-one-no-op-rule-for-the-action-log"
     epic: 6
@@ -154,7 +154,7 @@ action_items:
       do not), record it in a D-entry and in the record() contract comment, and fix
       the divergent write functions if the rule changes"
     owner: "Marthe (decision), Claude/dev loop (code)"
-    status: open
+    status: open  # rule decided (D-129): no change, no entry; fix/ branch pending
     ref: "/Users/marthekalland/Dev/g53-kalland-retro-epics-3-6/_bmad-output/implementation-artifacts/epic-6-retro-2026-12-07.md"
   - id: "epic-6-retro-item-3-add-a-manual-test-plan-row-for-story-6-3"
     epic: 6
@@ -185,14 +185,14 @@ action_items:
       6 for v1 over the cut stories 6.4 and 6.5 (D-117), or keep it not accepted,
       and record the decision"
     owner: "Marthe"
-    status: open
+    status: done  # accepted with open items (D-130)
     ref: "/Users/marthekalland/Dev/g53-kalland-retro-epics-3-6/_bmad-output/implementation-artifacts/epic-6-retro-2026-12-07.md"
   - id: "epic-3-retro-item-7-decide-the-human-override-of-the-rejecte"
     epic: 3
     action: "Decide the human override of the rejected epic 3 verdict: the five unfinished
       stories (3.10, 3.11, 3.13, 3.14, 3.15) were cut for v1 by D-117"
     owner: "Marthe"
-    status: open
+    status: done  # accepted with open items (D-130)
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-07.md"
   - id: "epic-3-retro-item-8-fix-issue-78-match-whole-tag-name-words"
     epic: 3
@@ -200,7 +200,7 @@ action_items:
       so ICC Chromaticity tags stop refusing uploads, then run pilot images 11 and
       12 through prompt v3 and close PRD Open Question 3"
     owner: "Marthe"
-    status: open
+    status: done  # PR #160, D-123
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-07.md"
   - id: "epic-3-retro-item-9-hand-run-manual-test-plan-part-1-m1-2-m1"
     epic: 3
@@ -225,7 +225,7 @@ action_items:
       asking): fix it, or record it as an accepted v1 deviation in a D-entry, since
       its planned home 3.11 is cut"
     owner: "Marthe"
-    status: open
+    status: open  # decided (D-128): fix; fix/ branch pending
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-07.md"
   - id: "epic-3-retro-item-12-after-the-freeze-make-processing-states"
     epic: 3
