@@ -218,10 +218,12 @@
 - [x] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — README cut table still lists rank 12 FR-20 Discarding drafts as not built, though 3.12 is merged (løst 2026-12-07)
 - [x] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — `deferred-work.md` DW-3 status says "D-111"; the right ID is D-114 (løst 2026-12-07)
 - [ ] 2026-12-06 [land-auto-loop-stories (auto-loop-run)](934-2026-12-06-15-50-25-auto-loop-run.md) — flaky unit race: `failInterruptedGenerations` can hit any test that creates a `queued` image; check other tests for it (fixed in `upload/actions.test.ts`, #131)
-- [ ] 2026-12-07 [auto-sweep](932-2026-12-07-07-52-50-auto-sweep.md) — DW-1 and DW-2 (action-log tests) still open in deferred-work.md; over the sweep's 5-bundle limit
-- [ ] 2026-12-07 [auto-sweep](932-2026-12-07-07-52-50-auto-sweep.md) — DW-12 to DW-15 (review deferrals from the sweep) open in deferred-work.md
+- [x] 2026-12-07 [auto-sweep](932-2026-12-07-07-52-50-auto-sweep.md) — DW-1 and DW-2 (action-log tests) still open in deferred-work.md; over the sweep's 5-bundle limit (løst 2026-12-07)
+- [x] 2026-12-07 [auto-sweep](932-2026-12-07-07-52-50-auto-sweep.md) — DW-12 to DW-15 (review deferrals from the sweep) open in deferred-work.md (løst 2026-12-07)
 - [ ] 2026-12-07 [auto-sweep](932-2026-12-07-07-52-50-auto-sweep.md) — `user_skill_level` missing from `_bmad/config.toml` on `main`; a future bmad-loop run needs it
 - [ ] 2026-12-07 [auto-sweep](932-2026-12-07-07-52-50-auto-sweep.md) — remove the `../g53-kalland-auto-sweep` worktree (branch-only commits must not reach `main`)
 - [ ] 2026-12-07 [final-cut-list](931-2026-12-07-08-48-58-final-cut-list.md) — hand-test the stories merged after the 12-05 pass (3.12, 2.7, 6.1, 2.5, 5.8, 2.6, 6.2) in `docs/manual-test-plan.md`, and review the PRs merged without human review (#128–#132, #134–#138), recording what was corrected or rejected (grading check 2026-12-07, action 1)
 - [ ] 2026-12-07 [staff-status-guards](930-2026-12-07-09-41-14-staff-status-guards.md) — decide R2–R4 and R6–R9 in `docs/loop-pr-review.md`, and F7 and F8 in `docs/manual-test-plan.md`
 - [ ] 2026-12-07 [staff-status-guards](930-2026-12-07-09-41-14-staff-status-guards.md) — flaky e2e `checkout.spec.ts:308` (Licences ZIP button after Back, DW-7) failed once locally and passed on the rerun
+- [ ] 2026-12-07 [dw-fixes-subagents](929-2026-12-07-16-33-40-dw-fixes-subagents.md) — DW-16: flaky e2e `upload.spec.ts:733`, `library.spec.ts:417`, `walls.spec.ts:99`; hold the mock in generating instead of the 9 s slow delay (deferred-work.md)
+- [ ] 2026-12-07 [dw-fixes-subagents](929-2026-12-07-16-33-40-dw-fixes-subagents.md) — parallel e2e test stacks share the image tags `crm-dam-app:local` and `crm-dam-e2e:local`; give each its own tags before running them side by side again
