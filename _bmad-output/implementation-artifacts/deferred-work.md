@@ -360,7 +360,8 @@ origin: spec-d-129-action-log-no-op.md, 2026-12-07 (Design Notes)
 location: src/modules/images/edit.ts (saveImageEdits)
 severity: low
 reason: D-129 says a write that changes nothing records nothing, and the spec left saveImageEdits and saveAccess out of scope: the Library panel sends only changed fields and access, and saveAccess serves only the seed and the tests. The one remaining no-op path is a panel save whose only change is an added keyword the image already has in any letter case: the insert skips it, but the conditional UPDATE has already bumped `version` and an image.metadata_edit entry is recorded. Fix with the pattern updateDraftField now uses: lock the row on the editable condition (an insert first would fail on the foreign key for an unknown image id), write the keywords, then bump `version` and record only if a keyword was inserted or removed, or other fields or access were sent.
-status: open
+status: done 2026-12-07
+resolution: fixed on fix/dw-23-keyword-no-op (spec-dw-23-keyword-no-op.md): saveImageEdits locks the row first, writes the keyword diff, and bumps `version` and records only when fields or access were sent or a keyword row was inserted or deleted. This also covers removing a keyword row the image no longer has, or one of another image.
 
 ### DW-24: Three test lists still leave out `queued` for a reason that DW-19 removed.
 origin: spec-dw-19-stuck-generating.md, 2026-12-07 (Implementation Notes)
@@ -369,6 +370,13 @@ severity: low
 reason: Their comments say `queued` is left out because failInterruptedGenerations, run by other test files in parallel, turns every queued image into failed. Since DW-19 the only test that runs it for real does so in a transaction it rolls back, and instrumentation.test.ts mocks it, so no test file changes another's queued rows any more. Put `queued` back in those `it.each` lists and delete the comments.
 status: done 2026-12-07
 resolution: fixed on fix/dw-21-test-gaps (spec-dw-21-test-gaps.md): `queued` is back in the four lists, the "left out" comments are gone, and the full Vitest run passes.
+
+### DW-25: The Library panel lets staff add a keyword chip the image already has in another letter case, and it vanishes after Save with no message.
+origin: spec-dw-23-keyword-no-op.md, 2026-12-07 (review)
+location: src/app/(staff)/library/details-panel.tsx (addKeyword)
+severity: low
+reason: `addKeyword` does not compare the new keyword with the chips already shown. Staff can add `HARBOUR` next to `harbour`; Save reports success, the server ignores the duplicate (and since DW-23 writes and records nothing), and the chip is gone after the refresh. Refuse the duplicate in the panel with the keyword field's message, as the Upload editor's server check does.
+status: open
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-d-128-logout-upload-guard.md`
   summary: No test confirms "Log out anyway" while the `startUpload` Server Action is still pending sends no file.
