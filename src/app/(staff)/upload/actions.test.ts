@@ -154,9 +154,7 @@ describe("publishUploadAction", () => {
     expect((await imageRow(imageId)).status).toBe("published");
   });
 
-  // `queued` takes the same path; it is left out because failInterruptedGenerations, run by other test
-  // files in parallel, turns every queued image into failed.
-  it.each(["generating"] as const)("refuses a draft that is still %s with the reason", async (processingState) => {
+  it.each(["queued", "generating"] as const)("refuses a draft that is still %s with the reason", async (processingState) => {
     const imageId = await createLibraryImage(ida, { processingState });
     expect(await publishUploadAction({ imageId })).toEqual({ error: "errors.publishNotReady" });
     expect((await imageRow(imageId)).status).toBe("draft");

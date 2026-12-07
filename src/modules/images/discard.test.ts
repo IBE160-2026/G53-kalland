@@ -149,10 +149,9 @@ describe("discardDraft", () => {
     expect(await imageRow(id)).toMatchObject({ status: "archived" });
   });
 
-  // `queued` takes the same path; it is left out because failInterruptedGenerations, run by other test
-  // files in parallel, turns every queued image into failed.
   it.each([
     ["uploading", {}],
+    ["queued", {}],
     ["generating", { generationToken: crypto.randomUUID(), leaseUntil: new Date(Date.now() + 3_600_000) }],
   ] as const)("refuses a draft that is still %s with a reason, and changes nothing", async (state, lease) => {
     const id = await createLibraryImage(ida, { processingState: state });
