@@ -227,4 +227,10 @@
 - [ ] 2026-12-07 [staff-status-guards](930-2026-12-07-09-41-14-staff-status-guards.md) — flaky e2e `checkout.spec.ts:308` (Licences ZIP button after Back, DW-7) failed once locally and passed on the rerun
 - [x] 2026-12-07 [dw-fixes-subagents](929-2026-12-07-16-33-40-dw-fixes-subagents.md) — DW-16: flaky e2e `upload.spec.ts:733`, `library.spec.ts:417`, `walls.spec.ts:99`; hold the mock in generating instead of the 9 s slow delay (deferred-work.md) (løst 2026-12-07: upload and library fixed in #154; walls split off as DW-17)
 - [ ] 2026-12-07 [dw-fixes-subagents](929-2026-12-07-16-33-40-dw-fixes-subagents.md) — parallel e2e test stacks share the image tags `crm-dam-app:local` and `crm-dam-e2e:local`; give each its own tags before running them side by side again
-- [ ] 2026-12-07 [dw-16-flaky-e2e](928-2026-12-07-17-32-19-dw-16-flaky-e2e.md) — the full e2e suite has not passed in one run with DW-16's final test code; check CI on #154 before finish.sh
+- [x] 2026-12-07 [dw-16-flaky-e2e](928-2026-12-07-17-32-19-dw-16-flaky-e2e.md) — the full e2e suite has not passed in one run with DW-16's final test code; check CI on #154 before finish.sh (løst 2026-12-07)
+- [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — decide the human override of the rejected epic 3 and epic 6 verdicts (cut stories, D-117)
+- [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — decide one rule for action-log entries when a save changes nothing (staff status and licence settings record none; client, contact and other settings still do)
+- [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — hand-test Settings → AI end to end (Story 6.3)
+- [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — fix epics.md:416 provenance (6.3 and 3.12 not built by the loop) and drop WORKER_CONCURRENCY from epics.md and ARCHITECTURE-SPINE.md
+- [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — after the freeze: restore the queued cases in publish.test.ts, discard.test.ts and upload/actions.test.ts
+- [ ] 2026-12-07 [retro-epics-3-6](927-2026-12-07-17-45-47-retro-epics-3-6.md) — run the narrow code review (access rules, checkout/licences/ZIP, auth, upload path) at high effort before the 12-10 freeze
