@@ -129,3 +129,5 @@ Write the access matrix (visibility × price × client on list or not × bought 
 | Sun 12-06 | Build: the if-time list (6.3 → 3.12 → 2.7 → 6.1 → 2.5 → 5.8 → 2.6 → 6.2) |
 | Mon 12-07 – Thu 12-10 | No build days planned; buffer. **Code freeze at the end of Thursday 2026-12-10** |
 | Fri 12-11 – Tue 12-15 | Fixes only, a second fresh-clone README run, the final `/grading-check`, a retrospective, the reflection report. Deadline 2026-12-15 |
+
+**How it went (2026-12-07).** There was no project work from 12-02 to 12-04, so the Thursday items moved: the hand-test pass was recorded on 12-05 (`docs/manual-test-plan.md`), and issue #78 is still open. The committed stories and 6.3 and 3.12 were built on 12-05 and 12-06. The rest of the if-time list was built unattended on 12-06 (D-109), landed on CI alone (D-114), and its review findings were fixed by an unattended sweep (D-116). By 12-07 every committed and if-time story was merged, and the final cut list was recorded (D-117). 12-07 to 12-10 stay a buffer for fixes.

@@ -2,7 +2,7 @@
 title: "PRD: CRM-DAM"
 status: final
 created: 2026-11-18
-updated: 2026-12-01
+updated: 2026-12-07
 ---
 
 # PRD: CRM-DAM
@@ -45,6 +45,8 @@ v1 does not go live (D-009). No real image or client data enters the system unti
 - **Either way:** set the freeze date, after which only fixes, the README test and the reflection report are done. Each cut is recorded as a decision (D-xxx), and PRD changes go through `bmad-correct-course`.
 
 **Checkpoint outcome (recorded 2026-12-01).** The checkpoint was not held on 2026-11-30; the spine ran end to end on 2026-12-01 (PR #100), after about 30 hours of active build time against the ~99 h estimate in `epics.md`. D-094 first cut every rank; D-096 then drew the line after rank 6: ranks 1–6 are built before the freeze, ranks 7–22 are cut except an "if time" list (FR-20, NFR-2b, FR-42a, FR-7, FR-37, FR-3, FR-40), and the freeze is the end of 2026-12-10. The [Sprint Change Proposal of 2026-12-01](../../sprint-change-proposal-2026-12-01.md) has the order and the calendar. The README lists what v1 does not include.
+
+**Final cut line (recorded 2026-12-07, D-117).** Ranks 1–6 and the whole "if time" list are built, plus FR-39 (rank 14, moved up by D-100): ranks 1–6, 8, 9, 11, 12, 13, 14, 17 and 21. Cut for v1, each with its fallback from the table above: ranks 7 (FR-13), 10 (FR-15), 15 (FR-18), 16 (FR-10b), 18 (FR-19b), 19 (FR-42b), 20 (FR-38b), 22 (NFR-5b) and FR-43. No story is started before the freeze; only fixes.
 
 **Reduced spine**, used only if the checkpoint fails: FR-27 keyword search without filters; FR-29 without paging; FR-33 shown only as My images; FR-41 without filters; FR-11 reads only date taken and GPS; NFR-5a checked by the axe scan alone. The access rules (FR-22), client copies (FR-35) and the location rule (FR-36) are never reduced.
 
@@ -484,7 +486,7 @@ Nothing here is built for v1. Each item must be met, or explicitly accepted by t
 
 ## Open Questions
 
-1. **Where the cut line falls.** Resolved 2026-12-01 (D-096): after rank 6, with an "if time" list. The final line is the set of stories merged by the freeze.
+1. **Where the cut line falls.** Resolved 2026-12-01 (D-096): after rank 6, with an "if time" list. The final line is the set of stories merged by the freeze; recorded 2026-12-07 (D-117).
 2. **Freeze date.** Resolved 2026-12-01 (D-096): the end of 2026-12-10. After it, only fixes, the README test and the reflection report.
 3. **AI quality with the final prompt.** Prompt v3 (English, plus FR-12's people rule) has not been piloted. It needs a short check, including the pilot's images of people, when the Claude provider is built. Owner: Marthe; revisit at that story.
 4. **Client map search.** Which images appear on the map, how exact a position clients see, and whether clients also search by place name. D-011's reason for hiding location still applies, for example where a portrait was taken. Owner: Marthe; revisit when the map is planned.

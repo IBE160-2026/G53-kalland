@@ -413,6 +413,8 @@ Rows below the cut line take their PRD fallback at once; each cut is a D-entry a
 
 **6.3 moves up (2026-12-05, D-100).** Story 6.3 (FR-39, AI settings) moves from cut to the top of the if-time list, so the AI provider can be seen and switched in the app. It does not go ahead of the committed stories.
 
+**Final cut list (2026-12-07, D-117).** Every committed and if-time story is done: 3.7, 3.8, 3.9, 5.6, 5.7, 4.8, 6.3, 3.12, 2.7, 6.1, 2.5, 5.8, 2.6 and 6.2. The if-time stories were built unattended (D-109) and landed on CI alone (D-114). Cut for v1, with their PRD fallback: 3.10, 3.11, 3.13, 3.14, 3.15, 6.4, 6.5, 7.4 and FR-43. Epics 1, 2, 4 and 5 are done; epics 3, 6 and 7 are closed for v1 with their cut stories left in `backlog`. No story is started before the freeze.
+
 ### Hours and cut candidates (for the 2026-11-30 checkpoint)
 
 Estimates from story writing (2026-11-23), including tests and the per-story routine. They are higher than the PRD's: the spine comes to about 99 h against the PRD's 75 h and the ~87 h build budget, mostly because Epic 1 and the UX surfaces were priced in more detail. Nothing is cut now. At the checkpoint, Epic 1's actual hours are compared with its ~45 h estimate to see which estimates hold, and the cut line is drawn by rank (PRD Release Stages).

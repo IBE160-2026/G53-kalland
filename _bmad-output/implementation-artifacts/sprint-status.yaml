@@ -50,14 +50,19 @@
 #   If time:    6.3 3.12 2.7 6.1 2.5 5.8 2.6 6.2  (6.3 moved up from cut by D-100, 2026-12-05)
 #   Cut for v1: 3.10 3.11 3.13 3.14 3.15 6.4 6.5 7.4 (they stay 'backlog'; there is no cut status)
 # Code freeze: end of 2026-12-10. A story not merged by then keeps its PRD fallback.
+#
+# FINAL CUT LIST (D-117, 2026-12-07): every committed and if-time story is done.
+#   The 8 stories cut for v1 above stay 'backlog', marked "cut for v1" below, and take their
+#   PRD fallback (README, "What v1 does not include"). Epics 3, 6 and 7 hold cut stories, so they
+#   cannot be 'done'; they are closed for v1. Until the freeze only fixes are made.
 generated: 11-23-2026 10:20
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 project: g53-kalland
 project_key: NOKEY
 tracking_system: file-system
 story_location: _bmad-output/implementation-artifacts
 development_status:
-  epic-1: in-progress
+  epic-1: done
   1-1-the-app-starts-from-one-command: done
   1-2-staff-and-contacts-log-in-and-out: done
   1-3-staff-and-client-shells-in-the-graphite-theme: done
@@ -69,7 +74,7 @@ development_status:
   1-9-a-contact-checks-out-a-paid-image-and-staff-see-the-licence: done
   epic-1-retrospective: optional
 
-  epic-2: in-progress
+  epic-2: done
   2-1-staff-create-and-manage-clients: done
   2-2-staff-add-and-manage-contacts: done
   2-3-contacts-set-their-password-from-a-setup-link: done
@@ -79,7 +84,7 @@ development_status:
   2-7-repeated-failed-logins-are-slowed-down-bonus-rank-21: done
   epic-2-retrospective: optional
 
-  epic-3: in-progress
+  epic-3: in-progress  # closed for v1: every story is done except the ones cut for v1 (D-117)
   3-1-staff-follow-a-batch-on-the-upload-page: done
   3-2-problem-files-are-explained-identical-files-and-ai-failures: done
   3-3-staff-review-drafts-with-autosave: done
@@ -89,15 +94,15 @@ development_status:
   3-7-staff-set-batch-settings-once-for-a-whole-shoot-planned-rank: done
   3-8-generated-metadata-is-checked-before-it-is-saved-planned-ran: done
   3-9-staff-retry-failed-images-planned-rank-3: done
-  3-10-images-with-gps-get-a-place-name-bonus-rank-7: backlog
-  3-11-upload-and-generation-run-in-the-background-bonus-rank-10: backlog
+  3-10-images-with-gps-get-a-place-name-bonus-rank-7: backlog  # cut for v1 (D-117)
+  3-11-upload-and-generation-run-in-the-background-bonus-rank-10: backlog  # cut for v1 (D-117)
   3-12-staff-discard-a-draft-that-was-never-published-bonus-rank-12: done
-  3-13-only-one-staff-user-edits-an-image-at-a-time-bonus-rank-15: backlog
-  3-14-staff-decide-on-files-with-the-same-name-bonus-rank-16: backlog
-  3-15-staff-publish-a-whole-batch-at-once-bonus-rank-18: backlog
+  3-13-only-one-staff-user-edits-an-image-at-a-time-bonus-rank-15: backlog  # cut for v1 (D-117)
+  3-14-staff-decide-on-files-with-the-same-name-bonus-rank-16: backlog  # cut for v1 (D-117)
+  3-15-staff-publish-a-whole-batch-at-once-bonus-rank-18: backlog  # cut for v1 (D-117)
   epic-3-retrospective: optional
 
-  epic-4: in-progress
+  epic-4: done
   4-1-staff-search-and-filter-the-library: done
   4-2-staff-archive-and-restore-images-and-change-access-after-pub: done
   4-3-staff-open-an-image-s-full-page: done
@@ -108,7 +113,7 @@ development_status:
   4-8-contacts-land-on-their-client-s-overview-planned-rank-4: done
   epic-4-retrospective: optional
 
-  epic-5: in-progress
+  epic-5: done
   5-1-staff-download-a-staff-copy-with-the-current-metadata: done
   5-2-contacts-download-client-copies-with-no-location-data: done
   5-3-a-first-download-of-a-free-image-records-a-free-licence: done
@@ -119,17 +124,17 @@ development_status:
   5-8-contacts-download-several-images-as-one-zip-bonus-rank-17: done
   epic-5-retrospective: optional
 
-  epic-6: in-progress
+  epic-6: in-progress  # closed for v1: every story is done except the ones cut for v1 (D-117)
   6-1-every-important-action-is-recorded-bonus-rank-8: done
   6-2-staff-set-the-licence-price-and-text-bonus-rank-13: done
   6-3-staff-choose-the-ai-provider-and-key-in-the-app-bonus-rank-1: done
-  6-4-staff-read-the-action-log-per-user-bonus-rank-19: backlog
-  6-5-contacts-see-their-client-s-recent-activity-bonus-rank-20: backlog
+  6-4-staff-read-the-action-log-per-user-bonus-rank-19: backlog  # cut for v1 (D-117)
+  6-5-contacts-see-their-client-s-recent-activity-bonus-rank-20: backlog  # cut for v1 (D-117)
   epic-6-retrospective: optional
 
-  epic-7: in-progress
+  epic-7: in-progress  # closed for v1: every story is done except the ones cut for v1 (D-117)
   7-1-accessibility-pass-and-error-messages: done
   7-2-scale-and-ai-timing-are-measured-and-recorded: done
   7-3-the-readme-works-from-a-fresh-clone: done
-  7-4-pages-meet-wcag-2-2-aa-bonus-rank-22: backlog
+  7-4-pages-meet-wcag-2-2-aa-bonus-rank-22: backlog  # cut for v1 (D-117)
   epic-7-retrospective: optional
