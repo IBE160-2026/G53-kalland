@@ -383,6 +383,13 @@ reason: `addKeyword` does not compare the new keyword with the chips already sho
 status: done 2026-12-08
 resolution: on fix/dw-25-keyword-case. The bug as described does not reproduce: the panel's `addKeyword` is only called through `KeywordChips.add` (src/app/(staff)/upload/keyword-chips.tsx), which already compared the typed keyword with the chips shown in any letter case, but cleared the input with no message, in Upload, the Library and the batch settings alike. The review read `addKeyword` alone. Marthe chose a message (D-135): `KeywordChips.add` now keeps the typed text, marks the input invalid and shows "The keyword {k} is already in the list." under it until the input changes. library.spec.ts and upload.spec.ts check the refusal, the message as the input's description, and that no chip is added.
 
+### DW-26: The action log does not say whether a status change was a deactivation or a reactivation.
+origin: Marthe's review of #131, 2026-12-08 (docs/loop-pr-review.md); issue #183
+location: src/modules/accounts/staff.ts:156, src/modules/accounts/clients.ts:167, src/modules/accounts/contacts.ts:196
+severity: low
+reason: A deactivation and a reactivation are both recorded as `user.status_change`, `client.status_change` or `contact.status_change`, with only the subject's name as the label, so the log cannot tell them apart. Seen by hand: deactivating and reactivating a staff user gave two identical entries. Marthe decided to fix it after v1. Either split each into two actions (a migration of the `action_log` check constraint, and test updates in three modules), or keep one action and put the new status in the label (no migration, but it changes what `label` means).
+status: open
+
 - source_spec: `_bmad-output/implementation-artifacts/spec-d-128-logout-upload-guard.md`
   summary: No test confirms "Log out anyway" while the `startUpload` Server Action is still pending sends no file.
   evidence: VG2-1 (review pass 2): the only cancel e2e waits for a file to be sending; the `add` and `pump` cancel checks back each other up, so one regression alone ships no bug.
