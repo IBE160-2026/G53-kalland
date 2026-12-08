@@ -55,7 +55,7 @@ export function LicenceSettingsForm({
   }
   function error(field: LicenceSettingsField) {
     const message = errors[field];
-    return message ? <ValidationMessage id={errorId(field)}>{tRoot(message, { max: format.number(max[field], { useGrouping: field !== "price" }) })}</ValidationMessage> : null;
+    return message ? <ValidationMessage id={errorId(field)}>{tRoot(message, { max: format.number(max[field]) })}</ValidationMessage> : null;
   }
 
   return (
