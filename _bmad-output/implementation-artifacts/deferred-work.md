@@ -376,7 +376,8 @@ origin: spec-dw-23-keyword-no-op.md, 2026-12-07 (review)
 location: src/app/(staff)/library/details-panel.tsx (addKeyword)
 severity: low
 reason: `addKeyword` does not compare the new keyword with the chips already shown. Staff can add `HARBOUR` next to `harbour`; Save reports success, the server ignores the duplicate (and since DW-23 writes and records nothing), and the chip is gone after the refresh. Refuse the duplicate in the panel with the keyword field's message, as the Upload editor's server check does.
-status: open
+status: done 2026-12-08
+resolution: on fix/dw-25-keyword-case. The bug as described does not reproduce: the panel's `addKeyword` is only called through `KeywordChips.add` (src/app/(staff)/upload/keyword-chips.tsx), which already compared the typed keyword with the chips shown in any letter case, but cleared the input with no message, in Upload, the Library and the batch settings alike. The review read `addKeyword` alone. Marthe chose a message (D-135): `KeywordChips.add` now keeps the typed text, marks the input invalid and shows "The keyword {k} is already in the list." under it until the input changes. library.spec.ts and upload.spec.ts check the refusal, the message as the input's description, and that no chip is added.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-d-128-logout-upload-guard.md`
   summary: No test confirms "Log out anyway" while the `startUpload` Server Action is still pending sends no file.

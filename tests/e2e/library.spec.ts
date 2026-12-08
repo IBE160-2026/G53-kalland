@@ -222,6 +222,19 @@ test("Ida corrects a published image's title and alt text in one save, and the c
   await panel.getByLabel("New keyword").fill("quay");
   await panel.getByRole("button", { name: "Add keyword" }).click();
   await expect(panel.getByRole("button", { name: "Remove keyword quay" })).toBeVisible();
+  // A keyword the image already has, in another letter case, adds no chip: the input keeps the text and
+  // says why, until it is changed (DW-25).
+  const newKeyword = panel.getByLabel("New keyword");
+  const duplicate = "The keyword mock emotion is already in the list.";
+  await newKeyword.fill("MOCK EMOTION");
+  await panel.getByRole("button", { name: "Add keyword" }).click();
+  await expect(newKeyword).toHaveValue("MOCK EMOTION");
+  await expect(newKeyword).toHaveAttribute("aria-invalid", "true");
+  await expect(newKeyword).toHaveAccessibleDescription(duplicate);
+  await expect(panel.getByRole("button", { name: /^Remove keyword mock emotion$/i })).toHaveCount(1);
+  await newKeyword.fill("");
+  await expect(panel.getByText(duplicate)).toHaveCount(0);
+  await expect(newKeyword).not.toHaveAttribute("aria-invalid");
   await expect(panel.getByText("Unsaved changes (3 fields)")).toBeVisible();
   await panel.getByRole("button", { name: "Save changes" }).click();
   await expect(panel.getByRole("status")).toHaveText("Changes saved");

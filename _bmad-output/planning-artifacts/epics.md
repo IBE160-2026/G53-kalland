@@ -1108,7 +1108,7 @@ So that I can fix what the AI got wrong without extra clicks.
 
 **Given** keywords
 **When** they are shown in the Upload panel
-**Then** generated keywords are grouped by category, embedded, shared and hand-written keywords sit in their own group, each chip has "Remove keyword {k}", and "Add keyword" adds one with source `staff` (a duplicate in any letter case is not added twice).
+**Then** generated keywords are grouped by category, embedded, shared and hand-written keywords sit in their own group, each chip has "Remove keyword {k}", and "Add keyword" adds one with source `staff` (a duplicate in any letter case is not added twice; the input keeps the text and says the keyword is already in the list, D-135).
 
 **Given** an image that is uploading, queued or generating
 **When** it is selected
