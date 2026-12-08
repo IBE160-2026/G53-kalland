@@ -162,7 +162,7 @@ The app shortens the values itself before writing, rather than relying on the me
 
 ## Upload size
 
-50 MB covers full-frame camera JPEGs at the highest quality (about 15–40 MB at 45–61 MP). Full-resolution PNGs above 50 MB are rejected in v1. The AI provider receives a copy resized to about 1568 px.
+50 MB covers full-frame camera JPEGs at the highest quality (about 15–40 MB at 45–61 MP). Full-resolution PNGs above 50 MB are rejected in v1. So is any image over 100 megapixels, read from its header before it is decoded, which keeps the server's memory use predictable (D-137, security review note). The AI provider receives a copy resized to about 1568 px.
 
 ## Settled for the architecture
 

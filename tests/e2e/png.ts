@@ -63,6 +63,18 @@ export function makePng({
   ]);
 }
 
+// A small PNG whose header claims width × height, for the 100 MP limit (D-137): the server reads the
+// size from the header and refuses the file before decoding it, so no large image is made.
+export function makePngClaimingSize(width: number, height: number): Buffer {
+  const png = makePng();
+  // Signature (8 bytes), IHDR length (4) and type (4), the 13 data bytes (16–29), then its CRC (29–33).
+  // The same patch as withPngSize in src/test/images.ts, which builds on sharp; this file uses node:zlib only.
+  const header = Buffer.from(png.subarray(16, 29));
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  return Buffer.concat([png.subarray(0, 8), chunk("IHDR", header), png.subarray(33)]);
+}
+
 // A PNG signature followed by bytes that are no image.
 export function makeDamagedPng(): Buffer {
   return Buffer.concat([makePng().subarray(0, 8), randomBytes(400)]);

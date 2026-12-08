@@ -16,7 +16,7 @@ Decided by Marthe on 2026-12-07 (D-133):
 | S4 | Accepted for v1 (D-133) |
 | S5 | Accepted for v1 (D-133) |
 | S6 | Fixed on `fix/security-hardening` |
-| Note | Open: not decided |
+| Note | Fixed on `fix/sharp-input-limits` (D-137): 100 MP limit, `concurrency` 1, upload message |
 
 ## Findings
 
@@ -55,6 +55,8 @@ Decided by Marthe on 2026-12-07 (D-133):
 
 ### Note (informational, staff only) - No explicit limit on decoded image size.
 `src/modules/media/derive.ts:11-24` and `ai-input.ts:12` rely on sharp's default `limitInputPixels` (about 268 MP). A 50 MB PNG at that size decodes to about 1 GB, and it is decoded twice in parallel plus once more for the AI input. Only staff can upload, and staff are trusted (D-124). Setting `limitInputPixels` (e.g. 100 MP) and sharp's `concurrency` makes the server's memory use predictable.
+
+**Resolution (D-137, `fix/sharp-input-limits`):** every decode in `src/modules/media/` goes through `openImage` in `sharp.ts`, with `limitInputPixels` of 100 MP and `concurrency` 1. An upload over 100 MP, read from its header, is refused before it is decoded, with "*file name* was not uploaded: it is larger than 100 megapixels." What remains, and is accepted for v1: one upload still decodes up to 100 MP twice at the same time (thumbnail and preview), and nothing limits how many uploads are decoded at once besides libuv's thread pool (4 by default).
 
 ## Checked and found sound
 

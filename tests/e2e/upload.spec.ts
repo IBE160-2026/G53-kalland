@@ -15,7 +15,7 @@ import {
   releaseHold,
 } from "./helpers.ts";
 import { message } from "./messages.ts";
-import { makeDamagedPng, makePng } from "./png.ts";
+import { makeDamagedPng, makePng, makePngClaimingSize } from "./png.ts";
 
 // The mock provider's labelled placeholder title (src/modules/ai/providers/mock.ts).
 const PLACEHOLDER_TITLE = "Placeholder title from the mock AI";
@@ -293,6 +293,16 @@ test("a file over 50 MB is not added, and the other files still upload", async (
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("a file over 100 megapixels is not added, and the other files still upload", async ({ page }) => {
+  await startBatch(page, [png("huge.png", makePngClaimingSize(20_000, 20_000)), png("fine.png")]);
+  const row = fileRow(page, "huge.png");
+  await expect(row.getByText("Rejected", { exact: true })).toBeVisible();
+  await expect(row.getByText("Not added", { exact: true })).toBeVisible();
+  await expect(row.getByText(message("upload.rejected.tooManyPixels", { name: "huge.png" }), { exact: true })).toBeVisible();
+  await showGroup(page);
+  await expect(fileRow(page, "fine.png").getByText("Ready", { exact: true })).toBeVisible();
 });
 
 test("an upload whose connection drops says so, and the other files still upload", async ({ page }) => {
