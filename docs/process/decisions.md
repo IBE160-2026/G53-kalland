@@ -1502,3 +1502,13 @@ Template:
 - **Rationale:** The server checks access again on every download, ZIP and checkout, so a stale page cannot hand out a file or a licence (M7.18: no ZIP, no log entry). The refusal already says "Reload the page to see what you can download." A fix on freeze day would touch every contact page and the Back behaviour that DW-18's flaky test came from.
 - **Consequences:** The F9 Decision cell in `docs/manual-test-plan.md` points here. If it matters after v1, a client component can refresh the page data on back/forward navigation.
 - **Trace:** `docs/manual-test-plan.md` F9, M7.17, M7.18, PR #181, session log for 2026-12-08 (finish-v1)
+
+## D-142: One process-only PR may be merged after the final README record
+- **Date:** 2026-12-08
+- **Status:** Accepted (narrows D-136)
+- **Context:** D-136 says nothing is merged after the last fresh-clone run except the README record it produces. That record was merged as PR #186 (`6ca9b9f`), but the session that ran it still had to write its session log (`/wrap-up`) and its transcript (`/exit`), which reach `main` only through a `/commit-logs` PR.
+- **Alternatives:** Run `/wrap-up` and `/commit-logs` before merging the README record (the transcript is only written at `/exit`, so it would still be missing); leave this session's log and transcript off `main`; allow one process-only PR after the record.
+- **Decision:** Marthe allowed one last `/commit-logs` PR after the README record. It may only touch `docs/process/` and `.logs/` (the `Logg:` commits), checked by the `process-separation` workflow.
+- **Rationale:** Process files do not change the build, the start-up or the tests, so the fresh-clone record still holds for every file the examiner runs, and leaving out the last session's log would leave a gap in the trail for criterion 1.
+- **Consequences:** Any change outside `docs/process/` and `.logs/` after `6ca9b9f` means repeating the fresh-clone run (D-136).
+- **Trace:** PR #186, session log [2026-12-08-loop-pr-review](sessions/2026-12-08-loop-pr-review.md), D-136
