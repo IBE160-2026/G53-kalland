@@ -100,8 +100,10 @@ test("at 1024 px a contact's tile opens with Enter and closes with Space on the 
   await page.setViewportSize(NARROW);
   await loginAs(page, fixtureUsers.jonas);
   await page.goto("/find-images");
-  const second = tiles(page).nth(1);
-  const imageId = (await second.getAttribute("data-image-id"))!;
+  // Pinned by its image id, like firstTile: an image another test publishes meanwhile shifts the tiles, and
+  // nth(1) would then name another one (DW-17).
+  const imageId = (await tiles(page).nth(1).getAttribute("data-image-id"))!;
+  const second = wall(page).locator(`[data-image-id="${imageId}"]`);
   await second.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`image=${imageId}`));
