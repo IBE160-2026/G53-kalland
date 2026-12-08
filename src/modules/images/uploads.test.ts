@@ -14,7 +14,7 @@ import { PLACEHOLDER_OUTPUT } from "@/modules/ai/providers/mock";
 import type { Actor } from "@/modules/auth";
 import { Conflict, Forbidden, Validation } from "@/modules/shared/errors";
 import { createTestClient } from "@/test/factories";
-import { chunksOf, listFiles, makeJpeg, makePng, useTempFileStore, withTags } from "@/test/images";
+import { chunksOf, listFiles, makeJpeg, makePng, useTempFileStore, withPngSize, withTags } from "@/test/images";
 import { loginAs } from "@/test/login-as";
 import {
   completeUpload,
@@ -271,9 +271,10 @@ describe("completeUpload", () => {
   it.each([
     ["notImage", () => Buffer.from("notes.txt saved as x.jpg")],
     ["damaged", () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from("garbage ".repeat(200))])],
+    ["tooManyPixels", async () => withPngSize(await makePng(), 20_000, 20_000)],
   ] as const)("rejects a %s file and deletes its row and files", async (reason, bytes) => {
     const { imageId } = await oneRow(ida, "x.jpg");
-    expect(await rejectionOf(completeUpload(ida, imageId, chunksOf(bytes()), null))).toBe(reason);
+    expect(await rejectionOf(completeUpload(ida, imageId, chunksOf(await bytes()), null))).toBe(reason);
     expect(await imageRow(imageId)).toBeUndefined();
     expect(await tmpFiles()).toEqual([]);
   });
@@ -563,12 +564,13 @@ describe("NFR-7 rejection messages", () => {
     expect(rejected).toEqual({
       notImage: "{name} was not uploaded: it is not a JPEG or PNG image.",
       tooLarge: "{name} was not uploaded: it is larger than 50 MB.",
+      tooManyPixels: "{name} was not uploaded: it is larger than 100 megapixels.",
       damaged: "{name} was not uploaded: the file is damaged.",
       duplicate: "{name} is already in the library.",
       unsafePreview: "{name} was not uploaded: its preview could not be made safely. Try again.",
       connectionLost: "{name} was not uploaded: the connection was lost. Add the file again.",
     });
-    const reasons: UploadRejectionReason[] = ["notImage", "tooLarge", "damaged", "duplicate", "unsafePreview"];
+    const reasons: UploadRejectionReason[] = ["notImage", "tooLarge", "tooManyPixels", "damaged", "duplicate", "unsafePreview"];
     for (const reason of reasons) expect(new UploadRejected(reason).messageKey).toBe(`upload.rejected.${reason}`);
   });
 });

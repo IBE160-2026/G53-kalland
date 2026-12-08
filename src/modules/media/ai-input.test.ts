@@ -4,7 +4,7 @@ import path from "node:path";
 import { exiftool } from "exiftool-vendored";
 import sharp from "sharp";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { makeJpeg, useTempFileStore, withTags } from "@/test/images";
+import { makeJpeg, makePng, useTempFileStore, withPngSize, withTags } from "@/test/images";
 import { makeAiInput } from "./ai-input";
 
 let storeDir: string;
@@ -52,4 +52,12 @@ it("is an upright 1568 px sRGB JPEG with no metadata at all (AD-16, SC-13)", asy
 it("never enlarges a small image", async () => {
   const { bytes } = await makeAiInput(await storeOriginal(await makeJpeg({ width: 640, height: 480 })));
   expect(await sharp(bytes).metadata()).toMatchObject({ width: 640, height: 480 });
+});
+
+it("refuses to decode an original over 100 MP (the pixel limit's backstop, D-137)", async () => {
+  // Uploads over the limit are refused before they are stored, but an original stored before the limit
+  // could be larger. Matching the message matters: without the limit the small pixel data would still
+  // fail, but as a decode error.
+  const original = withPngSize(await makePng(), 10_000, 10_001);
+  await expect(makeAiInput(await storeOriginal(original))).rejects.toThrow(/pixel limit/);
 });

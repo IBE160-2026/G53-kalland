@@ -92,11 +92,24 @@ function agencyTags(mediaType: ImageMediaType, fields: AgencyFields): Record<str
     "XMP-dc:Subject": keywords.length > 0 ? keywords : null,
     "EXIF:DateTimeOriginal": date?.exif ?? null,
     "EXIF:OffsetTimeOriginal": date && offset ? offset : null,
-    // Every other date tag carries the row's date too, or is cleared, so no original date survives.
+    // Every other "taken" or "digitized" date carries the row's date too, or is cleared when the row has
+    // none. Modify and metadata dates, sub-seconds and the modify date's offset are always cleared, so no
+    // standard EXIF, XMP, IIM or PNG date of the original survives (DW-20). A maker note's own dates and
+    // the XMP edit history are not date fields of the image and stay.
     "EXIF:CreateDate": date?.exif ?? null,
+    "EXIF:OffsetTimeDigitized": date && offset ? offset : null,
     "XMP-photoshop:DateCreated": date?.xmp ?? null,
     "XMP-exif:DateTimeOriginal": date?.xmp ?? null,
+    "XMP-exif:DateTimeDigitized": date?.xmp ?? null,
     "XMP-xmp:CreateDate": date?.xmp ?? null,
+    "EXIF:ModifyDate": null,
+    "EXIF:OffsetTime": null,
+    "EXIF:SubSecTime": null,
+    "EXIF:SubSecTimeOriginal": null,
+    "EXIF:SubSecTimeDigitized": null,
+    "XMP-xmp:ModifyDate": null,
+    "XMP-xmp:MetadataDate": null,
+    "XMP-tiff:DateTime": null,
   };
   if (mediaType === "image/jpeg") {
     const iimKeywords = keywords.filter((keyword) => Buffer.byteLength(keyword, "utf8") <= IIM_KEYWORD_BYTES);
@@ -106,18 +119,37 @@ function agencyTags(mediaType: ImageMediaType, fields: AgencyFields): Record<str
     tags["IPTC:Keywords"] = iimKeywords.length > 0 ? iimKeywords : null;
     tags["IPTC:DateCreated"] = date?.iimDate ?? null;
     tags["IPTC:TimeCreated"] = date?.iimTime ?? null;
+    tags["IPTC:DigitalCreationDate"] = date?.iimDate ?? null;
+    tags["IPTC:DigitalCreationTime"] = date?.iimTime ?? null;
   } else {
-    // A PNG gets no IIM, so any IIM the original carried is removed.
+    // A PNG gets no IIM, so any IIM the original carried is removed, as are its own text and tIME dates.
     tags["IPTC:all"] = null;
+    tags["PNG:CreationTime"] = null;
+    tags["PNG:ModifyDate"] = null;
   }
   return tags;
 }
 
-// The tags a staff copy writes (FR-34): the agency fields plus the row's place name and position.
+// The tags a staff copy writes (FR-34): the agency fields plus the row's place name and position, and the
+// original's other place tags removed.
 function staffCopyTags(mediaType: ImageMediaType, fields: CopyMetadataFields): Record<string, TagValue> {
   const tags: Record<string, TagValue> = {
     ...agencyTags(mediaType, fields),
     "XMP-iptcCore:Location": oneLine(fields.placeName),
+    // The original's other place tags are cleared, so only the row's place name names a place (DW-20).
+    "IPTC:City": null,
+    "IPTC:Sub-location": null,
+    "IPTC:ContentLocationName": null,
+    "IPTC:ContentLocationCode": null,
+    "IPTC:Province-State": null,
+    "IPTC:Country-PrimaryLocationName": null,
+    "IPTC:Country-PrimaryLocationCode": null,
+    "XMP-photoshop:City": null,
+    "XMP-photoshop:State": null,
+    "XMP-photoshop:Country": null,
+    "XMP-iptcCore:CountryCode": null,
+    "XMP-iptcExt:LocationCreated": null,
+    "XMP-iptcExt:LocationShown": null,
     // The old position goes first, wherever it was, so only the row's position remains.
     "GPS:all": null,
     "XMP-exif:GPS*": null,
@@ -151,7 +183,7 @@ async function buildCopy(fileVersionId: string, write: (file: string) => Promise
 }
 
 // Builds a staff copy (FR-34, AD-16): the latest original with every current field written by ExifTool,
-// location included.
+// location included, and the original's other date and place tags removed (DW-20).
 export async function buildStaffCopy(
   fileVersionId: string,
   mediaType: ImageMediaType,
