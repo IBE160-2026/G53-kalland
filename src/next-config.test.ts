@@ -19,3 +19,8 @@ it.each(["/", "/library", "/clients/0b7f0d5e-8c1a-4a57-9a43-0f3c2e9b1a77", "/set
     });
   },
 );
+
+// Pen test P5: responses do not name the framework.
+it("does not send X-Powered-By", () => {
+  expect(nextConfig.poweredByHeader).toBe(false);
+});

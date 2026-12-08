@@ -888,6 +888,7 @@
     "validation": "Some of the information is not valid. Check it and try again.",
     "locked": "Someone else is editing this right now. Try again in a few minutes.",
     "unexpected": "Something went wrong. Try again, and contact the agency if it keeps happening.",
+    "wrongHost": "This is not the app's address. Open {origin} instead.",
     "publishNotReady": "This image is still being processed. Publish it when it is ready.",
     "archiveNotReady": "This image is still being processed. Archive it when it is ready.",
     "discardNotReady": "This image is still being processed. Discard it when it is ready.",
