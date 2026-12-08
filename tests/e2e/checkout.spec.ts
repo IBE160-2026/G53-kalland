@@ -299,15 +299,20 @@ test("a contact downloads both bought images as one ZIP, and ticked ones from th
   await own.getByRole("checkbox", { name: `Select ${second.title} for the ZIP` }).uncheck();
   await expect(own.getByRole("status").filter({ hasText: "as one ZIP." })).toHaveCount(0);
 
-  // Ticks the browser restores after Back are counted without any box changing (DW-7).
+  // After Back the browser restores no ticks, so the boxes and the count agree (DW-18): both empty. This
+  // Chromium reloads the page on Back (no back/forward cache). A restore can land after these checks pass,
+  // so the attribute that prevents it is checked too.
   await own.getByRole("checkbox", { name: `Select ${second.title} for the ZIP` }).check();
   await expect(own.getByRole("button", { name: "Download 2 selected as ZIP" })).toBeEnabled();
   await own.goto("/find-images");
   await own.goBack();
   await expect(own).toHaveURL(/\/licence-history$/);
-  await expect(own.getByRole("checkbox", { name: `Select ${first.title} for the ZIP` })).toBeChecked();
-  await expect(own.getByRole("checkbox", { name: `Select ${second.title} for the ZIP` })).toBeChecked();
-  await expect(own.getByRole("button", { name: "Download 2 selected as ZIP" })).toBeEnabled();
+  await expect(own.getByRole("checkbox", { name: `Select ${first.title} for the ZIP` })).not.toBeChecked();
+  await expect(own.getByRole("checkbox", { name: `Select ${second.title} for the ZIP` })).not.toBeChecked();
+  await expect(own.getByRole("button", { name: "Download 0 selected as ZIP" })).toBeDisabled();
+  for (const image of [first, second]) {
+    await expect(own.getByRole("checkbox", { name: `Select ${image.title} for the ZIP` })).toHaveAttribute("autocomplete", "off");
+  }
 });
 
 test("staff see the seeded licences in Licences, newest first", async ({ page }) => {

@@ -222,6 +222,7 @@ source_spec: `spec-5-8-contacts-download-several-images-as-one-zip.md`
 severity: low
 reason: The selection count comes from the form's onChange, so boxes the browser restores on Back stay ticked while the button says 0 selected until a box changes. Fix by reading the form once on mount; deferred by the 2026-12-06 spec decision.
 status: done 2026-12-06
+superseded: by DW-18 (2026-12-08): the restore could land after the mount read, so the checkboxes now have `autocomplete="off"` and are not restored at all. The mount read stays, for ticks made before hydration.
 resolution: resolved by sweep bundle dw-licence-zip-selection-hardening
 resolution-undo: 2ec6ca393a92e0be2d5968d8c8b6618f796826f1581c1760870f944dc8b51121 2026-12-06 7374617475733a206f70656e
 
@@ -317,14 +318,16 @@ origin: split from DW-16 on 2026-12-07 (spec-dw-16-flaky-e2e.md)
 location: tests/e2e/walls.spec.ts:99, src/app/_components/wall/wall.tsx
 severity: low
 reason: CI attempt 1 of #150 found focus "inactive" instead of on the tile 5 s after Space closed its inline details; the rerun passed. Reading wall.tsx, client-wall.tsx, link-button-keys.ts and every .focus() call in src/app found no cause: the tile is not remounted on close, and the Wall's effect returns focus to it when focus falls to body. playwright.config.ts keeps no trace, so CI shows only the error line. Next time it fails, run it in the e2e stack with `npx playwright test tests/e2e/walls.spec.ts -g "closes with Space" --repeat-each 30 --trace retain-on-failure` and read the trace.
-status: open
+resolution: a test bug (spec-dw-17-18-flaky-e2e.md, D-137 time box). The test took the tile as `tiles(page).nth(1)`, which Playwright resolves again on every check. Find images sorts newest first and other tests publish Public images in parallel, so one published while the details were open moved the tile, and `nth(1)` named another one. The test now pins the tile by its image id, like `firstTile`. Evidence: 40 of 40 runs passed alone; the old test failed 9 of 30 runs next to the checkout test, which publishes Public images; the fixed test passed 30 of 30 the same way.
+status: done 2026-12-08
 
 ### DW-18: The Licences ZIP test after Back navigation fails now and then with no code change.
 origin: final verification of DW-16, 2026-12-07 (also failed once locally on 2026-12-07, staff-status-guards session)
-location: tests/e2e/checkout.spec.ts:308 ("a contact downloads both bought images as one ZIP, and ticked ones from the Licences tab")
+location: tests/e2e/checkout.spec.ts:308 ("a contact downloads both bought images as one ZIP, and ticked ones from the Licences tab"); fixed in src/app/(client)/licence-history/page.tsx
 severity: low
 reason: "Download 2 selected as ZIP" was not found within 5 s after the browser restored the ticked checkboxes on Back (the DW-7 behaviour); the same code passed in the full run before and on the rerun of 2026-12-07. Pre-existing, not caused by DW-16. Run it with --repeat-each and --trace retain-on-failure to find the window.
-status: open
+resolution: a race in the app (spec-dw-17-18-flaky-e2e.md, D-137 time box). 1 of 30 runs failed with both boxes ticked and the button at "Download 0 selected as ZIP". Timed in 20 runs, Chromium restored the ticks after Back 2–10 ms after `pageshow` in 15 of them and fired no event, so the DW-7 read on mount could miss them. By Marthe's choice, the checkboxes now have `autocomplete="off"`, so the browser never restores them: after Back the boxes and the count are both empty. The mount read stays (it also counts ticks made before hydration); the test expects the empty state and checks the attribute. 30 of 30 runs passed, and the probe, rerun with the fix and watching 1.5 s after Back, saw no restore in 20 of 20 runs (every Back was a reload, none from the back/forward cache).
+status: done 2026-12-08
 
 ### DW-19: An image stays generating after a restart that comes within its 60 s lease.
 origin: pre-freeze code review, 2026-12-07 (docs/pre-freeze-review.md, L1)
@@ -386,3 +389,12 @@ resolution: on fix/dw-25-keyword-case. The bug as described does not reproduce: 
 - source_spec: `_bmad-output/implementation-artifacts/spec-d-128-logout-upload-guard.md`
   summary: No test observes that an aborted send after "Log out anyway" updates no row and does not call `router.refresh()`.
   evidence: VG2-2 (review pass 2): removing the `break` in `pump` keeps every assertion green; only a brief state before the redirect would change.
+- source_spec: `_bmad-output/implementation-artifacts/spec-dw-17-18-flaky-e2e.md`
+  summary: Other e2e tests may reuse a positional tile locator (`.first()`, `.nth()`) across a navigation while parallel tests change the list, the DW-17 cause, e.g. `tests/e2e/overview.spec.ts:64` and `:109` (`ownTiles(page).first()` for Jonas).
+  evidence: unverified (would be medium if real). Settle it by checking whether any parallel test changes Jonas's "Your newest images" list, or by running overview.spec.ts with --repeat-each 30 next to checkout.spec.ts.
+- source_spec: `_bmad-output/implementation-artifacts/spec-dw-17-18-flaky-e2e.md`
+  summary: No test checks that the Licences ZIP button counts a box ticked before hydration, which is the only reason left for `useEffect(update, [])` in licence-zip-selection.tsx.
+  evidence: review pass 2 (verification gap): after DW-18 the Back step no longer exercises the mount read, and Vitest has no DOM, so deleting it keeps every test green. A deterministic e2e would hold back `/_next/static/**`, tick a box, release the scripts and expect "Download 1 selected as ZIP".
+- source_spec: `_bmad-output/implementation-artifacts/spec-dw-17-18-flaky-e2e.md`
+  summary: The DW-17 walls test can still fail if its pinned tile is a parallel test's Public image that is archived during the test (access-rules.spec.ts publishes a Public image and archives it).
+  evidence: low and rare: the image must be Jonas's second-newest when the page loads and be archived within the test's few seconds. A fix would load `/find-images?q=<seeded term>` so the tile is a seeded image, with at least two matches for Jonas.

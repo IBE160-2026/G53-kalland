@@ -9,7 +9,8 @@ import { tickedImageIds, ZIP_BLOCK_REASON, zipSelectionBlock } from "./zip-selec
 // counts the ticked `image` checkboxes the table renders, and "Download n selected as ZIP" above it. The
 // button stays disabled, with its reason shown, until two images are ticked, and again above the ZIP
 // route's limit, `maxImages` (DW-6), which the page passes down. Never submitted: the button fetches the
-// ZIP itself.
+// ZIP itself. The checkboxes have `autocomplete="off"`, so the browser does not restore ticks when Back
+// reloads the page (DW-18). A back/forward cache restore keeps the DOM and this state together.
 export function LicenceZipSelection({ maxImages, children }: { maxImages: number; children: ReactNode }) {
   const t = useTranslations("licenceHistory");
   const form = useRef<HTMLFormElement>(null);
@@ -19,8 +20,8 @@ export function LicenceZipSelection({ maxImages, children }: { maxImages: number
     if (form.current) setImageIds(tickedImageIds(new FormData(form.current)));
   }
 
-  // The browser may restore ticked boxes after Back without any change event (DW-7), so the form is read
-  // once on mount as well. That state lives in the DOM, which React cannot know at render time.
+  // A box ticked before hydration fires no change event React sees, so the form is read once on mount as
+  // well. That state lives in the DOM, which React cannot know at render time.
   useEffect(update, []);
 
   const block = zipSelectionBlock(imageIds.length, maxImages);
