@@ -111,7 +111,7 @@ Behavioural. Visual specs live in `DESIGN.md` → Components; names and groups a
 | Changed-field marker | Library edit mode | Appears on a field as soon as its value differs from the saved value; disappears if changed back. |
 | Save status | Details panel status line and footer | Upload: "Saved" after each autosave. Library: "No changes yet" → "Unsaved changes (n fields)" while editing; "Changes saved" in the status line after Save changes. Announced via `role="status"`. |
 | Unsaved-changes dialog | Leaving Library edit mode with unsaved changes | See Editing and Saving. |
-| Keyword chip | Metadata keywords | Remove with the chip's × ("Remove keyword {k}"); "Add keyword" adds one. Upload groups generated keywords by category and shows "(n of 15)" (FR-14); the category comes from the AI output (prompt v3), and embedded, shared and hand-written keywords sit in their own group. |
+| Keyword chip | Metadata keywords | Remove with the chip's × ("Remove keyword {k}"); "Add keyword" adds one; a keyword already in the list, in any letter case, is not added, and the input keeps it with "The keyword {k} is already in the list." (D-135). Upload groups generated keywords by category and shows "(n of 15)" (FR-14); the category comes from the AI output (prompt v3), and embedded, shared and hand-written keywords sit in their own group. |
 
 ### Upload
 
