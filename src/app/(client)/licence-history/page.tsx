@@ -60,7 +60,15 @@ export default async function LicenceHistoryPage() {
                   <TableRow key={row.id}>
                     <TableCell>
                       {downloadable(row, visible) && (
-                        <Checkbox name="image" value={row.imageId} aria-label={t("selectImage", { title: row.imageTitle })} />
+                        <Checkbox
+                          name="image"
+                          value={row.imageId}
+                          aria-label={t("selectImage", { title: row.imageTitle })}
+                          // Not restored by the browser when Back reloads the page: a restore fires no event
+                          // and can land after the ZIP button's read on mount (DW-18). Browsers honour this
+                          // on checkboxes, though the HTML spec lists autocomplete for text fields only.
+                          autoComplete="off"
+                        />
                       )}
                     </TableCell>
                     <TableCell>
