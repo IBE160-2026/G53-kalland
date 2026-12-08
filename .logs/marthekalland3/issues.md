@@ -1,8 +1,8 @@
 # Åpne punkter
 
 - [x] 2026-10-28 [sesjonslogg-integration](999-2026-10-28-08-30-41-sesjonslogg-integration.md) — merge PR #14 before the first `/commit-logs` that carries a `Logg:` commit from `main` (løst 2026-10-28)
-- [ ] 2026-10-28 [reflection-notes](997-2026-10-28-09-52-40-reflection-notes.md) — decide later whether `docs/reflections/notes.md` should be committed (currently local only)
-- [ ] 2026-10-28 [reflection-notes](997-2026-10-28-09-52-40-reflection-notes.md) — decide how report sections 3.2 (collaboration) and 7.4 (individual reflections) apply to a solo project
+- [x] 2026-10-28 [reflection-notes](997-2026-10-28-09-52-40-reflection-notes.md) — decide later whether `docs/reflections/notes.md` should be committed (currently local only) (løst 2026-12-08)
+- [x] 2026-10-28 [reflection-notes](997-2026-10-28-09-52-40-reflection-notes.md) — decide how report sections 3.2 (collaboration) and 7.4 (individual reflections) apply to a solo project (løst 2026-12-08)
 - [ ] 2026-10-28 [simplify-logging](996-2026-10-28-10-34-00-simplify-logging.md) — check the first real runs of `finish.sh` (PR #20) and `commit-logs.sh` against GitHub
 - [ ] 2026-10-28 [pre-prd-research](995-2026-10-28-12-37-44-pre-prd-research.md) — ask the agency about linking a Claude Console organisation to the Team plan (otherwise personal Console account)
 - [x] 2026-10-28 [pre-prd-research](995-2026-10-28-12-37-44-pre-prd-research.md) — pilot ~20 sample images on Claude Haiku 5.5 for Norwegian quality and latency before architecture (løst 2026-10-28)
@@ -266,3 +266,4 @@
 - [ ] 2026-12-08 [dw-20-staff-copy-tags](917-2026-12-08-06-14-05-dw-20-staff-copy-tags.md) — every Compose project builds the same image tag `crm-dam-app:local`, so a worktree run without `--build` can test another worktree's code; use `--build` or a per-project image tag
 - [ ] 2026-12-08 [loop-pr-review](913-2026-12-08-13-08-13-loop-pr-review.md) — DW-26 / issue #183: log deactivation and reactivation as separate actions (after v1; partly reverses D-115)
 - [ ] 2026-12-08 [loop-pr-review](913-2026-12-08-13-08-13-loop-pr-review.md) — loop PRs #128, #129, #132 and sweep PRs #134–#138 have only Claude's review (Marthe chose not to review them for v1)
+- [ ] 2026-12-08 [security-pentest](912-2026-12-08-14-12-38-security-pentest.md) — repeat the fresh-clone run (D-136) after PR #188 is merged, and update the README record (D-144)
