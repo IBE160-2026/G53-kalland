@@ -1412,3 +1412,43 @@ Template:
 - **Rationale:** It matches the app's other confirm dialogs and NFR-5a; the text "not added to the batch" is then true for every file, and nothing is sent after the session ends.
 - **Consequences:** The upload queue context gains `cancelUploads()`, and the provider wraps the staff `Shell`, so the shared account menu imports from the staff upload module. The epic-3 retro's open item S3 closes with PR #166.
 - **Trace:** D-128, Story 3.1 AC 3, [spec](../../_bmad-output/implementation-artifacts/spec-d-128-logout-upload-guard.md), PR #166, [session log](sessions/2026-12-07-logout-upload-guard.md)
+
+## D-133: Security review before the freeze: fix S1, S2, S3 and S6, accept S4 and S5 for v1
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Context:** A read-only whole-app security review ran on `main` before the 12-10 freeze. It found no access-rule leak and no injection. There are six findings ([docs/security-review.md](../security-review.md) on `fix/security-hardening`). S1 (medium): every client copy and ZIP holds one of the 10 pooled database connections while it waits for the client's advisory lock, so one contact sending about 10 parallel ZIPs makes every other user's request time out. This undercuts D-126's rationale for R4 ("only the same client waits"). S2: `safeReturnTo` can return `//evil.com`; it cannot be used today only because login checks it twice. S3: no `frame-ancestors`/`X-Frame-Options` header (clickjacking of staff actions). S4: sessions have only an 8-hour idle timeout and no absolute lifetime. S5: login is limited only per email, and `login_attempts` rows for other emails are never cleaned up. S6: Compose publishes the app on all interfaces with seeded demo users whose password is in the README.
+- **Alternatives:** Fix all six before the freeze; accept all as v1 risks; fix the cheap and the medium ones and accept the rest.
+- **Decision:** Fix S1, S2, S3 and S6 on `fix/security-hardening` before the freeze. Accept S4 and S5 for v1. The informational note (no explicit sharp `limitInputPixels`) is still open. (Marthe's choice of Claude's recommendation.)
+- **Rationale:** S1 can take the whole app down for every user, and a try-lock that answers "busy" instead of queueing is a contained change. S2, S3 and S6 are one-line fixes or close to it. S4 is bounded by the idle timeout, and sessions end on password change and deactivation. S5's real fix (a per-IP limit) needs a trusted proxy header, which belongs to the rollout gate (RG-1), and D-125 already covers the per-email lockout.
+- **Consequences:** `fix/security-hardening` gets S1, S2, S3 and S6 with tests. The Decisions table in `docs/security-review.md` records each choice. S1's fix changes the R4 situation in D-126, so update D-126's consequences when it merges.
+- **Trace:** session log [2026-12-07-dw-23-keyword-no-op](sessions/2026-12-07-dw-23-keyword-no-op.md), D-124, D-125, D-126, DW-22
+
+## D-134: The client lock never waits: a second copy, ZIP or checkout of one client is refused as busy
+- **Date:** 2026-12-08
+- **Status:** Accepted
+- **Context:** D-133 decided to fix S1 with a try-lock. The security review named only client copies and ZIPs, but checkout takes the same advisory lock on the client (AD-19). Left queueing, a checkout would still hold a pooled connection while a long ZIP runs, so parallel checkouts could use up the pool the same way.
+- **Alternatives:** Try-lock only in copy and ZIP; keep waiting but cap parallel copies per process outside the pool; retry the try-lock on the server outside the transaction; refuse in all three.
+- **Decision:** Copy, ZIP and checkout all take the client's lock with `pg_try_advisory_xact_lock`. A taken lock is `Conflict`: downloads answer 409 `errors.downloadBusy`, checkout returns `errors.checkoutBusy`, and the buttons and form show a "try again in a moment" message. No retry on the server. AD-19 now says these "never run at the same time; a second one is refused as busy". (Marthe approved the spec with this.)
+- **Rationale:** No request waits while it holds a connection, so one client cannot block the pool for others. S5 (one active licence per client and image) still holds because the grants still never run at the same time.
+- **Consequences:** Two contacts of one client who download or check out at the same moment: one gets the busy message and clicks again. While a large ZIP builds, the same client's other downloads and checkouts are refused, which makes DW-22 (build copies outside the lock) more valuable after v1. D-126's R4 rationale changes from "the same client waits" to "the same client is refused"; update D-126 when PR #172 merges.
+- **Trace:** PR #172, `fix/security-hardening` f29275b, spec-security-hardening-s1-s2-s3-s6.md, AD-19, D-133, session log [2026-12-08-security-hardening](sessions/2026-12-08-security-hardening.md)
+
+## D-135: A duplicate keyword is refused with a message instead of a silent clear
+- **Date:** 2026-12-08
+- **Status:** Accepted
+- **Context:** DW-25 claimed the Library panel adds a keyword chip that is already there in another letter case. The night session found that `KeywordChips.add` already refused it, on Upload, in the Library and in the batch settings, but silently: the input was just cleared, so staff could not tell why nothing happened.
+- **Alternatives:** Keep the silent clear and close DW-25 as not reproducible; show a message.
+- **Decision:** Show a message (Marthe). The input keeps the typed text, is marked invalid and shows "The keyword {k} is already in the list." (with the chip's own spelling) until it changes. The wording avoids "this image" because the batch settings use the same component.
+- **Rationale:** A refusal with no feedback looks like a broken button. The same pattern is used for the other inline field errors.
+- **Consequences:** One shared change covers all three places. `epics.md` (Story 3.3 AC) and `EXPERIENCE.md` (keyword chip) describe the message. DW-25 is closed.
+- **Trace:** PR #173, `fix/dw-25-keyword-case` 290e2f4, 04fd0db, DW-25, session log [2026-12-08-overnight-tasks](sessions/2026-12-08-overnight-tasks.md)
+
+## D-136: A fresh-clone run of the README is the last step of the project
+- **Date:** 2026-12-08
+- **Status:** Accepted
+- **Context:** The plan (D-096) put a fresh-clone README re-run somewhere in 12-11 to 12-15. A run on 12-08 (`6782d36`) passed, and the README record was updated with it. Fixes after the freeze can still change the build, the start-up or the test counts.
+- **Alternatives:** Treat the 12-08 run as the final check; re-run once after the freeze; re-run as the very last action before hand-in.
+- **Decision:** The 12-08 run updates the README record now. A last fresh-clone run (build, start, the README's test command, and the walk-through by hand) is the final thing done in the project, after every other change, and its result goes into the README.
+- **Rationale:** The examiner starts from a fresh clone, so the last commit must be the one that was checked that way.
+- **Consequences:** Nothing is merged after that run except the README record it produces. If anything else changes, the run is repeated.
+- **Trace:** `docs/readme-fresh-clone-12-08`, session log [2026-12-08-overnight-tasks](sessions/2026-12-08-overnight-tasks.md), D-096
