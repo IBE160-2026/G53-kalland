@@ -19,6 +19,8 @@ Part 7 was run on 2026-12-07 by Claude in Chrome on a fresh copy of `1b1ba89`: 2
 
 Story 2.7 (login delay, #127) and 3.12 (discard draft) had a human code review, but no hand test after the 12-05 pass, so they are in Part 7 too.
 
+Marthe's own review of #130 and #131 is at the end: [Marthe's review of #130 and #131 (2026-12-08)](#marthes-review-of-130-and-131-2026-12-08).
+
 ## How it was reviewed
 
 Claude read each PR's diff without the migration snapshots, specs and tests, then checked the code on `main` (`1b1ba89`) where a change depends on another: action-log calls across modules, the ZIP route and builder, the staff status lock, the licence-price lock in checkout. No code was run in this review. The tests are not re-reviewed here; CI ran them on every PR.
@@ -46,3 +48,31 @@ Ranked by severity. **Decide** means it is not a bug, but a choice someone made 
 - The ZIP is all or nothing: one image the client may not download fails the whole ZIP, and every licence, log entry and temporary file is rolled back or deleted.
 - Staff-only and contact-only functions all assert the role first; a contact's id is never found by the staff-user functions, and the other way round.
 - The licence price is parsed with integer maths only, and an unchanged save writes nothing.
+
+## Marthe's review of #130 and #131 (2026-12-08)
+
+Grading check 2026-12-07, action 1. I walked through both PRs with `bmad-walkthrough`, concern by concern, reading the code on `main` in the browser (main includes the later fixes to both stories). Claude then ran four hand tests of each in the running app (Claude in Chrome) while I watched; the database checks were Claude's queries.
+
+### #130 Story 5.8: ZIP download — accepted
+
+What I checked: the route and its Origin check, the all-or-nothing transaction (`copyInTx` shared with single downloads), the ZIP writer, the entry names, the Licences tab and confirmation UI, and the tests.
+
+Hand tests (all pass): the button is disabled with its reason below two ticks; a ZIP of the three location test files has no GPS, City or Country tags (exiftool); a ZIP with an image whose licence was revoked a moment before fails with "no longer available" and records nothing (no log entries, licences or temp files); Kari can ZIP images Jonas bought.
+
+My decisions:
+- 200 images per ZIP is fine for v1. If it is too little, we can look at other options later.
+- POST with the Origin check: I agree with Claude's verdict, keep it (exact Origin match plus SameSite=Lax cookies are two independent layers).
+- Verdict: "That's fine." Accepted as built.
+
+Raised by Claude, no change asked: the shared selection rule and the ZIP button live in other routes' folders (structure only); place names the agency wrote into title and keywords travel with the copy (FR-34, by design); revoking a free public image does not stop downloads (by design, the revoke dialog says so).
+
+### #131 Story 2.6: Staff accounts — accepted, with one change
+
+What I checked: the Settings list, the Server Actions, the staff-only module, the S9 lock against two parallel deactivations, the contact refactor into a shared person form, and the tests (including the parallel-transaction race test).
+
+Hand tests (all pass): "(you)" with no Deactivate on my own row; adding a colleague shows a setup link and refuses the same email in capitals; deactivating ends the colleague's session (0 sessions in the database) and refuses their login; reactivating lets them in; with one active staff user left, the row shows "The last active staff user cannot be deactivated." (no automated test renders this note).
+
+My decision:
+- Verdict: "It's fine, except I think the log should specify the action." A deactivate and a reactivate are both logged as `user.status_change` with only the name, so the log does not say which happened. The same holds for `client.status_change` and `contact.status_change`. Fixed after v1: DW-26, issue #183.
+
+Raised by Claude, no change asked: no confirmation step on Deactivate; the inactive-login message says "Contact the agency" also to staff; the staff rows reuse `Contact*` components from `clients/` (naming only).
