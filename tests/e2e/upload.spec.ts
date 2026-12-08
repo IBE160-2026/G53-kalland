@@ -744,7 +744,7 @@ test("a failed draft is filled in by hand, stays Failed, and publishes", async (
   await expect(panel.getByLabel("Title", { exact: true })).toHaveCount(0);
 });
 
-test("AI keywords are grouped by category, a duplicate in another letter case is ignored, and a chip is removed", async ({ page }) => {
+test("AI keywords are grouped by category, a duplicate in another letter case is refused with a message, and a chip is removed", async ({ page }) => {
   await startBatch(page, [png("edit-keywords.png")]);
   await selectRow(page, "edit-keywords.png");
   const panel = details(page);
@@ -758,6 +758,9 @@ test("AI keywords are grouped by category, a duplicate in another letter case is
   await panel.getByLabel("New keyword").fill("harbour");
   await panel.getByRole("button", { name: "Add keyword" }).click();
   await expect(panel.getByRole("button", { name: /^Remove keyword harbour$/i })).toHaveCount(1);
+  await expect(panel.getByLabel("New keyword")).toHaveValue("harbour");
+  await expect(panel.getByLabel("New keyword")).toHaveAccessibleDescription("The keyword Harbour is already in the list.");
+  await panel.getByLabel("New keyword").fill("");
 
   await panel.getByRole("button", { name: "Remove keyword mock place" }).click();
   await expect(panel.getByRole("button", { name: "Remove keyword mock place" })).toHaveCount(0);

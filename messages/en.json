@@ -416,6 +416,7 @@
       },
       "newKeyword": "New keyword",
       "addKeyword": "Add keyword",
+      "duplicateKeyword": "The keyword {keyword} is already in the list.",
       "removeKeyword": "Remove keyword {keyword}",
       "noKeywords": "No keywords yet.",
       "ownGroup": "Other",
