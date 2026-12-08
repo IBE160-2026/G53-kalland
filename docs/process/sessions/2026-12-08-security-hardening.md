@@ -2,7 +2,7 @@
 
 - **Story/task:** security review S1, S2, S3, S6 (D-133); spec [spec-security-hardening-s1-s2-s3-s6.md](../../../_bmad-output/implementation-artifacts/spec-security-hardening-s1-s2-s3-s6.md); touches AD-19 (Stories 5.2, 5.6, 5.8), Story 1.2, Story 1.1
 - **Prompts:** [prompts/2026-12-07.md](../prompts/2026-12-07.md) (23:59), [prompts/2026-12-08.md](../prompts/2026-12-08.md) (00:11–00:33)
-- **Transcript:** [transcripts/2026-12-08-cc86ddd5.md](../transcripts/2026-12-08-cc86ddd5.md) (written when the session ends)
+- **Transcript:** [transcripts/2026-12-07-cc86ddd5.md](../transcripts/2026-12-07-cc86ddd5.md) (written when the session ends)
 - **Task, plan, result and open items:** [.logs/marthekalland3/919-2026-12-08-00-34-13-security-hardening.md](../../../.logs/marthekalland3/919-2026-12-08-00-34-13-security-hardening.md)
 - **Branch and PR:** `fix/security-hardening`, #172 (open)
 - **Commits:**

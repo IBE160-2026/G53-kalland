@@ -1512,3 +1512,43 @@ Template:
 - **Rationale:** Process files do not change the build, the start-up or the tests, so the fresh-clone record still holds for every file the examiner runs, and leaving out the last session's log would leave a gap in the trail for criterion 1.
 - **Consequences:** Any change outside `docs/process/` and `.logs/` after `6ca9b9f` means repeating the fresh-clone run (D-136).
 - **Trace:** PR #186, session log [2026-12-08-loop-pr-review](sessions/2026-12-08-loop-pr-review.md), D-136
+
+## D-143: One last process-only PR may be merged on or before the deadline
+- **Date:** 2026-12-08
+- **Status:** Accepted (narrows D-142)
+- **Context:** D-142 allowed one process-only PR after the final README record, and PR #187 used it. Sessions after that (this one, the reflection-report sessions up to the 12-15 deadline) still write prompt logs, session logs and transcripts in `docs/process/`.
+- **Alternatives:** Leave the last sessions off `main`; allow one more `/commit-logs` PR at the end.
+- **Decision:** (Marthe's choice, on Claude's recommendation.) One last `/commit-logs` PR, touching only `docs/process/` and `.logs/`, may be merged on or before 2026-12-15. It comes after the repeated fresh-clone run of D-144.
+- **Rationale:** Process files do not change the build, the start-up or the tests (as D-142 argues), and the trail for criterion 1 stays complete.
+- **Consequences:** Any change outside `docs/process/` and `.logs/` after the repeated fresh-clone record still means another fresh-clone run (D-136).
+- **Trace:** D-142, PR #187, [session log](sessions/2026-12-08-security-pentest.md)
+
+## D-144: Pen test findings: P1 and P5 are fixed after the v1 close, P2–P7 accepted for v1
+- **Date:** 2026-12-08
+- **Status:** Accepted (reopens D-138 for this fix)
+- **Context:** A gray-box penetration test of the running app (`docs/security-pentest.md`) found P1 (Medium): the app answered any `Host` header, so a DNS-rebinding page could log in with the public demo password in the victim's browser and use the app on 127.0.0.1, which undid S6 (D-133). It also found two low (P2, P3) and four informational findings (P4–P7). v1 had closed the same day (D-138), with the fresh-clone record as the last step (D-136).
+- **Alternatives:** Report only, with every finding accepted; fix the high and critical findings and accept the rest; fix everything. For the Host rule: an exact match with `APP_ORIGIN` plus Next's `__NEXT_PRIVATE_ORIGIN` set to `APP_ORIGIN` in Compose (B), or `APP_ORIGIN`'s host and `localhost` on the server's port (A).
+- **Decision:** (Marthe's choices, on Claude's recommendations.) Fix serious findings and accept the rest. P1 was rated Medium, under that line, but Marthe approved fixing it together with P5 (`poweredByHeader: false`). The proxy answers 421 unless `Host` is `APP_ORIGIN`'s host or `localhost` on the server's port (A). P2–P7 are accepted for v1. Marthe accepted repeating the fresh-clone run after the merge.
+- **Rationale:** The fix is small and restores what S6 was meant to give. An exact match broke Log out and SC-3 in the e2e stack, because Next renders a redirecting action's target by fetching it from itself at `localhost:3000`; a rebound page always sends the attacker's name, so accepting `localhost` keeps P1 fixed. B relies on an internal Next variable and would make a real deployment call itself through its public address.
+- **Consequences:** The fresh-clone run (D-136) is repeated after PR #188 is merged, and the README record is updated; D-143's last process PR follows it. A reverse proxy in front of the app must pass the original `Host` on (`.env.example`). AD-4 in the architecture spine states the Host rule.
+- **Trace:** PR #188 (`95d0809`, `0fe98ae`), `docs/security-pentest.md`, `_bmad-output/implementation-artifacts/spec-pentest-p1-host-header-check.md`, D-133, D-136, D-138, [session log](sessions/2026-12-08-security-pentest.md)
+
+## D-145: The reflection report may be added in its own PR after the final fresh-clone run
+- **Date:** 2026-12-08
+- **Status:** Superseded by D-146 (narrowed D-136)
+- **Context:** After PR #188 (D-144) the fresh-clone run is repeated as the project's last step (D-136). Marthe writes the reflection report (part 2) after that run, outside the repo folder so the writing is not logged, and wants it in the repo with a link from the README. D-136 allows nothing after the run except its README record, and D-142/D-143 allow only process files (`docs/process/`, `.logs/`). `/commit-logs` cannot carry the report, and an untracked file outside `docs/process/` stops it.
+- **Alternatives:** Write the report first and run the fresh-clone check after it; hand the report in outside the repo only; allow one documentation-only PR after the run.
+- **Decision:** (Marthe's plan, adjusted on Claude's recommendation.) One PR on `docs/reflection-report` may be merged after the final fresh-clone run. It adds only `docs/reflections/reflection-report.md` and one README line linking to it. After it come the last `/grading-check` and then D-143's last `/commit-logs` PR.
+- **Rationale:** A Markdown file and a README link do not change the build, the start-up or the tests, so the fresh-clone record still holds for everything the examiner runs, as D-142 argues for process files. Writing the report after the run lets it reflect the finished state.
+- **Consequences:** Any other change outside `docs/process/` and `.logs/` after the final run means repeating it. Claude advised leaving the student ID and email the template asks for out of the repo copy; that is Marthe's call. The `process-separation` workflow sees the report PR as a non-process PR, so it must not touch `docs/process/`.
+- **Trace:** D-136, D-142, D-143, D-144, PR #189, [session log](sessions/2026-12-08-fresh-clone-final.md)
+
+## D-146: The reflection report is not added to the repo
+- **Date:** 2026-12-08
+- **Status:** Accepted (supersedes D-145)
+- **Context:** D-145 allowed one PR after the final fresh-clone run to add the reflection report and a README link to it, and PR #190 was opened for it. Marthe then received the message that the reflection report is not supposed to be in the repo.
+- **Alternatives:** None: the report has to stay out of the repo.
+- **Decision:** (Marthe's instruction.) PR #190 is closed without merging, and its branch `docs/reflection-report` and its worktree are deleted. The report is handed in separately. `main` keeps only the template in `docs/reflections/`, as before.
+- **Rationale:** The course's instruction. `main` never held the report, so nothing on `main` changes, and the fresh-clone record (D-136) still holds.
+- **Consequences:** The remaining steps are the last `/grading-check`, then D-143's last `/commit-logs` PR. The repo is public, so PR #190's page still shows the report's text as a closed PR; removing that would need GitHub support.
+- **Trace:** D-145, PR #190 (closed, not merged)
