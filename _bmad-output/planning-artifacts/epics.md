@@ -43,7 +43,7 @@ Requirement IDs are the PRD's own (FR-10a, NFR-2a, …), not renumbered, so stor
 
 **F2. Upload and metadata**
 
-- FR-8 [spine] Upload (UJ-2): one image or a batch; JPEG and PNG up to 50 MB per file. Content decides type, not extension. Corrupt, renamed non-image, unsupported or oversized files are rejected with a message naming the file and reason; a rejected file does not stop the batch.
+- FR-8 [spine] Upload (UJ-2): one image or a batch; JPEG and PNG up to 50 MB and 100 megapixels per file (pixel limit: D-137). Content decides type, not extension. Corrupt, renamed non-image, unsupported or oversized files are rejected with a message naming the file and reason; a rejected file does not stop the batch.
 - FR-9 [planned, rank 1, 2.5 h] Batch settings (UJ-2): before upload, staff set for the batch — visibility and client list, free/paid, AI or manual metadata, whether AI receives place names, keywords added to every image. Defaults: internal-only, free, place names on. Settings apply when each image is created; staff can later change single images, or apply visibility, price or keywords to the whole draft batch after confirming the overwrite. Fallback: defaults; staff change each image afterwards.
 - FR-10a [spine] Identical files (UJ-2): a byte-identical file (library incl. archived, or earlier in the same batch) is rejected with a link to the existing image. Check runs before any AI call, per file.
 - FR-10b [bonus, rank 16, 2 h] Matching filenames (UJ-2): a file whose name matches an existing image (case-insensitive) is shown side by side; staff keep both or discard the upload; one answer can be applied to all open matches in the batch. Per file, before any AI call. Fallback: a plain warning; the upload is kept.
@@ -142,7 +142,7 @@ Edge rules (each an automated test): S1 contact deactivated → refused next req
   - Wrong email or password: "Incorrect email or password. Contact the agency to set up a new password."
   - Setup link expired or used: "Link expired. Contact the agency for a new one."
   - Deactivated user / contact of inactive client: "Your account is not active. Contact the agency."
-  - File rejected: "*file name* was not uploaded: it is not a JPEG or PNG image / it is larger than 50 MB / the file is damaged."
+  - File rejected: "*file name* was not uploaded: it is not a JPEG or PNG image / it is larger than 50 MB / it is larger than 100 megapixels / the file is damaged."
   - Identical file: "*file name* is already in the library." (with a link to the existing image)
   - AI failure: "Metadata could not be generated: *reason*. Fill in the fields yourself or try again."
   - Locked: "*name* is editing this image. You can edit it when they finish, or after 15 minutes without activity."
@@ -599,9 +599,9 @@ So that the library keeps every file unchanged and ready to describe.
 **Then** it goes to `tmp/<uuid>` with its SHA-256 computed in-stream, under an app-generated key that never uses the upload filename, on the volume at `FILE_STORE_DIR`
 **And** no URL serves stored originals directly.
 
-**Given** a file whose content is not JPEG or PNG (whatever its extension), a damaged file, or a file over 50 MB
+**Given** a file whose content is not JPEG or PNG (whatever its extension), a damaged file, a file over 50 MB, or an image over 100 megapixels (D-137)
 **When** it is uploaded
-**Then** its row shows "Not added" with the Rejected tag and exactly the NFR-7 rejection message naming the file and reason, its row and files are deleted, and the other files in the batch continue (tested with generated oversized, renamed and corrupt files).
+**Then** its row shows "Not added" with the Rejected tag and exactly the NFR-7 rejection message naming the file and reason, its row and files are deleted, and the other files in the batch continue (tested with generated oversized, renamed and corrupt files, and a PNG whose header claims over 100 megapixels).
 
 **Given** a byte-identical file is already stored
 **When** the same bytes are uploaded

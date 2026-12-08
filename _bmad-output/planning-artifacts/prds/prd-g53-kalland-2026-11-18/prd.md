@@ -209,7 +209,7 @@ Ida, a designer at the agency, is making a leaflet for a local client who has no
 
 ### F2. Upload and metadata
 
-- **FR-8 [spine] Upload.** *Realizes UJ-2.* Staff upload one image or a batch. v1 accepts JPEG and PNG up to 50 MB per file.
+- **FR-8 [spine] Upload.** *Realizes UJ-2.* Staff upload one image or a batch. v1 accepts JPEG and PNG up to 50 MB and 100 megapixels per file (the pixel limit since D-137).
   - The file's content decides its type, not its extension. A corrupt file, a non-image renamed `.jpg`, an unsupported type or an oversized file is rejected with a message naming the file and the reason.
   - A rejected file does not stop the rest of a batch.
 - **FR-9 [planned] Batch settings.** *Realizes UJ-2.* Before uploading a batch, staff set for all its images: visibility and client list, free or paid, AI or manual metadata, whether the AI receives place names, and keywords added to every image.
@@ -400,7 +400,7 @@ An own image with an active licence is shown with a tick, and the client downloa
 | Wrong email or password (FR-5) | Incorrect email or password. Contact the agency to set up a new password. |
 | Setup link expired or used (FR-4, S8) | Link expired. Contact the agency for a new one. |
 | Deactivated user, or contact of an inactive client (FR-5, S1, S2) | Your account is not active. Contact the agency. |
-| File rejected (FR-8) | *file name* was not uploaded: it is not a JPEG or PNG image / it is larger than 50 MB / the file is damaged. |
+| File rejected (FR-8) | *file name* was not uploaded: it is not a JPEG or PNG image / it is larger than 50 MB / it is larger than 100 megapixels / the file is damaged. |
 | Identical file (FR-10a) | *file name* is already in the library. (with a link to the existing image) |
 | AI failure (FR-16a) | Metadata could not be generated: *reason*. Fill in the fields yourself or try again. |
 | Image or batch locked (FR-18) | *name* is editing this image. You can edit it when they finish, or after 15 minutes without activity. |
