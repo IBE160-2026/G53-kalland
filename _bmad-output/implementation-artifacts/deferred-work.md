@@ -339,7 +339,7 @@ origin: pre-freeze code review, 2026-12-07 (docs/pre-freeze-review.md, L2)
 location: src/modules/media/copy-metadata.ts:76, :94, :117-131
 severity: low
 reason: buildStaffCopy writes the row's tags on top of the original's without `-all=`, so EXIF:ModifyDate, OffsetTime*, SubSecTime*, XMP-exif:DateTimeDigitized, IPTC:DigitalCreationDate, IPTC:City/Country and XMP-photoshop:City survive, and the comment at :94 ("no original date survives") is wrong. A staff copy can then show a date or place that disagrees with the row. Staff only: the client copy starts from `-all=` (:64), so nothing reaches a client.
-status: open
+status: done 2026-12-08
 
 ### DW-21: Test gaps found by the pre-freeze review on the boundaries between stories.
 origin: pre-freeze code review, 2026-12-07 (docs/pre-freeze-review.md, L3; verification-gap layer)
