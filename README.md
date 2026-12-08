@@ -286,6 +286,7 @@ cd ../g53-kalland-1.2-upload && claude      # work; end with /wrap-up <topic>, t
 
 Process documentation lives in `docs/process/` on `main`, but is committed in its own `docs/process-*` pull requests, separate from code ([D-013](docs/process/decisions.md#d-013-process-files-are-committed-separately-from-code)).
 
+- [Reflection report](docs/reflections/reflection-report.md)
 - [Process documentation – overview](docs/process/README.md)
 - [Grading criteria (summary, English)](docs/process/vurderingskriterier.en.md) · [Norwegian original](docs/process/vurderingskriterier.md)
 - [Decision log](docs/process/decisions.md)
