@@ -12,6 +12,8 @@ export const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  // No "X-Powered-By: Next.js" on responses (pen test P5): it tells an attacker which framework to target.
+  poweredByHeader: false,
   // Native modules run in Node, not in the bundle (AD-24). Next already externalises pg, pino and @node-rs/argon2.
   serverExternalPackages: ["exiftool-vendored", "sharp"],
   // CLAUDE.md is this repo's agent guide; stop `next dev` from writing AGENTS.md into the root.
