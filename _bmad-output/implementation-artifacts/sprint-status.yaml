@@ -56,7 +56,7 @@
 #   PRD fallback (README, "What v1 does not include"). Epics 3, 6 and 7 hold cut stories, so they
 #   cannot be 'done'; they are closed for v1. Until the freeze only fixes are made.
 generated: 11-23-2026 10:20
-last_updated: 12-07-2026 17:39
+last_updated: 12-08-2026 00:30
 project: g53-kalland
 project_key: NOKEY
 tracking_system: file-system
@@ -217,7 +217,7 @@ action_items:
       env lists in epics.md and ARCHITECTURE-SPINE.md, close the resolved spec-7-2
       WORKER_CONCURRENCY entry in deferred-work.md"
     owner: "Marthe"
-    status: open
+    status: done  # docs/retro-tidy-ups, 2026-12-08
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-07.md"
   - id: "epic-3-retro-item-11-decide-the-story-3-1-log-out-gap-the-upl"
     epic: 3
@@ -225,7 +225,7 @@ action_items:
       asking): fix it, or record it as an accepted v1 deviation in a D-entry, since
       its planned home 3.11 is cut"
     owner: "Marthe"
-    status: open  # decided (D-128): fix; fix/ branch pending
+    status: done  # decided (D-128): fix; shipped in PR #166
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-07.md"
   - id: "epic-3-retro-item-12-after-the-freeze-make-processing-states"
     epic: 3

@@ -127,6 +127,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-scale-and-ai-timing-are-measured-and-recorded.md`
   summary: `WORKER_CONCURRENCY` is documented in the README and `.env.example` but no code reads it; generation runs inline, one upload at a time.
   evidence: `grep -rn WORKER_CONCURRENCY src` hits only `src/config.test.ts`; generation is called from `completeUpload` (`src/modules/images/uploads.ts`).
+  resolved: 2026-12-05, PR #109 (`chore/remove-cut-placeholders`, D-096) removed `WORKER_CONCURRENCY` from `.env.example`, the README and `src/config.test.ts`; the planning env lists followed on 2026-12-08 (epic-3 retro item 10).
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-scale-and-ai-timing-are-measured-and-recorded.md`
   summary: `src/modules/access/archive-access.test.ts` ("archiving a licensed image ... restoring brings it back") failed once in a full unit run.
   evidence: 2026-12-01, 1 of 3 full runs; passed alone and in the next two full runs. Not touched by Story 7.2. What settles it: repeat full runs and read the assertion that fails.
