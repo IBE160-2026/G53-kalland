@@ -266,4 +266,6 @@
 - [ ] 2026-12-08 [dw-20-staff-copy-tags](917-2026-12-08-06-14-05-dw-20-staff-copy-tags.md) — every Compose project builds the same image tag `crm-dam-app:local`, so a worktree run without `--build` can test another worktree's code; use `--build` or a per-project image tag
 - [ ] 2026-12-08 [loop-pr-review](913-2026-12-08-13-08-13-loop-pr-review.md) — DW-26 / issue #183: log deactivation and reactivation as separate actions (after v1; partly reverses D-115)
 - [ ] 2026-12-08 [loop-pr-review](913-2026-12-08-13-08-13-loop-pr-review.md) — loop PRs #128, #129, #132 and sweep PRs #134–#138 have only Claude's review (Marthe chose not to review them for v1)
-- [ ] 2026-12-08 [security-pentest](912-2026-12-08-14-12-38-security-pentest.md) — repeat the fresh-clone run (D-136) after PR #188 is merged, and update the README record (D-144)
+- [x] 2026-12-08 [security-pentest](912-2026-12-08-14-12-38-security-pentest.md) — repeat the fresh-clone run (D-136) after PR #188 is merged, and update the README record (D-144) (løst 2026-12-08)
+- [ ] 2026-12-08 [fresh-clone-final](911-2026-12-08-14-51-05-fresh-clone-final.md) — reflection report: one PR on `docs/reflection-report` with `docs/reflections/reflection-report.md` and a README link (D-145), then `/grading-check`
+- [ ] 2026-12-08 [fresh-clone-final](911-2026-12-08-14-51-05-fresh-clone-final.md) — empty the Trash: two old worktrees there hold copies of `.env`
