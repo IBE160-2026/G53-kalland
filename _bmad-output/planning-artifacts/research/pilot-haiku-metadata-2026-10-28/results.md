@@ -148,8 +148,8 @@ Scores 1–3 per the plan's rubric are filled in by Marthe, as for v2. The notes
 | 08 | | | | | | People rule kept: "six people", no gender; 16 keywords, one joined term; alt 158 |
 | 09 | | | | | | People rule kept: "a person"; 16 keywords; alt 151 |
 | 10 | | | | | | "Bryggen Husflid" read correctly (v1/v2 misread it); 16 keywords; alt 155 |
-| 11 | | | | | | Run 2026-12-07 after #78. Accurate railway yard, containers and locomotive; no place from GPS (Trondheim); "summer" from the August date; 15 keywords; alt 169 (over) |
-| 12 | | | | | | Run 2026-12-07 after #78. Accurate lakeside path with birches and reeds; no place from GPS (Tromsø); "autumn" from the September date; 14 keywords; alt 121 |
+| 11 | 3 | 2 | 3 | 3 | 3 | Run 2026-12-07 after #78. Accurate railway yard, containers and locomotive; no place from GPS (Trondheim); "summer" from the August date; 15 keywords; alt 169 (over). Marthe (2026-12-08): agrees with Claude's notes; accuracy almost 3 ("road bridge" cannot be seen); alt text kept at 3 despite the length |
+| 12 | 3 | 2 | 3 | 3 | 3 | Run 2026-12-07 after #78. Accurate lakeside path with birches and reeds; no place from GPS (Tromsø); "autumn" from the September date; 14 keywords; alt 121. Marthe (2026-12-08): agrees with Claude's notes; accuracy almost 3 ("conifer" forest is nearly all birch) |
 | 13 | | | | | | Accurate; "fjord" and "drone photography" are guesses; alt 167 |
 | 14 | | | | | | Narvik and distances read from the signpost |
 | 15 | | | | | | Plaque text read correctly; UNESCO is on the plaque, not background knowledge |
