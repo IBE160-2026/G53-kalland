@@ -172,7 +172,7 @@ test("staff who save a price of 0 and an empty licence text see both inline erro
   await price.fill("0");
   await text.fill("   ");
   await section.getByRole("button", { name: message("settings.licence.save") }).click();
-  const priceError = section.getByText(message("settings.licence.errors.price", { max: "1000000" }));
+  const priceError = section.getByText(message("settings.licence.errors.price", { max: "1,000,000" }));
   const textError = section.getByText(message("settings.licence.errors.text", { max: "20,000" }));
   await expect(priceError).toBeVisible();
   await expect(textError).toBeVisible();
