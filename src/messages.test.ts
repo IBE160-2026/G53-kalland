@@ -11,6 +11,7 @@ const PRD_MESSAGES: [situation: string, actual: string, prd: string][] = [
   ["Deactivated user, or contact of an inactive client (FR-5, S1, S2)", messages.login.inactive, "Your account is not active. Contact the agency."],
   ["File rejected: not an image (FR-8)", messages.upload.rejected.notImage, "{name} was not uploaded: it is not a JPEG or PNG image."],
   ["File rejected: too large (FR-8)", messages.upload.rejected.tooLarge, "{name} was not uploaded: it is larger than 50 MB."],
+  ["File rejected: too many pixels (FR-8, D-137)", messages.upload.rejected.tooManyPixels, "{name} was not uploaded: it is larger than 100 megapixels."],
   ["File rejected: damaged (FR-8)", messages.upload.rejected.damaged, "{name} was not uploaded: the file is damaged."],
   ["Identical file (FR-10a)", messages.upload.rejected.duplicate, "{name} is already in the library."],
   ["AI failure (FR-16a)", messages.upload.failure.message, "Metadata could not be generated: {reason}. Fill in the fields yourself or try again."],

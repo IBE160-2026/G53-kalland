@@ -39,6 +39,7 @@ export type UploadRejectionReason = MediaRejectionReason | "duplicate";
 const REJECTION_STATUS: Record<UploadRejectionReason, number> = {
   notImage: 415,
   tooLarge: 413,
+  tooManyPixels: 422,
   damaged: 422,
   unsafePreview: 422,
   duplicate: 409,

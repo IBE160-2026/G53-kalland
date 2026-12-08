@@ -11,7 +11,7 @@ import { NotFound } from "@/modules/shared/errors";
 import { listFiles, makeJpeg, makePng, useTempFileStore, withMakerNote, withTags } from "@/test/images";
 import { buildClientCopy, buildStaffCopy, type AgencyFields, type CopyMetadataFields } from "./copy-metadata";
 import { readEmbeddedMetadata } from "./embedded";
-import { findClientCopyLeaks, findLocationTags } from "./location-check";
+import { findClientCopyLeaks, findLocationTags, isLocationTag } from "./location-check";
 
 // Plants a leak in a client copy on demand (fail closed), without touching the real check otherwise.
 const plant = vi.hoisted(() => ({ leak: false }));
@@ -236,6 +236,104 @@ describe("buildStaffCopy", () => {
     const values = JSON.stringify(tags);
     expect(values).not.toContain("2001");
     expect(values).not.toContain("69.65");
+  });
+
+  // Dates and places the row never writes, planted in an original (DW-20). The year 1987 and the place
+  // names appear nowhere else, so finding them in a copy means an original value survived.
+  const LEFTOVER_DATES = {
+    "EXIF:DateTimeOriginal": "1987:01:01 01:01:01",
+    "EXIF:CreateDate": "1987:01:01 01:01:01",
+    "EXIF:ModifyDate": "1987:02:02 02:02:02",
+    "EXIF:OffsetTime": "+05:00",
+    "EXIF:OffsetTimeOriginal": "+05:00",
+    "EXIF:OffsetTimeDigitized": "+05:00",
+    "EXIF:SubSecTime": "987",
+    "EXIF:SubSecTimeOriginal": "987",
+    "EXIF:SubSecTimeDigitized": "987",
+    "XMP-exif:DateTimeOriginal": "1987:01:01 01:01:01",
+    "XMP-exif:DateTimeDigitized": "1987:01:01 01:01:01",
+    "XMP-xmp:CreateDate": "1987:01:01 01:01:01",
+    "XMP-xmp:ModifyDate": "1987:02:02 02:02:02",
+    "XMP-xmp:MetadataDate": "1987:02:02 02:02:02",
+    "XMP-tiff:DateTime": "1987:02:02 02:02:02",
+    "XMP-photoshop:DateCreated": "1987:01:01 01:01:01",
+  };
+  const LEFTOVER_PLACES = {
+    "XMP-photoshop:City": "Tromsø",
+    "XMP-photoshop:State": "Troms",
+    "XMP-photoshop:Country": "Norway",
+    "XMP-iptcCore:CountryCode": "NOR",
+    "XMP-iptcCore:Location": "Prostneset",
+    "XMP-iptcExt:LocationShownCity": "Tromsø",
+    "XMP-iptcExt:LocationCreatedCountryName": "Norway",
+  };
+  const LEFTOVER_IIM = {
+    "IPTC:DateCreated": "1987:01:01",
+    "IPTC:TimeCreated": "01:01:01+05:00",
+    "IPTC:DigitalCreationDate": "1987:01:01",
+    "IPTC:DigitalCreationTime": "01:01:01+05:00",
+    "IPTC:City": "Tromsø",
+    "IPTC:Sub-location": "Prostneset",
+    "IPTC:ContentLocationName": "Prostneset",
+    "IPTC:ContentLocationCode": "NOR",
+    "IPTC:Province-State": "Troms",
+    "IPTC:Country-PrimaryLocationName": "Norway",
+    "IPTC:Country-PrimaryLocationCode": "NOR",
+  };
+  const LEFTOVER_VALUE = /1987|\b987\b|\+05:00|\bTroms|\bNorway\b|\bNOR\b|\bProstneset\b/;
+  // What the staff copy keeps of the original (FR-34, AD-16): everything that is not a date or a place.
+  const KEPT = { "EXIF:Make": "Acme", "EXIF:Copyright": "© Fjord Studio", "XMP-dc:Creator": "Ida Berg" };
+
+  // Every stored tag, without ExifTool's composite tags (they are computed from the stored ones).
+  async function allTags(file: string): Promise<Record<string, unknown>> {
+    const tags: Record<string, unknown> = await exiftool.readRaw(file, { readArgs: ["-a", "-G1", "-u", "-e"] });
+    return Object.fromEntries(Object.entries(tags).filter(([key]) => key.includes(":") && !key.startsWith("System:")));
+  }
+
+  it.each([
+    ["JPEG", "image/jpeg", "jpg"],
+    ["PNG", "image/png", "png"],
+  ] as const)("keeps none of a %s original's other date and place tags, only the row's (DW-20)", async (_, mediaType, extension) => {
+    const leftovers =
+      mediaType === "image/jpeg"
+        ? { ...LEFTOVER_DATES, ...LEFTOVER_PLACES, ...LEFTOVER_IIM }
+        : { ...LEFTOVER_DATES, ...LEFTOVER_PLACES, "PNG:CreationTime": "1987:01:01 01:01:01", "PNG:ModifyDate": "1987:02:02 02:02:02" };
+    const original = await withTags(mediaType === "image/jpeg" ? await makeJpeg() : await makePng(), extension, { ...leftovers, ...KEPT });
+    // Every planted tag is really in the original, so its absence from a copy proves something.
+    const written = await exiftool.readRaw(await fileFrom(original, extension), {
+      readArgs: ["-a", "-G1", ...Object.keys(leftovers).map((tag) => `-${tag}`)],
+    });
+    expect(Object.keys(written).filter((key) => key.includes(":"))).toHaveLength(Object.keys(leftovers).length);
+
+    const full = await allTags(await copyOf(original, mediaType, FULL));
+    expect(Object.keys(full).filter(isLocationTag).sort()).toEqual(
+      ["GPS:GPSLatitude", "GPS:GPSLatitudeRef", "GPS:GPSLongitude", "GPS:GPSLongitudeRef", "GPS:GPSVersionID", "XMP-iptcCore:Location"].sort(),
+    );
+    expect(full["XMP-iptcCore:Location"]).toBe(FULL.placeName);
+    expect(JSON.stringify(full)).not.toMatch(LEFTOVER_VALUE);
+    expect(full).toMatchObject({
+      "ExifIFD:DateTimeOriginal": "2024:06:01 12:34:56",
+      "ExifIFD:CreateDate": "2024:06:01 12:34:56",
+      "ExifIFD:OffsetTimeOriginal": "+02:00",
+      "ExifIFD:OffsetTimeDigitized": "+02:00",
+      "XMP-exif:DateTimeDigitized": "2024:06:01 12:34:56+02:00",
+      "IFD0:Make": "Acme",
+      "IFD0:Copyright": "© Fjord Studio",
+      "XMP-dc:Creator": "Ida Berg",
+    });
+    if (mediaType === "image/jpeg") expect(full).toMatchObject({ "IPTC:DigitalCreationDate": "2024:06:01", "IPTC:DigitalCreationTime": "12:34:56+02:00" });
+
+    // A row date without an offset never pairs with the original's offset.
+    const noOffset = await allTags(await copyOf(original, mediaType, { ...FULL, dateTakenOffset: null }));
+    expect(noOffset).toMatchObject({ "ExifIFD:DateTimeOriginal": "2024:06:01 12:34:56", "XMP-exif:DateTimeDigitized": "2024:06:01 12:34:56" });
+    expect(Object.keys(noOffset).filter((key) => /offset/i.test(key))).toEqual([]);
+    expect(JSON.stringify(noOffset)).not.toMatch(LEFTOVER_VALUE);
+
+    const empty = await allTags(await copyOf(original, mediaType, EMPTY));
+    expect(Object.keys(empty).filter(isLocationTag)).toEqual([]);
+    expect(Object.keys(empty).filter((key) => /date|time|offset/i.test(key) && !key.startsWith("ICC"))).toEqual([]);
+    expect(empty).toMatchObject({ "IFD0:Make": "Acme", "XMP-dc:Creator": "Ida Berg" });
+    expect(JSON.stringify(empty)).not.toMatch(LEFTOVER_VALUE);
   });
 
   it("removes IIM that a PNG original carried", async () => {

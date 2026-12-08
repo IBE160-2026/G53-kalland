@@ -1,6 +1,7 @@
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { crc32 } from "node:zlib";
 import { exiftool, type WriteTags } from "exiftool-vendored";
 import sharp from "sharp";
 
@@ -18,6 +19,17 @@ export async function makePng(width = 64, height = 48): Promise<Buffer> {
   return sharp({ create: { width, height, channels: 3, background: "#808080", noise: { type: "gaussian", mean: 128, sigma: 40 } } })
     .png()
     .toBuffer();
+}
+
+// A copy of a PNG whose header (IHDR) claims another size; the pixel data stays as it was. For the
+// pixel limit, which reads the size from the header (D-137), with no large image in memory.
+export function withPngSize(png: Buffer, width: number, height: number): Buffer {
+  const copy = Buffer.from(png);
+  // Signature (8), IHDR length (4) and type (4); then width and height; the CRC covers type and data.
+  copy.writeUInt32BE(width, 16);
+  copy.writeUInt32BE(height, 20);
+  copy.writeUInt32BE(crc32(copy.subarray(12, 29)), 29);
+  return copy;
 }
 
 // Writes metadata into a copy of `bytes` with ExifTool and returns the new bytes.
