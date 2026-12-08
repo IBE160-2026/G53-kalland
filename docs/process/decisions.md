@@ -1350,7 +1350,7 @@ Template:
 - **Alternatives:** Revoke takes the client lock, and checkout takes the licence-type lock and compares the text version (about 1–2 h plus tests); build ZIP copies outside the transaction.
 - **Decision:** Accept all three for v1 (Marthe's choice of Claude's recommendation). R4 also gets a deferred-work entry (DW-22) for after v1.
 - **Rationale:** A revoke or a price change governs later access and checkouts. The A1 and R6 windows are milliseconds wide, and the licence record is correct either way. The 200-image cap bounds the R4 wait, and only the same client waits. Each fix changes a core write path of the all-or-nothing ZIP or checkout just before the freeze.
-- **Consequences:** The Decision cells for A1, R4 and R6 are filled in; DW-22 is open in `deferred-work.md`.
+- **Consequences:** The Decision cells for A1, R4 and R6 are filled in; DW-22 is open in `deferred-work.md`. Updated 2026-12-08 after PR #172 (D-134): the same client is no longer made to wait during a ZIP; its other downloads and checkouts are refused as busy and the contact clicks again. The 200-image cap now bounds how long they are refused.
 - **Trace:** [docs/pre-freeze-review.md](../pre-freeze-review.md) A1, [docs/loop-pr-review.md](../loop-pr-review.md) R4, R6, Stories 5.3, 5.6, 5.7, 5.8, 6.2, D-121
 
 ## D-127: SC-8 is shown with a database query, since the action log has no page
@@ -1452,3 +1452,53 @@ Template:
 - **Rationale:** The examiner starts from a fresh clone, so the last commit must be the one that was checked that way.
 - **Consequences:** Nothing is merged after that run except the README record it produces. If anything else changes, the run is repeated.
 - **Trace:** `docs/readme-fresh-clone-12-08`, session log [2026-12-08-overnight-tasks](sessions/2026-12-08-overnight-tasks.md), D-096
+
+## D-137: The last pre-freeze fix list: F1, F3, F4, F5, F7, the sharp pixel limit, DW-20 and a time-boxed look at DW-17/18; F8 is accepted
+- **Date:** 2026-12-08
+- **Status:** Accepted
+- **Context:** After the grading check (2026-12-07), the hand tests and the security review, these items had no decision: the findings F1–F8 in `docs/manual-test-plan.md` (F6 was fixed on `fix/staff-status-guards`), R8 in `docs/loop-pr-review.md`, the security review's note on sharp's decoded image size, DW-17, DW-18 and DW-20 in `deferred-work.md`, and the M1.3 and M1.10 test steps.
+- **Alternatives:** For each item: fix it before the freeze or accept it for v1. For F8: a confirmation, or a confirmation plus the direction in the action log (new action types or a migration). For M1.10: change the step, or make the header search live.
+- **Decision:** (Marthe's choices, all on Claude's recommendation.) Fix before the freeze: F1 (the licence line wraps inside the duplicate alert), F3 (a refused save keeps the chosen select value, in every form with a select), F4 (the selected Library tile and its details scroll into view), F5 (long keyword chips stay inside the panel at 360 px), F7 (the price limit reads "1,000,000"), the sharp limit (`limitInputPixels` of 100 MP and a fixed `concurrency`, with a clear message), and DW-20 (the staff copy drops the original's leftover date and place tags). DW-17 and DW-18 get one hour with repeated runs and traces; if no cause is found, they stay open as accepted flakes. Accept for v1: F8 (Activate undoes a deactivation in one click, the action log has no page (D-127), and storing the direction would change the schema just before the freeze). F2 is closed as not seen (12-07). R8 is closed: DW-13 fixed it. The test plan changes M1.3 to use a higher `MOCK_DELAY_MS` and M1.10 to say the header search applies on Enter.
+- **Rationale:** F3 and F5 are Medium and hit staff in normal use; the others are small and contained. The sharp limit makes memory use predictable for a cheap change. F8's full fix touches the append-only action log, the riskiest kind of change this late. Search on Enter is a plain GET search, as the UX spec has it.
+- **Consequences:** Code goes in three branches: `fix/hand-test-findings` (F1, F3, F4, F5, F7, and the Decision cells and test steps in the two docs), `fix/sharp-input-limits` and `fix/dw-20-staff-copy-tags`, plus `fix/dw-17-18-flaky-e2e` for the time-boxed look. The worktrees of the unattended loop (`../g53-kalland-auto-sweep`, `../g53-kalland-auto-loop`) are removed; their local branches are kept as history.
+- **Trace:** `docs/manual-test-plan.md` Findings, `docs/loop-pr-review.md` R8, `docs/security-review.md` (note), DW-17, DW-18, DW-20, grading check 2026-12-07, session log for 2026-12-08 (finish-v1)
+
+## D-138: v1 closes on 2026-12-08, two days before the planned freeze
+- **Date:** 2026-12-08
+- **Status:** Accepted
+- **Context:** D-096 set the code freeze at the end of 2026-12-10 and the deadline at 2026-12-15. Every committed and if-time story is merged (D-117), and the remaining items fit in one day.
+- **Alternatives:** Keep working until the 12-10 freeze; close v1 today.
+- **Decision:** Finish v1 today: the D-137 fixes, Marthe's own hand test of Part 7, `/grading-check`, and then the last fresh-clone run (D-136) as the final step. If something is still unfinished tonight, the 12-10 freeze from D-096 still applies to it.
+- **Rationale:** The plan has no work left that needs the extra days, and closing early leaves time for the reflection report before the deadline.
+- **Consequences:** D-136's last fresh-clone run happens today, after the last code merge. After it, only the README record it produces is merged.
+- **Trace:** D-096, D-117, D-136, D-137, session log for 2026-12-08 (finish-v1)
+
+## D-139: F1, F3, F4 and F5 were already fixed; D-137's fix list is corrected, and F7 shows "1,000,000"
+- **Date:** 2026-12-08
+- **Status:** Accepted
+- **Context:** D-137 listed F1, F3, F4 and F5 as code fixes for `fix/hand-test-findings`, and closed F2 as not seen. Planning that branch found all five already fixed on 12-05, after that day's test build `e316494`: F3 in PR #104, F1 and F5 in PR #105, F2 in PR #107, F4 in PR #108. The test plan's "Issue / fix" column had never been filled in, so the findings looked open. F7 also reverses a Story 6.2 review patch, which turned grouping off because the price field refuses commas.
+- **Alternatives:** For F1/F3/F4/F5: record them as fixed and rely on their e2e tests, or also re-check them by hand. For F7: "1,000,000" as D-137 says, or keep "1000000" and accept F7.
+- **Decision:** (Marthe's choices, both on Claude's recommendation.) F1, F3, F4 and F5 are recorded as fixed with their PRs. There is no new code or hand re-check for them. F2's Decision names PR #107. F7 shows "1,000,000".
+- **Rationale:** Re-fixing merged work would be duplicate work, and each fix has its own e2e test (the 12-07 M1.4 check also covers F1 at 1568 px). "1,000,000" matches "20,000", and the message and hint already say to use a point for decimals.
+- **Consequences:** `fix/hand-test-findings` holds only F7 and the docs. The "Consequences" of D-137 for that branch are read with this correction. Someone who types "1,000,000" into the price field is refused with the same message.
+- **Trace:** PR #178 (`a6460e2`, `b725681`), [spec-hand-test-findings](../../_bmad-output/implementation-artifacts/spec-hand-test-findings.md), D-137, [session log](sessions/2026-12-08-hand-test-findings.md)
+
+## D-140: The Licences tab's ZIP checkboxes are not restored after Back, ending DW-7's restored-tick count (DW-18)
+- **Date:** 2026-12-08
+- **Status:** Accepted
+- **Context:** In the D-137 time box, DW-18 turned out to be a race in the app, not in the test. After Back, Chromium restores the ticked ZIP checkboxes 2–10 ms after `pageshow` with no event, so the read on mount (DW-7) could come first and leave ticked boxes next to "Download 0 selected as ZIP" (1 of 30 runs).
+- **Alternatives:** Re-read the form on each animation frame for about a second after mount (keeps the restored ticks, but still timing-based); `autocomplete="off"` on the checkboxes (no restore at all); no code change, with DW-18 kept as an accepted flake.
+- **Decision:** (Marthe's choice, on Claude's recommendation.) `autocomplete="off"` on the Licences tab's ZIP checkboxes. When Back reloads the page, the boxes and the count are both empty; a back/forward cache restore keeps both. The read on mount stays, because it also counts boxes ticked before hydration.
+- **Rationale:** It is the only option that does not depend on timing. Ticks lost on Back are a minor inconvenience, while a count that disagrees with the boxes is a visible bug.
+- **Consequences:** DW-7's restored-tick behaviour is superseded; M7.17 in `docs/manual-test-plan.md` expects the new behaviour and its Back step needs a new hand check. The e2e test asserts the empty state and the attribute. A test for ticks before hydration is deferred (`deferred-work.md`).
+- **Trace:** DW-7, DW-18, D-137, `_bmad-output/implementation-artifacts/spec-dw-17-18-flaky-e2e.md`, branch `fix/dw-17-18-flaky-e2e`, session log for 2026-12-08 (dw-17-18-flaky-e2e)
+
+## D-141: A page reached with Back may show data from when it was loaded (F9), accepted for v1
+- **Date:** 2026-12-08
+- **Status:** Accepted
+- **Context:** The 12-08 hand test (F9) revoked a licence while the contact had the Licences tab open. After in-app navigation and Back, the tab still showed the licence as active and tickable; a reload showed "Removed by the agency". Next.js reuses its client copy of a page on back/forward navigation, so every contact page (Find images, My images, Overview, Licences) behaves the same way, as does a page that is simply left open.
+- **Alternatives:** Accept for v1; make the Licences tab reload its data when reached with Back (about 1 h and an e2e test for Back); do it on every contact page (about 2 h, an extra server request on each Back, new e2e tests).
+- **Decision:** Accept for v1 (Marthe's choice of Claude's recommendation). No code change.
+- **Rationale:** The server checks access again on every download, ZIP and checkout, so a stale page cannot hand out a file or a licence (M7.18: no ZIP, no log entry). The refusal already says "Reload the page to see what you can download." A fix on freeze day would touch every contact page and the Back behaviour that DW-18's flaky test came from.
+- **Consequences:** The F9 Decision cell in `docs/manual-test-plan.md` points here. If it matters after v1, a client component can refresh the page data on back/forward navigation.
+- **Trace:** `docs/manual-test-plan.md` F9, M7.17, M7.18, PR #181, session log for 2026-12-08 (finish-v1)
