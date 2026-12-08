@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { exiftool } from "exiftool-vendored";
 import sharp from "sharp";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   chunksOf,
   listFiles,
@@ -13,6 +13,7 @@ import {
   makePng,
   useTempFileStore,
   withMakerNote,
+  withPngSize,
   withTags,
 } from "@/test/images";
 import { deriveImages } from "./derive";
@@ -21,6 +22,7 @@ import { MediaRejected } from "./errors";
 import { clearTempFiles } from "./files";
 import { findClientCopyLeaks, findLocationTags, isLocationTag } from "./location-check";
 import { MAX_UPLOAD_BYTES, receiveUpload } from "./receive";
+import { MAX_INPUT_PIXELS } from "./sharp";
 import { sniffMediaType } from "./sniff";
 
 let storeDir: string;
@@ -155,6 +157,36 @@ describe("deriveImages", () => {
     expect(await rejection(deriveImages(await fileOf("damaged.jpg", garbage)))).toBe("damaged");
     const truncated = (await makePng(400, 300)).subarray(0, 200);
     expect(await rejection(deriveImages(await fileOf("truncated.png", truncated)))).toBe("damaged");
+  });
+
+  it("accepts an image of exactly the pixel limit and refuses one pixel row more as tooManyPixels", async () => {
+    expect(await deriveImages(await fileOf("at-limit.png", await makePng(40, 30)), 40 * 30)).toMatchObject({ width: 40, height: 30 });
+    expect(await rejection(deriveImages(await fileOf("over-limit.png", await makePng(40, 31)), 40 * 30))).toBe("tooManyPixels");
+  });
+
+  it("refuses a header over 100 MP as tooManyPixels before decoding, also above sharp's own default limit", async () => {
+    expect(MAX_INPUT_PIXELS).toBe(100_000_000);
+    const png = await makePng();
+    // One pixel row over 100 MP, and 400 MP, above sharp's default of about 268 MP. The pixel data is
+    // the small PNG's, so a decode would fail as damaged: tooManyPixels proves none was attempted.
+    for (const [width, height] of [[10_000, 10_001], [20_000, 20_000]]) {
+      const file = await fileOf(`huge-${width}.png`, withPngSize(png, width, height));
+      expect(await rejection(deriveImages(file))).toBe("tooManyPixels");
+    }
+  });
+
+  it("runs sharp with one thread per image on every platform", async () => {
+    // sharp's own default is already 1 in the Docker image, so start from another value and load the
+    // module again: only its own setting can bring it back to 1.
+    const before = sharp.concurrency();
+    try {
+      sharp.concurrency(4);
+      vi.resetModules();
+      await import("./sharp");
+      expect(sharp.concurrency()).toBe(1);
+    } finally {
+      sharp.concurrency(before);
+    }
   });
 });
 

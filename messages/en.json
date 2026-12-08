@@ -351,6 +351,7 @@
     "rejected": {
       "notImage": "{name} was not uploaded: it is not a JPEG or PNG image.",
       "tooLarge": "{name} was not uploaded: it is larger than 50 MB.",
+      "tooManyPixels": "{name} was not uploaded: it is larger than 100 megapixels.",
       "damaged": "{name} was not uploaded: the file is damaged.",
       "duplicate": "{name} is already in the library.",
       "unsafePreview": "{name} was not uploaded: its preview could not be made safely. Try again.",

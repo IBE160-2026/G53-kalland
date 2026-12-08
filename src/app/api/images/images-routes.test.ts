@@ -15,7 +15,7 @@ import { currentLicenceText, currentLicenceType, grantLicence } from "@/modules/
 import { SESSION_COOKIE } from "@/modules/auth/cookies";
 import { withClientLockHeld } from "@/test/client-lock";
 import { createTestContact, FACTORY_PASSWORD } from "@/test/factories";
-import { listFiles, makeJpeg, makePng, useTempFileStore, withTags } from "@/test/images";
+import { listFiles, makeJpeg, makePng, useTempFileStore, withPngSize, withTags } from "@/test/images";
 import { loginAs } from "@/test/login-as";
 import { zipEntries } from "@/test/zip-entries";
 import { POST as postClientCopy } from "./[id]/client-copy/route";
@@ -177,6 +177,14 @@ describe("PUT /api/images/[id]/file", () => {
     const response = await PUT(...put(imageId, "notes.txt saved as x.jpg"));
     expect(response.status).toBe(415);
     expect(await response.json()).toEqual({ status: "rejected", reason: "notImage", existing: null });
+  });
+
+  it("answers 422 tooManyPixels to an image over 100 MP", async () => {
+    const imageId = await newRow();
+    await as(fixtureUsers.ida);
+    const response = await PUT(...put(imageId, new Uint8Array(withPngSize(await makePng(), 10_000, 10_001))));
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({ status: "rejected", reason: "tooManyPixels", existing: null });
   });
 
   it("answers 409 to a second upload for an image that is already ready", async () => {
