@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" role="img" aria-labelledby="v1t v1d">
+  <title id="v1t">CRM-DAM: one image, from upload to licence</title>
+  <desc id="v1d">Agency staff upload images, AI writes metadata, staff review it, set visibility and price, and publish. An access rule decides which clients see each image. Client contacts find images, license them through a cart and checkout, and download client copies without location data, one at a time or as a ZIP. Staff see every licence in the Licences log and can revoke one.</desc>
+  <style>
+    .f{font-family:'Instrument Sans',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif}
+    .h1{font-size:24px;font-weight:600;fill:#202124}
+    .sub{font-size:14px;fill:#595C5F}
+    .lab{font-size:11.5px;font-weight:700;letter-spacing:.08em;fill:#595C5F}
+    .ct{font-size:15px;font-weight:600;fill:#202124}
+    .cb{font-size:12.5px;fill:#595C5F}
+    .num{font-size:12px;font-weight:700;fill:#FFFFFF}
+    .card{fill:#FFFFFF;stroke:#CCCED0;stroke-width:1}
+    .arr{stroke:#5F6265;stroke-width:1.6;fill:none}
+    .foot{font-size:11.5px;fill:#595C5F}
+  </style>
+  <defs>
+    <marker id="v1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#5F6265"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="760" fill="#F5F6F6"/>
+
+  <g class="f">
+    <text x="40" y="58" class="h1">CRM-DAM: one image, from upload to licence</text>
+    <text x="40" y="84" class="sub">An image library with client access and licensing for a small design agency. Two user groups, one access rule between them.</text>
+
+    <!-- Staff lane -->
+    <rect x="40" y="108" width="1120" height="196" rx="10" fill="#EDEEEF"/>
+    <text x="60" y="134" class="lab">AGENCY STAFF  ·  designers and account managers</text>
+
+    <g>
+      <rect x="60" y="148" width="196" height="136" rx="6" class="card"/>
+      <circle cx="82" cy="172" r="12" fill="#25282D"/><text x="82" y="176" text-anchor="middle" class="num">1</text>
+      <text x="102" y="177" class="ct">Upload</text>
+      <text x="76" y="204" class="cb">JPEG and PNG, in batches.</text>
+      <text x="76" y="222" class="cb">The original is kept as it is,</text>
+      <text x="76" y="240" class="cb">with a thumbnail and preview.</text>
+      <text x="76" y="262" class="cb">Identical files are refused.</text>
+    </g>
+    <g>
+      <rect x="280" y="148" width="196" height="136" rx="6" class="card"/>
+      <rect x="280" y="148" width="4" height="136" rx="2" fill="#1E5FC2"/>
+      <circle cx="302" cy="172" r="12" fill="#25282D"/><text x="302" y="176" text-anchor="middle" class="num">2</text>
+      <text x="322" y="177" class="ct">AI writes metadata</text>
+      <text x="296" y="204" class="cb">Title, description, alt text</text>
+      <text x="296" y="222" class="cb">and keywords.</text>
+      <text x="296" y="244" class="cb">Mock by default; Claude</text>
+      <text x="296" y="262" class="cb">with a key, set in Settings.</text>
+    </g>
+    <g>
+      <rect x="500" y="148" width="196" height="136" rx="6" class="card"/>
+      <circle cx="522" cy="172" r="12" fill="#25282D"/><text x="522" y="176" text-anchor="middle" class="num">3</text>
+      <text x="542" y="177" class="ct">Review</text>
+      <text x="516" y="204" class="cb">Staff check and correct</text>
+      <text x="516" y="222" class="cb">the metadata (autosave).</text>
+      <text x="516" y="244" class="cb">A failed AI call fails only</text>
+      <text x="516" y="262" class="cb">that image, with its reason.</text>
+    </g>
+    <g>
+      <rect x="720" y="148" width="196" height="136" rx="6" class="card"/>
+      <circle cx="742" cy="172" r="12" fill="#25282D"/><text x="742" y="176" text-anchor="middle" class="num">4</text>
+      <text x="762" y="177" class="ct">Access and price</text>
+      <text x="736" y="204" class="cb">Internal only, Restricted to</text>
+      <text x="736" y="222" class="cb">chosen clients, or Public.</text>
+      <text x="736" y="244" class="cb">Free, or Paid</text>
+      <text x="736" y="262" class="cb" style="fill:#5D6672;font-weight:600">90 USD, set in Settings</text>
+    </g>
+    <g>
+      <rect x="940" y="148" width="196" height="136" rx="6" class="card"/>
+      <circle cx="962" cy="172" r="12" fill="#25282D"/><text x="962" y="176" text-anchor="middle" class="num">5</text>
+      <text x="982" y="177" class="ct">Publish</text>
+      <text x="956" y="204" class="cb">The image is live in the</text>
+      <text x="956" y="222" class="cb">Library: search, filter, edit,</text>
+      <text x="956" y="240" class="cb">archive, download a staff</text>
+      <text x="956" y="258" class="cb">copy with current metadata.</text>
+    </g>
+
+    <line x1="258" y1="216" x2="276" y2="216" class="arr" marker-end="url(#v1a)"/>
+    <line x1="478" y1="216" x2="496" y2="216" class="arr" marker-end="url(#v1a)"/>
+    <line x1="698" y1="216" x2="716" y2="216" class="arr" marker-end="url(#v1a)"/>
+    <line x1="918" y1="216" x2="936" y2="216" class="arr" marker-end="url(#v1a)"/>
+
+    <!-- Access rule band -->
+    <line x1="1038" y1="286" x2="1038" y2="332" class="arr" marker-end="url(#v1a)"/>
+    <rect x="40" y="336" width="1120" height="124" rx="10" fill="#FFFFFF" stroke="#25282D" stroke-width="1.5"/>
+    <text x="60" y="362" class="lab">THE ACCESS RULE  ·  who may see each image</text>
+
+    <rect x="60" y="376" width="250" height="64" rx="6" fill="#F3F3F4" stroke="#CCCED0"/>
+    <text x="78" y="402" class="ct">Internal only</text>
+    <text x="78" y="424" class="cb">Staff only. No client sees it.</text>
+
+    <rect x="326" y="376" width="250" height="64" rx="6" fill="#F3F3F4" stroke="#CCCED0"/>
+    <text x="344" y="402" class="ct">Restricted</text>
+    <text x="344" y="424" class="cb">Only the clients staff choose.</text>
+
+    <rect x="592" y="376" width="250" height="64" rx="6" fill="#F3F3F4" stroke="#CCCED0"/>
+    <text x="610" y="402" class="ct">Public</text>
+    <text x="610" y="424" class="cb">Every client.</text>
+
+    <text x="866" y="394" class="cb" style="fill:#202124;font-weight:600">One condition in SQL, tested</text>
+    <text x="866" y="412" class="cb" style="fill:#202124;font-weight:600">through real routes (A1–A13).</text>
+    <text x="866" y="432" class="cb">Contacts never reach staff pages;</text>
+    <text x="866" y="450" class="cb">a hidden image answers Not found.</text>
+
+
+    <!-- Contacts lane -->
+    <rect x="40" y="488" width="1120" height="208" rx="10" fill="#EDEEEF"/>
+    <line x1="185" y1="462" x2="185" y2="520" class="arr" marker-end="url(#v1a)"/>
+    <text x="214" y="512" class="lab">CLIENT CONTACTS  ·  people at client companies, each belongs to one client</text>
+
+    <g>
+      <rect x="60" y="524" width="251" height="128" rx="6" class="card"/>
+      <circle cx="82" cy="548" r="12" fill="#25282D"/><text x="82" y="552" text-anchor="middle" class="num">6</text>
+      <text x="102" y="553" class="ct">Find images</text>
+      <text x="76" y="580" class="cb">Overview and My images: what</text>
+      <text x="76" y="598" class="cb">their client may already use.</text>
+      <text x="76" y="620" class="cb">Find images: search and filter</text>
+      <text x="76" y="638" class="cb">everything they may see, with prices.</text>
+    </g>
+    <g>
+      <rect x="335" y="524" width="251" height="128" rx="6" class="card"/>
+      <circle cx="357" cy="548" r="12" fill="#25282D"/><text x="357" y="552" text-anchor="middle" class="num">7</text>
+      <text x="377" y="553" class="ct">License</text>
+      <text x="351" y="580" class="cb">Paid images: a cart and one</text>
+      <text x="351" y="598" class="cb">checkout (no payment in v1).</text>
+      <text x="351" y="620" class="cb">Free image: the first download</text>
+      <text x="351" y="638" class="cb">records a free licence.</text>
+    </g>
+    <g>
+      <rect x="610" y="524" width="251" height="128" rx="6" class="card"/>
+      <rect x="610" y="524" width="4" height="128" rx="2" fill="#16803C"/>
+      <circle cx="632" cy="548" r="12" fill="#25282D"/><text x="632" y="552" text-anchor="middle" class="num">8</text>
+      <text x="652" y="553" class="ct">Download a client copy</text>
+      <text x="626" y="580" class="cb">One copy, or several as a ZIP,</text>
+      <text x="626" y="598" class="cb">rebuilt from whitelisted fields.</text>
+      <text x="626" y="620" class="cb" style="fill:#186B34;font-weight:600">No location data; checked</text>
+      <text x="626" y="638" class="cb" style="fill:#186B34;font-weight:600">fail-closed before it leaves.</text>
+    </g>
+    <g>
+      <rect x="885" y="524" width="251" height="128" rx="6" fill="#FFFFFF" stroke="#5F6265" stroke-dasharray="5 4"/>
+      <text x="901" y="553" class="ct">Licences log</text>
+      <rect x="1074" y="539" width="48" height="20" rx="3" fill="#25282D"/>
+      <text x="1098" y="553" text-anchor="middle" class="num" style="font-size:10.5px">STAFF</text>
+      <text x="901" y="580" class="cb">Staff see every licence, filtered</text>
+      <text x="901" y="598" class="cb">by client, date and price, and</text>
+      <text x="901" y="616" class="cb">can revoke one. Contacts see</text>
+      <text x="901" y="634" class="cb">their own client's licences.</text>
+    </g>
+
+    <line x1="313" y1="588" x2="331" y2="588" class="arr" marker-end="url(#v1a)"/>
+    <line x1="588" y1="588" x2="606" y2="588" class="arr" marker-end="url(#v1a)"/>
+    <path d="M460 654 L460 676 L1010 676 L1010 658" class="arr" stroke-dasharray="5 4" marker-end="url(#v1a)"/>
+    <rect x="690" y="667" width="132" height="18" fill="#EDEEEF"/>
+    <text x="756" y="680" text-anchor="middle" class="cb">licence recorded</text>
+
+    <text x="40" y="732" class="foot">Source: README.md and PRD (2026-11-18) in the g53-kalland repo; decisions D-042 (access rule) and D-086 (client copies). State of v1, December 2026.</text>
+  </g>
+</svg>

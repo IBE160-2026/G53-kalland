@@ -1552,3 +1552,13 @@ Template:
 - **Rationale:** The course's instruction. `main` never held the report, so nothing on `main` changes, and the fresh-clone record (D-136) still holds.
 - **Consequences:** The remaining steps are the last `/grading-check`, then D-143's last `/commit-logs` PR. The repo is public, so PR #190's page still shows the report's text as a closed PR; removing that would need GitHub support.
 - **Trace:** D-145, PR #190 (closed, not merged)
+
+## D-147: The reflection report's figures are added to `docs/process/`, the report is not
+- **Date:** 2026-12-11
+- **Status:** Accepted (narrows D-146, extends D-143)
+- **Context:** The reflection report is to be handed in as one Markdown file, and the examiner may read it with Claude. A single `.md` file cannot carry its 13 figures and 6 screenshots: relative links break, and images embedded as base64 make the file about 1.6 MB of text that Claude cannot see as images and that may be cut off. D-146 keeps the report out of the repo, and D-143's last process PR (#191) is already merged.
+- **Alternatives:** Hand in the `.md` with broken image links and rely on the alt text; embed the images as base64; put the figures in a separate public repository; add only the figures to this repo and link to them.
+- **Decision:** (Marthe's choice.) The figures and screenshots, and nothing of the report's text, are added to `docs/process/report-figures/` in one more process-only PR. The handed-in report links to them by commit-pinned URLs, and also describes each figure in text so a reader that does not load images gets the same content.
+- **Rationale:** The figures are evidence of the process (commits, decisions, suggestions, specs, tests) drawn from files already in the repo. Keeping them in `docs/process/` changes neither the build, the start-up nor the tests, so the fresh-clone record (D-136) still holds, as D-142 argues for process files. The repo is public, so the links work without logging in.
+- **Consequences:** The report's text still stays out of the repo (D-146). The six screenshots add about 1 MB of JPEG files. This PR is opened by hand rather than by `/commit-logs`, so the untracked transcript from 2026-12-08 is not part of it.
+- **Trace:** D-136, D-142, D-143, D-146, PR #191
